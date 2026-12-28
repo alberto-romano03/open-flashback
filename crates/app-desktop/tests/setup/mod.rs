@@ -158,7 +158,7 @@ impl Setup {
     }
 
     pub fn developed_files(&self, id: &RollId) -> Vec<String> {
-        let mut names: Vec<_> = fs::read_dir(self.store.roll_dir(id).join("dev"))
+        let mut names: Vec<_> = fs::read_dir(self.store.roll_dir(id).join("Developed"))
             .unwrap()
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect();

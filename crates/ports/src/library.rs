@@ -112,14 +112,14 @@ pub fn is_plain_file_name(name: &str) -> bool {
         && !name.contains(|c: char| r#"<>:"/\|?*"#.contains(c) || u32::from(c) < 0x20)
 }
 
-/// The three folders inside a roll.
+/// The three folders inside a roll. The store knows their names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RollFolder {
-    /// Raw `.dng` negatives.
+    /// What the sensor saw, as `.dng`. No film look.
     Raw,
-    /// Unprocessed JPGs from the camera, the input for developing.
+    /// JPEGs as the camera made them, the input for developing. No film look.
     Jpg,
-    /// Developed photos.
+    /// JPEGs with a film look.
     Dev,
 }
 
@@ -232,7 +232,7 @@ pub trait RollStore: Send + Sync {
     fn remove_developed(&self, id: &RollId, name: &str) -> Result<(), StoreError>;
 
     /// Finds a developed photo from the path recorded in [`Frame::developed`].
-    /// The roll's own `dev` folder comes first, so a library that was moved or
+    /// The roll's own folder comes first, so a library that was moved or
     /// copied uses its own files.
     fn find_developed(&self, id: &RollId, recorded: &str) -> Option<PathBuf>;
 }

@@ -470,6 +470,46 @@ fn exporting_a_roll() {
     assert!(files(&target).contains(&"Beach_day_1_originals.zip".to_owned()));
 }
 
+#[test]
+fn photos_get_ready_for_other_apps() {
+    let setup = setup();
+    let id = setup.add_roll(1, 3);
+    let (app, events) = start(&setup);
+    app.send(Command::Develop(id.clone(), None));
+    assert_eq!(outcome(&events), Outcome::Done(Film::Gold));
+    let developed = setup.store.roll_dir(&id).join("Developed");
+    let share = |photos: &[usize], zip| {
+        app.send(Command::Share {
+            id: id.clone(),
+            photos: photos.to_vec(),
+            zip,
+        });
+    };
+    let shared = || {
+        wait(&events, |event| match event {
+            Event::Share { title, files } => Some((title, files)),
+            _ => None,
+        })
+    };
+
+    // Single photos stay where they are.
+    share(&[0, 2], false);
+    let (title, files) = shared();
+    assert_eq!(title, "SN 123456789");
+    assert_eq!(files, ["1.jpg", "3.jpg"].map(|name| developed.join(name)));
+
+    share(&[0, 1, 2], true);
+    let (_, files) = shared();
+    let zip = setup.folder.path().join("shared").join("SN123456789.zip");
+    assert_eq!(files, [zip.as_path()]);
+    let photos = fs::metadata(developed.join("1.jpg")).unwrap().len();
+    assert!(fs::metadata(&zip).unwrap().len() > 3 * photos);
+
+    // A photo that does not exist is no reason to crash.
+    share(&[7], true);
+    assert_eq!(notice(&events), Notice::PhotosMissing);
+}
+
 /// Seconds of a clock in a test until a roll that has just arrived is ready.
 const DAY: Duration = Duration::from_secs(DEVELOPING_TIME);
 

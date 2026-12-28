@@ -36,6 +36,17 @@ pub trait Exporter: Send + Sync {
     ) -> Result<(), ShareError>;
 }
 
+/// The window of the system that hands files to other apps and to people.
+pub trait ShareSheet: Send + Sync {
+    /// An empty folder for files that exist only to be shared. They stay until
+    /// the next time, because nobody knows when the other app has read them.
+    fn folder(&self) -> Result<PathBuf, ShareError>;
+
+    /// Opens the window and does not wait for the user. Must run on the thread
+    /// of the app's window.
+    fn show(&self, title: &str, files: &[PathBuf]) -> Result<(), ShareError>;
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ShareError {
     #[error("cancelled")]

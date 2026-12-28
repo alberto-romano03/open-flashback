@@ -46,6 +46,7 @@ pub enum Notice {
         folder: PathBuf,
     },
     ExportCancelled,
+    SharingCancelled,
     /// New rolls go into this folder from now on.
     PhotoFolder(PathBuf),
     Failed(Task, Problem),
@@ -65,6 +66,7 @@ pub enum Task {
     ShowFolder,
     ChooseFolder,
     Export,
+    Share,
     Notify,
 }
 

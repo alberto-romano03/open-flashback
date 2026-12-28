@@ -1,7 +1,8 @@
 import { Theme } from "../theme.slint";
 import { Shell } from "../state.slint";
 
-export enum ButtonKind { accent, soft, outline, destructive, final-destructive, plain }
+// `band` is for the main button of a bar, `bar` for the others.
+export enum ButtonKind { accent, band, bar, soft, outline, destructive, final-destructive, plain }
 
 // Keyboard and pointer behaviour shared by everything that can be pressed.
 export component Pressable inherits Rectangle {
@@ -59,18 +60,20 @@ export component PillButton inherits Pressable {
     in property <string> text;
     in property <image> icon;
     in property <ButtonKind> kind: ButtonKind.accent;
+    // For a button that turns into another one.
+    in property <float> content-opacity: 1;
 
-    property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
-    property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
+    property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.band ? Theme.band : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
+    property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.band ? Theme.on-band : root.kind == ButtonKind.bar ? Theme.on-bar : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
     property <bool> outlined: root.kind == ButtonKind.outline || root.kind == ButtonKind.destructive;
 
     label: root.text;
     height: Theme.button-height;
     min-width: content.min-width;
     border-radius: self.height / 2;
-    background: root.pressed ? (root.kind == ButtonKind.destructive ? Theme.destructive.with-alpha(0.28) : root.fill.alpha == 0 ? Theme.pressed : root.fill.darker(12%)) : root.hovered ? (root.kind == ButtonKind.destructive ? Theme.destructive.with-alpha(0.14) : root.fill.alpha == 0 ? Theme.hover : root.fill.darker(5%)) : root.fill;
+    background: root.pressed ? (root.kind == ButtonKind.destructive ? Theme.destructive.with-alpha(0.28) : root.kind == ButtonKind.bar ? Theme.bar-pressed : root.fill.alpha == 0 ? Theme.pressed : root.fill.darker(12%)) : root.hovered ? (root.kind == ButtonKind.destructive ? Theme.destructive.with-alpha(0.14) : root.kind == ButtonKind.bar ? Theme.bar-hover : root.fill.alpha == 0 ? Theme.hover : root.fill.darker(5%)) : root.fill;
     border-width: root.has-focus ? Theme.focus-ring : root.outlined ? 1px : 0px;
-    border-color: root.has-focus ? Theme.text : root.kind == ButtonKind.destructive ? Theme.destructive : Theme.outline;
+    border-color: root.has-focus ? (root.kind == ButtonKind.band || root.kind == ButtonKind.bar ? root.ink : Theme.text) : root.kind == ButtonKind.destructive ? Theme.destructive : Theme.outline;
     opacity: root.enabled ? 1 : 0.45;
     animate background { duration: Theme.quick; }
 
@@ -79,6 +82,7 @@ export component PillButton inherits Pressable {
         padding-right: Theme.space-20;
         spacing: Theme.space-8;
         alignment: center;
+        opacity: root.content-opacity;
 
         if root.icon.width > 0: VerticalLayout {
             alignment: center;
@@ -127,5 +131,64 @@ export component IconButton inherits Pressable {
 
     Tooltip {
         text: @markdown("\{root.label}");
+    }
+}
+
+// A short word in a bar that can be on or off.
+export component BarSwitch inherits Pressable {
+    in property <string> text;
+    in-out property <bool> checked;
+    property <color> ink: root.checked ? Theme.bar : Theme.on-bar;
+
+    height: Theme.button-height;
+    min-width: content.min-width;
+    // The rest of the bar belongs to the main button.
+    max-width: content.min-width;
+    border-radius: self.height / 2;
+    background: root.checked ? Theme.on-bar : root.pressed ? Theme.bar-pressed : root.hovered ? Theme.bar-hover : transparent;
+    border-width: root.has-focus ? Theme.focus-ring : 0px;
+    border-color: root.checked ? Theme.band : Theme.on-bar;
+    accessible-role: AccessibleRole.switch;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    animate background { duration: Theme.quick; }
+    clicked => {
+        root.checked = !root.checked;
+    }
+
+    content := HorizontalLayout {
+        padding-left: Theme.space-12;
+        padding-right: Theme.space-12;
+        spacing: Theme.space-4;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+
+            // A ring while it is off, so that it looks like a choice.
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                border-width: root.checked ? 0px : 1.5px;
+                border-color: root.ink;
+
+                if root.checked: Image {
+                    accessible-role: none;
+                    source: @image-url("../../assets/icons/check.svg");
+                    width: 16px;
+                    height: 16px;
+                    colorize: root.ink;
+                }
+            }
+        }
+
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.size-body;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
     }
 }

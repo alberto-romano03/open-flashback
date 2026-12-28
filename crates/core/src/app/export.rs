@@ -1,4 +1,5 @@
-//! Copying a roll to a folder that the user chooses.
+//! Copying a roll to a folder that the user chooses, and getting photos ready
+//! for other apps.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -8,9 +9,9 @@ use std::thread::{self, JoinHandle};
 use flashback_ports::library::{Roll, RollFolder, RollId};
 use flashback_ports::sharing::{Export, ShareError};
 
-use super::{Engine, Event, Message};
+use super::{Engine, Event, Message, film_of};
 use crate::film::Film;
-use crate::library::export_name;
+use crate::library::{export_name, title};
 use crate::messages::{Notice, Task};
 use crate::protocol::media::local_name;
 
@@ -19,12 +20,19 @@ pub(super) enum ExportMessage {
     Progress(usize, usize),
     /// `None` if the user chose no folder.
     Ended(Result<Option<Exported>, ShareError>),
+    /// The zip file is there, or not.
+    Packed(Result<Packed, ShareError>),
 }
 
 pub(super) struct Exported {
     photos: usize,
     originals: usize,
     folder: PathBuf,
+}
+
+pub(super) struct Packed {
+    title: String,
+    file: PathBuf,
 }
 
 pub(super) struct ExportJob {
@@ -125,6 +133,55 @@ impl Engine {
         }
     }
 
+    pub(super) fn share(&mut self, id: &RollId, photos: &[usize], zip: bool) {
+        if self.export.is_some() {
+            return self.emit(Event::Notice(Notice::AlreadyExporting));
+        }
+        let Some(roll) = self.load(id) else { return };
+        let shown = self.photos(id, &roll, film_of(&roll));
+        let files: Vec<_> = photos
+            .iter()
+            .filter_map(|index| shown.get(*index)?.path.clone())
+            .collect();
+        if files.is_empty() {
+            return self.emit(Event::Notice(Notice::PhotosMissing));
+        }
+        let title = title(&roll);
+        if !zip {
+            return self.emit(Event::Share { title, files });
+        }
+        let name = format!("{}.zip", export_name(&roll));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let thread = thread::spawn({
+            let (services, messages) = (self.services.clone(), self.messages.clone());
+            let cancel = cancel.clone();
+            move || {
+                let send = |message| {
+                    let _ = messages.send(Message::Export(message));
+                };
+                let total = files.len();
+                send(ExportMessage::Progress(0, total));
+                let result = services.share_sheet.folder().and_then(|folder| {
+                    let file = folder.join(&name);
+                    let export = Export {
+                        folder,
+                        copies: Vec::new(),
+                        archive: Some((name, files)),
+                    };
+                    let mut progress = |done| send(ExportMessage::Progress(done, total));
+                    services.exporter.export(&export, &cancel, &mut progress)?;
+                    Ok(Packed { title, file })
+                });
+                send(ExportMessage::Packed(result));
+            }
+        });
+        self.export = Some(ExportJob {
+            cancel,
+            thread,
+            writing: true,
+        });
+    }
+
     pub(super) fn cancel_export(&self) {
         if let Some(job) = &self.export {
             job.cancel.store(true, Ordering::Relaxed);
@@ -140,6 +197,20 @@ impl Engine {
                 return self.emit(Event::Exporting { done, total });
             }
             ExportMessage::Ended(result) => result,
+            ExportMessage::Packed(result) => {
+                self.export = None;
+                self.emit(Event::ExportEnded);
+                return match result {
+                    Ok(Packed { title, file }) => self.emit(Event::Share {
+                        title,
+                        files: vec![file],
+                    }),
+                    Err(ShareError::Cancelled) => {
+                        self.emit(Event::Notice(Notice::SharingCancelled));
+                    }
+                    Err(error) => self.report(Task::Share, &error),
+                };
+            }
         };
         self.export = None;
         self.emit(Event::ExportEnded);

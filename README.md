@@ -12,8 +12,7 @@ are used here only to say which camera the app works with.
 
 ## Status
 
-Version 1.0.0 is the first public version. Every function of it has been tested with a real ONE35 V2, and so has the newer
-self-timer.
+The current version is 1.1.0. Everything in it that uses the camera has been tested with a real ONE35 V2.
 
 | Camera | |
 |---|---|
@@ -34,6 +33,8 @@ Leave "Delete from camera after" switched off until you have checked that your p
 - Changes the film of a roll at any time. The original files are never altered.
 - Can print the month and year on photos, and can make new rolls wait 24 hours before they can be developed.
 - Shows photos full screen with zoom, and exports a roll to a folder, with the originals in a zip file if you want them.
+- Sends all photos of a roll, or the ones you pick, to other apps through the share window of Windows, as single photos or as one
+  zip file.
 - Works in windows from phone width to full screen, with mouse or keyboard, in eight colour themes with a dark mode.
 
 ![Choosing a film](docs/images/films.png)
@@ -114,7 +115,9 @@ Every roll has a folder of its own, named after the day of the transfer and the 
 - Choosing another photo folder affects new rolls only. Existing rolls stay where they are and remain visible in the app,
   including those in `Documents\rolls`, which earlier versions used.
 - Deleted rolls go to the Recycle Bin.
+- A zip file made for sharing is kept in `%LOCALAPPDATA%\OpenFlashback\shared` until you share again or start the app the next time.
 - The app has no analytics and no account. It connects to the camera and to nothing else.
+  Photos leave your PC only when you share them, through the app that you choose for it.
 - The camera key and saved Wi-Fi passwords are encrypted for your Windows user.
 - Logs contain the serial number of the camera, but no passwords, keys or network names.
 

@@ -28,6 +28,7 @@ use flashback_core::library::start_waiting;
 use flashback_platform_windows::clock::SystemClock;
 use flashback_platform_windows::folder_picker::WindowsFolderPicker;
 use flashback_platform_windows::recycle_bin::RecycleBin;
+use flashback_platform_windows::share_sheet::WindowsShareSheet;
 use flashback_ports::camera::BluetoothError;
 use flashback_ports::clock::Clock as _;
 use flashback_ports::filters::FilterStore;
@@ -350,6 +351,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),
         exporter: Arc::new(FsExporter),
+        share_sheet: Arc::new(WindowsShareSheet::new(folder.join("shared"))),
         settings: Arc::new(FsSettings::new(folder.join("settings.json"))),
         notifier: Arc::new(FakeNotifier::default()),
         camera: CameraServices {
@@ -425,6 +427,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         screen.settle();
         screen.press(Key::RightArrow);
         save(&format!("{size}-roll"))?;
+        let roll = app.global::<Roll>();
+        roll.invoke_start_sharing();
+        for photo in [1, 2, 4] {
+            roll.invoke_pick(photo);
+        }
+        roll.set_zip(size == "wide");
+        for step in 1..=5 {
+            wait(&screen, 0.03);
+            save(&format!("{size}-morph{step}"))?;
+        }
+        screen.settle();
+        save(&format!("{size}-share"))?;
+        roll.invoke_stop_sharing();
+        screen.press(Key::End);
+        screen.settle();
+        save(&format!("{size}-roll-end"))?;
         app.global::<Roll>().invoke_choose_film();
         screen.settle();
         save(&format!("{size}-picker"))?;

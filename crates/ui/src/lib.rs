@@ -8,6 +8,7 @@ mod controller;
 mod portrait;
 mod rows;
 mod scene;
+mod self_timer;
 mod splash;
 mod sunburst;
 mod texts;

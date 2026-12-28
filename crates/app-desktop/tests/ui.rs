@@ -10,6 +10,7 @@ use std::sync::Arc;
 use flashback_adapters::fake::{FakeFilters, FakeTokens};
 use flashback_adapters::filters_fs::FsFilters;
 use flashback_core::library::start_waiting;
+use flashback_platform_windows::clock::SystemClock;
 use flashback_ports::camera::BluetoothError;
 use flashback_ports::clock::Clock as _;
 use flashback_ports::filters::FilterStore as _;
@@ -17,7 +18,8 @@ use flashback_ports::library::{RollFolder, RollStore as _};
 use flashback_ports::settings::Settings;
 use flashback_ui::{
     Camera, CameraSearch, Developing, DialogKind, Exporting, Library, Owner, Picker, Preferences,
-    Roll, Shell, TileState, Unload, UnloadStep, Viewer, Wanted,
+    Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState, Unload, UnloadStep, Viewer,
+    Wanted,
 };
 use headless::Screen;
 use setup::{Setup, jpg_file, raw_file, setup};
@@ -633,6 +635,108 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     unload.invoke_forget(0);
     screen.until("the empty list", |_| unload.get_saved().row_count() == 0);
     assert_eq!(unload.get_picked(), -1);
+}
+
+/// The self-timer page of the only camera.
+fn open_self_timer(screen: &Screen) {
+    let camera = screen.0.global::<Camera>();
+    screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
+    assert!(camera.get_cameras().row_data(0).unwrap().self_timer);
+    camera.invoke_self_timer(0);
+    screen.settle();
+    assert!(screen.0.global::<SelfTimer>().get_open());
+}
+
+#[test]
+fn take_photos_with_the_self_timer_and_the_keyboard() {
+    let setup = setup();
+    setup.camera.change(|camera| camera.raw = vec![raw_file(1)]);
+    let screen = open(&setup);
+    open_self_timer(&screen);
+    let timer = screen.0.global::<SelfTimer>();
+    let state = |wanted| screen.until("the state", |_| timer.get_state() == wanted);
+    let photos = |count| {
+        screen.until("the photo", |_| setup.camera.files().len() == count);
+        screen.until("the end", |_| timer.get_phase() == SelfTimerPhase::Idle);
+    };
+    assert!(timer.get_state() == SelfTimerCamera::Ready);
+    assert_eq!(timer.get_delays().row_data(1), Some(5));
+    assert_eq!(timer.get_picked(), 1, "five seconds");
+
+    // "Start" has the focus.
+    screen.press(Key::Return);
+    photos(2);
+    state(SelfTimerCamera::NotWound);
+    screen.settle();
+    // Nothing to press before the camera is wound.
+    screen.press(Key::Return);
+    screen.settle();
+    assert!(timer.get_phase() == SelfTimerPhase::Idle && timer.get_problem().is_empty());
+
+    // Then "Start" has the focus again.
+    let wind = |owner| {
+        setup.camera.change(|camera| {
+            camera.wound = true;
+            camera.owner = owner;
+        });
+        state(SelfTimerCamera::Ready);
+        screen.settle();
+    };
+    wind(None);
+    screen.press(Key::Return);
+    photos(3);
+    state(SelfTimerCamera::NotWound);
+
+    // A camera of somebody else. "Retry" must not begin a transfer.
+    wind(Some([7; 16]));
+    screen.press(Key::Return);
+    screen.until("the refusal", |_| dialog(&screen) == DialogKind::NotOwner);
+    assert!(!timer.get_problem().is_empty());
+    screen.until("the end", |_| timer.get_phase() == SelfTimerPhase::Idle);
+    screen.settle();
+    setup.camera.change(|camera| camera.owner = None);
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    photos(4);
+    assert!(dialog(&screen) == DialogKind::None);
+    assert!(!screen.0.global::<Unload>().get_open());
+    state(SelfTimerCamera::NotWound);
+    assert!(timer.get_problem().is_empty());
+
+    screen.settle();
+    screen.press(Key::Escape);
+    assert!(!timer.get_open());
+    // The keys work again.
+    screen.control(GALLERY);
+    assert_eq!(screen.0.get_current_section(), 2);
+}
+
+#[test]
+fn cancel_the_self_timer() {
+    let mut setup = setup();
+    setup.services.camera.clock = Arc::new(SystemClock::new().unwrap());
+    let screen = open(&setup);
+    open_self_timer(&screen);
+    let timer = screen.0.global::<SelfTimer>();
+    let phase = |wanted| screen.until("the phase", |_| timer.get_phase() == wanted);
+    setup.camera.take_log();
+    screen.press(Key::Return);
+    phase(SelfTimerPhase::Counting);
+    assert_eq!(timer.get_left(), 5);
+    screen.until("the next second", |_| timer.get_left() == 4);
+    // The same button cancels now.
+    screen.press(Key::Return);
+    phase(SelfTimerPhase::Idle);
+    assert!(timer.get_problem().is_empty());
+
+    screen.settle();
+    screen.press(Key::Return);
+    phase(SelfTimerPhase::Counting);
+    screen.press(Key::Escape);
+    assert!(!timer.get_open());
+    phase(SelfTimerPhase::Idle);
+    let log = setup.camera.take_log();
+    assert!(!log.iter().any(|line| line == "connect"), "{log:?}");
 }
 
 #[test]

@@ -33,7 +33,10 @@ export component Pressable inherits Rectangle {
         focus-on-click: false;
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
-                root.press();
+                // Holding the key is not pressing it many times.
+                if (!event.repeat) {
+                    root.press();
+                }
                 return accept;
             }
             reject

@@ -4,6 +4,7 @@ use flashback_core::film::Film;
 use flashback_core::library::Day;
 use flashback_core::messages::{Line, Notice, Problem, Step, Task};
 use flashback_core::ports::camera::{LinkError, WebError, WifiError};
+use flashback_core::protocol::advert::Advertisement;
 use flashback_core::protocol::media::BadFile;
 use slint::{SharedString, format};
 
@@ -70,6 +71,8 @@ pub(crate) fn problem(t: &Texts, problem: &Problem) -> SharedString {
         Problem::NetworkForgotten => t.invoke_network_forgotten(),
         Problem::NoKey => t.invoke_no_key(),
         Problem::NotOwner => t.invoke_not_owner(),
+        Problem::NotWound => t.invoke_not_wound(),
+        Problem::TakingPhoto => t.invoke_taking_photo(),
         Problem::Bluetooth(LinkError::Unreachable) => t.invoke_camera_out_of_reach(),
         Problem::Bluetooth(LinkError::Refused(code)) => t.invoke_camera_refused((*code).into()),
         Problem::Bluetooth(LinkError::Other(reason)) => t.invoke_bluetooth_failed(reason.into()),
@@ -116,6 +119,19 @@ pub(crate) fn problem(t: &Texts, problem: &Problem) -> SharedString {
         | Problem::Web(WebError::Stopped) => t.invoke_stopped(),
         Problem::Other(reason) => reason.into(),
     }
+}
+
+pub(crate) fn serial(camera: &Advertisement) -> SharedString {
+    format!("SN {}", camera.serial)
+}
+
+/// Which camera it is and how it is doing, for the top of a page.
+pub(crate) fn camera_line(t: &Texts, camera: &Advertisement) -> SharedString {
+    t.invoke_camera_line(
+        serial(camera),
+        camera.battery_percent.into(),
+        camera.shots_remaining.into(),
+    )
 }
 
 /// The usual name of the file, for example `gold.lut.png`.

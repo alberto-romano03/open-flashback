@@ -364,6 +364,7 @@ impl Controller {
             Event::Networks(names) => self.camera.show_networks(&names),
             Event::Transfer(update) => self.camera.show_transfer(update),
             Event::TransferEnded(outcome) => self.camera.transfer_ended(outcome),
+            Event::SelfTimer(update) => self.camera.show_self_timer(update),
             Event::PhotoFolder(folder) => self.with(|window| {
                 let folder = slint::format!("{}", folder.display());
                 window.global::<Preferences>().set_photo_folder(folder);

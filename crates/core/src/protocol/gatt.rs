@@ -12,6 +12,9 @@ pub const SERVICE: u128 = 0x46246f52_c9f2_49a6_821b_d68f02298c97;
 /// Pairing does not help and must never be attempted.
 pub const ERROR_NOT_OWNER: u8 = 0x08;
 
+/// What the camera answers to [`Characteristic::Shutter`] if it is not wound.
+pub const ERROR_NOT_WOUND: u8 = 0x82;
+
 /// Address of the camera on its own network.
 pub const ACCESS_POINT_ADDRESS: Ipv4Addr = Ipv4Addr::new(192, 168, 4, 1);
 
@@ -24,6 +27,8 @@ pub enum Characteristic {
     Connect = 0xfb04,
     Ssid = 0xfb05,
     Password = 0xfb06,
+    /// `01` takes a photo at once.
+    Shutter = 0xfb11,
 }
 
 impl Characteristic {

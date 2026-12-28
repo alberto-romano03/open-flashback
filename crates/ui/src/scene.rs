@@ -206,6 +206,29 @@ impl Act {
     }
 }
 
+/// A ring of which only this part is left, for a square of `side` pixels. It
+/// empties clockwise.
+pub(crate) fn countdown(side: f32, part: f32, ink: Color, track: Color) -> Option<Image> {
+    let side = side.round().min(MOST_PIXELS);
+    if side < 1.0 {
+        return None;
+    }
+    let mut buffer = SharedPixelBuffer::<Rgba8Pixel>::new(side as u32, side as u32);
+    let (columns, rows) = (buffer.width(), buffer.height());
+    let canvas = PixmapMut::from_bytes(buffer.make_mut_bytes(), columns, rows)?;
+    let place = Transform::from_scale(side / 100.0, side / 100.0);
+    let mut painter = Painter { canvas, place };
+    let top = -PI / 2.0;
+    let ring = |part: f32| arc(50.0, 50.0, 46.0, top + (1.0 - part) * TAU, top + TAU);
+    painter.line(&ring(1.0), track, 6.0, 1.0);
+    let part = part.clamp(0.0, 1.0);
+    // Otherwise a dot would be left.
+    if part > 0.001 {
+        painter.line(&ring(part), ink, 6.0, 1.0);
+    }
+    Some(Image::from_rgba8_premultiplied(buffer))
+}
+
 /// Rings that spread like radio waves.
 fn ripples(painter: &mut Painter, now: f32, colour: Color) {
     for index in 0..2_u8 {

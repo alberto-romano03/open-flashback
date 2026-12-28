@@ -77,6 +77,8 @@ export struct CameraCard {
     charging: bool,
     shots: int,
     armed: bool,
+    // It can take a photo with the self-timer.
+    self-timer: bool,
     fields: [InfoField],
 }
 
@@ -116,6 +118,7 @@ export global Camera {
     callback look(looking: bool);
     callback retry();
     callback unload(index: int);
+    callback self-timer(index: int);
 }
 
 // The key with which this app owns cameras.
@@ -179,6 +182,32 @@ export global Unload {
     callback cancel();
     callback try-again();
     callback go-to-lab();
+}
+
+export enum SelfTimerPhase { idle, counting, firing, taken }
+
+// Whether the camera could take a photo now.
+export enum SelfTimerCamera { searching, not-wound, no-shots, ready }
+
+export global SelfTimer {
+    in property <bool> open;
+    in property <string> camera;
+    in property <SelfTimerPhase> phase;
+    in property <SelfTimerCamera> state;
+    // The choices in seconds, their names, and the chosen one.
+    in property <[int]> delays;
+    in property <[string]> delay-names;
+    in-out property <int> picked;
+    // Seconds until the photo.
+    in property <int> left;
+    // Why there was no photo.
+    in property <string> problem;
+    // Draws a ring of which this part is left. The size is in screen pixels.
+    pure callback ring(size: float, part: float, ink: color, track: color) -> image;
+
+    callback start();
+    callback cancel();
+    callback close();
 }
 
 export global Library {

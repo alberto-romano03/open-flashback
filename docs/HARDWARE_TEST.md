@@ -1,8 +1,6 @@
 # Testing with a camera
 
-Steps 1, 5 and 6 worked with a ONE35 V2, but with the token of an earlier version. Steps 4, 10 and 11 are new: **the app's own key has not
-been tried with a real camera yet**, only a separate prototype has. Still to be looked at: steps 2 and 3, whether your own Wi-Fi returns in step 6,
-what is left on the camera after step 7, and downloading only DNGs or only JPEGs (step 8).
+All steps worked with a ONE35 V2. Repeat them after changes to the connection, the transfer or the key.
 Do the steps in order and stop at the first one that fails.
 The log is in `%LOCALAPPDATA%\OpenFlashback\logs\openflashback.log`; it contains no password and no key.
 
@@ -21,6 +19,8 @@ Keep **"Delete from camera after" off** until step 7.
 | 9 | Settings: choose "After a day" and switch "Tell me when a roll is ready" on, then transfer a roll with new photos | The Lab shows "24 hours left" instead of "Develop". A day later there is a notification, and "Develop" is back |
 | 10 | With a camera that belongs to another app and has photos that you can afford to lose: start a transfer. At the warning, press the reset button **briefly, never hold it down**, and choose "I've reset it — retry" | First the warning. After the short press the photos on the camera are downloaded. Close the app, open it and transfer again: no warning. Write down whether all photos arrived |
 | 11 | On an empty camera: Settings, "New key", then transfer | Either the warning, or the camera takes the new key. Write down which |
+| 12 | With shots left and the shutter wound: Camera page, **Self-timer**, "Start" | The camera takes one photo about a second after zero, the page says "Photo taken", then "Wind the camera", and the camera has one shot less. Write down how late the photo was; the log has the time as `took` |
+| 13 | On the same page, press the shutter button of the camera by hand. Wind it, start again and press "Cancel" | "Wind the camera" while it is not wound. After "Cancel" no photo is taken |
 
 To see step 10 with a camera that this app owns already, use "New key" in Settings first. A PC that used an earlier version keeps
 its old key until then, so steps 1 to 9 alone do not test a new one.

@@ -12,7 +12,7 @@ pub enum Model {
     Other(u16),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Firmware {
     pub major: u16,
     pub minor: u8,

@@ -18,6 +18,7 @@ use crate::develop::DevelopError;
 use crate::film::{Film, LookError};
 use crate::protocol::gatt::WifiFailure;
 use crate::protocol::media::BadFile;
+use crate::self_timer::ShotError;
 use crate::transfer::{FileError, TransferError};
 
 /// A short message.
@@ -89,6 +90,10 @@ pub enum Problem {
     // During a transfer.
     /// The camera knows another key. Its reset button makes it forget it.
     NotOwner,
+    /// The camera cannot take a photo before it is wound.
+    NotWound,
+    /// Something else has to wait until the photo is taken.
+    TakingPhoto,
     Bluetooth(LinkError),
     CameraWifi(WifiFailure),
     CameraWifiTimeout,
@@ -186,6 +191,17 @@ impl From<&TransferError> for Problem {
             TransferError::ConnectionLost => Self::ConnectionLost,
             TransferError::Store(error) => error.into(),
             TransferError::Cancelled | TransferError::Crashed => Self::Stopped,
+        }
+    }
+}
+
+impl From<&ShotError> for Problem {
+    fn from(error: &ShotError) -> Self {
+        match error {
+            ShotError::NotOwner => Self::NotOwner,
+            ShotError::NotWound => Self::NotWound,
+            ShotError::Link(error) => Self::Bluetooth(error.clone()),
+            ShotError::Cancelled => Self::Stopped,
         }
     }
 }

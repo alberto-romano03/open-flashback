@@ -12,12 +12,14 @@ use flashback_ports::library::{Roll, RollId, StoreError};
 use flashback_ports::networks::{NetworkStore, SavedNetwork};
 use flashback_ports::owner::{TokenError, TokenSource, TokenStore};
 
+use super::self_timer::SelfTimerJob;
 use super::{Engine, Event, Message};
 use crate::discovery::{Camera, Discovery};
 use crate::library::{record_download, start_waiting};
 use crate::messages::{Notice, Problem, Task};
 use crate::protocol::advert::COMPANY_ID;
 use crate::protocol::gatt::WifiMode;
+use crate::self_timer;
 use crate::token::OwnerToken;
 use crate::transfer::{self, Order, Record, Report, Tools, TransferError, Update};
 
@@ -55,6 +57,7 @@ pub(super) enum CameraMessage {
     Transfer(Update),
     Record(Box<Record>, mpsc::Sender<Result<(), StoreError>>),
     TransferEnded(Result<Report, TransferError>),
+    SelfTimer(self_timer::Update),
 }
 
 #[derive(Default)]
@@ -64,8 +67,9 @@ pub(super) struct CameraState {
     scan: Option<Box<dyn Scan>>,
     scan_number: u32,
     discovery: Discovery,
-    token: Option<OwnerToken>,
+    pub(super) token: Option<OwnerToken>,
     transfer: Option<TransferJob>,
+    pub(super) self_timer: Option<SelfTimerJob>,
     /// The one that was used last comes first.
     networks: Vec<SavedNetwork>,
 }
@@ -157,6 +161,11 @@ impl Engine {
         if self.camera.transfer.is_some() {
             return self.emit(Event::Notice(Notice::AlreadyTransferring));
         }
+        // It would give the old key to a camera without an owner.
+        if self.camera.self_timer.is_some() {
+            let busy = Notice::Failed(Task::SaveKey, Problem::TakingPhoto);
+            return self.emit(Event::Notice(busy));
+        }
         let result = match other {
             Some(token) => self.keep_key(token),
             None => self.make_key(),
@@ -176,12 +185,13 @@ impl Engine {
         self.update_scan();
     }
 
-    /// Scans only while somebody looks, and never during a transfer, which
-    /// needs the radio.
-    fn update_scan(&mut self) {
+    /// Scans only while somebody looks, and never during a transfer or a photo,
+    /// which need the radio.
+    pub(super) fn update_scan(&mut self) {
         let now = self.services.camera.clock.now();
         let camera = &mut self.camera;
-        if !camera.wanted || camera.transfer.is_some() {
+        let firing = camera.self_timer.as_ref().is_some_and(|job| job.firing);
+        if !camera.wanted || camera.transfer.is_some() || firing {
             camera.scan = None;
             return;
         }
@@ -260,6 +270,7 @@ impl Engine {
                 let _ = reply.send(self.record(&record));
             }
             CameraMessage::TransferEnded(result) => self.finish_transfer(result),
+            CameraMessage::SelfTimer(update) => self.show_self_timer(update),
         }
     }
 
@@ -292,6 +303,10 @@ impl Engine {
         let refuse = |problem| {
             self.emit(Event::TransferEnded(TransferOutcome::Failed(problem)));
         };
+        // Only for a moment: the user left the page while it was connecting.
+        if self.camera.self_timer.is_some() {
+            return refuse(Problem::TakingPhoto);
+        }
         let Some(token) = self.camera.token.clone() else {
             return refuse(Problem::NoKey);
         };

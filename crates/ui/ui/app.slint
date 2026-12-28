@@ -13,15 +13,16 @@ import {
 import { GalleryPage, LabPage } from "screens/library.slint";
 import { FilmPicker } from "screens/picker.slint";
 import { RollPage } from "screens/roll.slint";
+import { SelfTimerPage } from "screens/self_timer.slint";
 import { SettingsPage } from "screens/settings.slint";
 import { UnloadPage } from "screens/unload.slint";
 import { PhotoViewer } from "screens/viewer.slint";
 import {
-    Camera, CameraCard, CameraSearch, CardRow, Exporting, Developing, DialogKind, FilmCard, InfoField, Library, Owner, Picker, Preferences, Roll, RollCard, Shell, Tile,
+    Camera, CameraCard, CameraSearch, CardRow, Exporting, Developing, DialogKind, FilmCard, InfoField, Library, Owner, Picker, Preferences, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile,
     TileRow, TileState, Date, Unload, UnloadStep, Viewer, Wanted
 } from "state.slint";
 
-export { Texts, Date, Exporting, Look, Theme, Wanted, Owner, Camera, CameraCard, CameraSearch, InfoField, Unload, UnloadStep, CardRow, Developing, DialogKind, FilmCard, Library, Picker, Preferences, Roll, RollCard, Shell, Tile, TileRow, TileState, Viewer }
+export { Texts, Date, Exporting, Look, Theme, Wanted, Owner, Camera, CameraCard, CameraSearch, InfoField, Unload, UnloadStep, CardRow, Developing, DialogKind, FilmCard, Library, Picker, Preferences, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile, TileRow, TileState, Viewer }
 
 export component AppWindow inherits Window {
     // Something is happening that takes a while.
@@ -38,7 +39,7 @@ export component AppWindow inherits Window {
 
     property <bool> wide: self.width >= Theme.wide-from;
     // Pages that cover the sections, from back to front.
-    property <int> layers: (Roll.open ? 1 : 0) + (Picker.open ? 2 : 0) + (Viewer.open ? 4 : 0) + (Shell.modal ? 8 : 0) + (Unload.open ? 16 : 0);
+    property <int> layers: (Roll.open ? 1 : 0) + (Picker.open ? 2 : 0) + (Viewer.open ? 4 : 0) + (Shell.modal ? 8 : 0) + (Unload.open ? 16 : 0) + (SelfTimer.open ? 32 : 0);
     // Searching for cameras uses the radio, so only while it can be seen.
     property <bool> looking: root.current-section == 0 && !root.minimized;
     property <length> end-space: root.wide ? Theme.space-24 : Theme.nav-clearance;
@@ -75,6 +76,8 @@ export component AppWindow inherits Window {
             Unload.choose-again();
         } else if (Unload.open && Unload.step != UnloadStep.running) {
             Unload.close();
+        } else if (SelfTimer.open) {
+            SelfTimer.close();
         }
     }
 
@@ -197,7 +200,7 @@ export component AppWindow inherits Window {
             height: root.height - self.y;
 
             Rectangle {
-                visible: !Roll.open && !Unload.open;
+                visible: !Roll.open && !Unload.open && !SelfTimer.open;
 
                 VerticalLayout {
                     if root.wide: HorizontalLayout {
@@ -271,6 +274,8 @@ export component AppWindow inherits Window {
 
             if Unload.open: UnloadPage { }
 
+            if SelfTimer.open: SelfTimerPage { }
+
             if Picker.open: FilmPicker { }
 
             if Viewer.open: PhotoViewer { }
@@ -297,7 +302,7 @@ export component AppWindow inherits Window {
 
             MessageBar {
                 parent-width: body.width;
-                y: parent.height - self.height - (root.wide || Roll.open || Unload.open ? Theme.space-24 : Theme.nav-clearance);
+                y: parent.height - self.height - (root.wide || Roll.open || Unload.open || SelfTimer.open ? Theme.space-24 : Theme.nav-clearance);
             }
         }
 

@@ -9,6 +9,7 @@ use flashback_core::messages::Problem;
 use flashback_core::ports::camera::{BluetoothError, DeviceId};
 use flashback_core::protocol::advert::Model;
 use flashback_core::protocol::gatt::WifiMode;
+use flashback_core::self_timer;
 use flashback_core::token::OwnerToken;
 use flashback_core::transfer::{
     self, ACCESS_POINT_NAME, ACCESS_POINT_PASSWORD, Order, Phase, Report, Update,
@@ -17,6 +18,7 @@ use slint::{ComponentHandle, Model as _, ModelRc, SharedString, VecModel, Weak, 
 
 use crate::rows::{as_int, update};
 use crate::scene::{Act, Palette, Scene};
+use crate::self_timer::SelfTimerPage;
 use crate::texts;
 use crate::{
     AppWindow, Camera, CameraCard, CameraSearch, DialogKind, InfoField, Owner, Shell, Texts, Theme,
@@ -29,9 +31,11 @@ const LAB: i32 = 1;
 
 pub(crate) struct CameraPages {
     window: Weak<AppWindow>,
-    send: Box<dyn Fn(Command)>,
+    send: Rc<dyn Fn(Command)>,
+    self_timer: Rc<SelfTimerPage>,
     cameras: Rc<VecModel<CameraCard>>,
-    devices: RefCell<Vec<DeviceId>>,
+    /// The same cameras, as the engine described them.
+    found: RefCell<Vec<NearbyCamera>>,
     /// The camera of the open transfer page.
     chosen: RefCell<Option<DeviceId>>,
     /// The key with which this app owns cameras.
@@ -46,11 +50,13 @@ pub(crate) struct CameraPages {
 
 impl CameraPages {
     pub(crate) fn connect(window: &AppWindow, send: impl Fn(Command) + 'static) -> Rc<Self> {
+        let send: Rc<dyn Fn(Command)> = Rc::new(send);
         let pages = Rc::new(Self {
             window: window.as_weak(),
-            send: Box::new(send),
+            self_timer: SelfTimerPage::connect(window, send.clone()),
+            send,
             cameras: Rc::default(),
-            devices: RefCell::default(),
+            found: RefCell::default(),
             chosen: RefCell::default(),
             key: RefCell::default(),
             log: Rc::default(),
@@ -67,6 +73,11 @@ impl CameraPages {
             move || (this.send)(Command::LookForCameras(true))
         });
         camera.on_unload(pages.call(|this, index: i32| this.open(index)));
+        camera.on_self_timer(pages.call(|this, index: i32| {
+            if let Some((device, _)) = this.camera(index) {
+                this.self_timer.open(device, &this.found.borrow());
+            }
+        }));
 
         window
             .global::<Shell>()
@@ -163,8 +174,7 @@ impl CameraPages {
                 Vec::new()
             }
         };
-        self.devices
-            .replace(found.iter().map(|camera| camera.device.clone()).collect());
+        self.self_timer.show_nearby(&found);
         // The details of a camera that is gone make no sense.
         self.with(|window| {
             let shell = window.global::<Shell>();
@@ -178,6 +188,7 @@ impl CameraPages {
             let cards = found.iter().map(|camera| card(&texts, camera));
             update(&self.cameras, cards.collect());
         });
+        self.found.replace(found);
     }
 
     pub(crate) fn show_owner(&self, key: Option<OwnerToken>) {
@@ -196,19 +207,27 @@ impl CameraPages {
         true
     }
 
+    pub(crate) fn show_self_timer(&self, update: self_timer::Update) {
+        self.self_timer.show(update);
+    }
+
+    /// A camera of the list, and its line for the top of a page.
+    fn camera(&self, index: i32) -> Option<(DeviceId, SharedString)> {
+        let found = self.found.borrow();
+        let camera = found.get(usize::try_from(index).ok()?)?;
+        let window = self.window.upgrade()?;
+        let line = texts::camera_line(&window.global(), &camera.state);
+        Some((camera.device.clone(), line))
+    }
+
     fn open(&self, index: i32) {
-        let index = usize::try_from(index).unwrap_or_default();
-        let Some(device) = self.devices.borrow().get(index).cloned() else {
-            return;
-        };
-        let Some(card) = slint::Model::row_data(&*self.cameras, index) else {
+        let Some((device, line)) = self.camera(index) else {
             return;
         };
         self.chosen.replace(Some(device));
         self.with(|window| {
             let unload = window.global::<Unload>();
-            let texts = window.global::<Texts>();
-            unload.set_camera(texts.invoke_camera_line(card.serial, card.battery, card.shots));
+            unload.set_camera(line);
             unload.set_step(UnloadStep::Choose);
             unload.set_delete_after(false);
             unload.set_wanted(Wanted::Both);
@@ -463,12 +482,13 @@ fn card(texts: &Texts, camera: &NearbyCamera) -> CameraCard {
     ];
     CameraCard {
         name: name.into(),
-        serial: format!("SN {}", state.serial),
+        serial: texts::serial(state),
         variant: state.variant.min(LAST_VARIANT).into(),
         battery: state.battery_percent.into(),
         charging: state.charging,
         shots: state.shots_remaining.into(),
         armed: state.wound,
+        self_timer: self_timer::supported(state) && state.shots_remaining > 0,
         fields: ModelRc::new(VecModel::from(fields)),
     }
 }

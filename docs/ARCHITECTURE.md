@@ -48,6 +48,7 @@ flowchart LR
     ui["Interface"] -- Command --> engine["Engine<br>owns all state"]
     engine -- Event --> ui
     engine --> transfer["Transfer<br>one at most"]
+    engine --> timer["Self-timer<br>one at most"]
     engine --> develop["Developing<br>up to 4 workers"]
     ui --> pictures["Pictures<br>thumbnails, viewer"]
 ```
@@ -55,6 +56,7 @@ flowchart LR
 - The engine is one thread, and the only one that writes `roll.json`. Two changes can never overwrite each other.
 - It reports facts, such as `Problem::NoPhotos`. The interface turns them into words, so everything can be translated.
 - Long work can be cancelled. Cancelling a transfer still brings the PC back to its own Wi-Fi.
+- The self-timer has a thread that counts down, connects, takes the photo and disconnects. No transfer can start meanwhile.
 - Threads wait for messages. Nothing is polled, and there is no async runtime. Only while a roll has to wait for a day does the
   engine look at the clock, once a minute. The notification comes from Windows, which gets it in advance.
 

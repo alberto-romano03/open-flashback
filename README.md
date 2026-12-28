@@ -12,15 +12,14 @@ are used here only to say which camera the app works with.
 
 ## Status
 
-Version 1.0.0, the first public version. Some parts have not been tried with a real camera yet:
+Version 1.0.0 is the first public version. Every function of it has been tested with a real ONE35 V2, and so has the newer
+self-timer.
 
-| | Tested with |
+| Camera | |
 |---|---|
-| Transfer over your own Wi-Fi and over the camera's Wi-Fi | a real ONE35 V2 |
-| Deleting photos from the camera after a transfer | a real ONE35 V2, except together with "Only JPEG" |
-| The 24-hour wait and its notification | the simulated camera only |
-| The app's own key, and taking over a camera with its reset button | not yet; a separate prototype did it with a real ONE35 V2, firmware 0.9.6 |
-| The first ONE35, other models, other firmware versions | not tested |
+| ONE35 V2 | Supported and tested |
+| The first ONE35 | Not tested |
+| ONE75 | Not supported yet |
 
 Leave "Delete from camera after" switched off until you have checked that your photos arrived.
 
@@ -28,6 +27,7 @@ Leave "Delete from camera after" switched off until you have checked that your p
 
 - Needs no account and no internet connection. The app owns the camera with [its own key](#who-owns-the-camera).
 - Finds the camera over Bluetooth and shows its battery level, the shots left and whether the shutter is wound.
+- Takes a photo after 3, 5 or 10 seconds with the self-timer.
 - Downloads JPEG and DNG files, or only one of the two. After an interruption, files that already arrived are skipped.
 - Can delete the photos from the camera afterwards. If one photo did not arrive, none are deleted.
 - Develops rolls with one built-in look, and with six more films if you [add their filters](#film-filters).

@@ -26,6 +26,7 @@ pub fn wanted() -> bool {
 pub fn camera_services(clock: Arc<dyn Clock>) -> io::Result<CameraServices> {
     let mut behaviour = Behaviour {
         slowness: Duration::from_millis(8),
+        rewound_after: Some(Duration::from_secs(5)),
         ..Behaviour::default()
     };
     for number in 1..=PHOTOS {

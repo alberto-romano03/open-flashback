@@ -1,0 +1,183 @@
+import { Theme } from "../theme.slint";
+import { SelfTimer, SelfTimerCamera, SelfTimerPhase } from "../state.slint";
+import { ButtonKind, PillButton } from "../widgets/button.slint";
+import { Segments } from "../widgets/segments.slint";
+import { TopBar } from "../widgets/top_bar.slint";
+
+// Empties while the time passes. The seconds are in the middle.
+component Countdown inherits Rectangle {
+    in property <bool> counting;
+    in property <bool> firing;
+    in property <bool> taken;
+    in property <bool> ready;
+    property <int> delay: SelfTimer.delays[SelfTimer.picked];
+    // Where the ring is one second from now.
+    property <float> part: root.counting ? (SelfTimer.left - 1) / root.delay : root.firing || root.taken ? 0 : 1;
+
+    animate part { duration: root.counting || root.firing ? 1s : Theme.normal; }
+
+    width: 208px;
+    height: self.width;
+    opacity: root.counting || root.firing || root.taken || root.ready ? 1 : 0.4;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.firing || root.taken ? "" : seconds.text;
+    animate opacity { duration: Theme.normal; }
+
+    Image {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        source: SelfTimer.ring(self.width / 1phx, root.part, Theme.accent, Theme.surface-cream);
+    }
+
+    seconds := Text {
+        visible: !root.firing && !root.taken;
+        text: root.counting ? SelfTimer.left : root.delay;
+        color: Theme.text;
+        font-family: Theme.font-display;
+        font-size: Theme.size-countdown;
+        font-weight: 700;
+        accessible-role: none;
+    }
+
+    if root.firing || root.taken: Image {
+        accessible-role: none;
+        source: root.taken ? @image-url("../../assets/icons/check.svg") : @image-url("../../assets/icons/aperture.svg");
+        width: 72px;
+        height: 72px;
+        colorize: Theme.text;
+    }
+}
+
+// Lets one camera take a photo after a few seconds.
+export component SelfTimerPage inherits Rectangle {
+    property <bool> idle: SelfTimer.phase == SelfTimerPhase.idle;
+    property <bool> counting: SelfTimer.phase == SelfTimerPhase.counting;
+    property <bool> firing: SelfTimer.phase == SelfTimerPhase.firing;
+    property <bool> taken: SelfTimer.phase == SelfTimerPhase.taken;
+    property <bool> ready: SelfTimer.state == SelfTimerCamera.ready;
+
+    background: Theme.background;
+    accessible-role: main;
+    accessible-label: @tr("Self-timer");
+    init => {
+        rest.focus();
+    }
+
+    TouchArea { }
+
+    // Has the focus while the button cannot be pressed, so that Escape works.
+    rest := FocusScope {
+        focus-on-tab-navigation: false;
+
+        VerticalLayout {
+            TopBar {
+                title: @tr("Self-timer");
+                details: SelfTimer.camera;
+                back => {
+                    SelfTimer.close();
+                }
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                content-height: max(self.height, content.preferred-height);
+
+                content := VerticalLayout {
+                    x: (parent.width - self.width) / 2;
+                    y: 0;
+                    width: min(440px, parent.width);
+                    height: parent.content-height;
+                    padding: Theme.page-margin;
+                    spacing: Theme.space-20;
+                    alignment: center;
+
+                    HorizontalLayout {
+                        alignment: center;
+
+                        Countdown {
+                            counting: root.counting;
+                            firing: root.firing;
+                            taken: root.taken;
+                            ready: root.ready;
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: Theme.space-8;
+
+                        Text {
+                            text: root.counting ? @tr("Get ready…") : root.firing ? @tr("Taking the photo…") : root.taken ? @tr("Photo taken") : SelfTimer.problem != "" ? @tr("No photo was taken") : SelfTimer.state == SelfTimerCamera.ready ? @tr("Ready") : SelfTimer.state == SelfTimerCamera.not-wound ? @tr("Wind the camera") : SelfTimer.state == SelfTimerCamera.no-shots ? @tr("No shots left") : @tr("Looking for your camera…");
+                            color: Theme.text;
+                            font-family: Theme.font-display;
+                            font-size: Theme.size-title;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            property <bool> failed: root.idle && SelfTimer.problem != "";
+
+                            text: root.counting || root.firing ? @tr("Hold still until the photo is taken.") : root.taken ? @tr("Wind the camera for the next one.") : self.failed ? SelfTimer.problem : SelfTimer.state == SelfTimerCamera.ready ? @tr("Put the camera in place, then start the countdown.") : SelfTimer.state == SelfTimerCamera.not-wound ? @tr("The countdown can start when the shutter is wound.") : SelfTimer.state == SelfTimerCamera.no-shots ? @tr("The roll in the camera is full.") : @tr("Keep it near this PC and switched on.");
+                            // Two lines, so that nothing below it jumps.
+                            min-height: 36px;
+                            color: self.failed ? Theme.destructive : Theme.text-secondary;
+                            font-size: Theme.size-body;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    Segments {
+                        label: @tr("Delay");
+                        enabled: root.idle;
+                        options: SelfTimer.delay-names;
+                        selected: SelfTimer.picked;
+                        chosen(index) => {
+                            SelfTimer.picked = index;
+                        }
+                    }
+
+                    PillButton {
+                        text: root.counting ? @tr("Cancel") : @tr("Start");
+                        icon: root.counting ? @image-url("../../assets/icons/window-close.svg") : @image-url("../../assets/icons/timer.svg");
+                        kind: root.counting ? ButtonKind.outline : ButtonKind.accent;
+                        enabled: root.counting || (root.idle && root.ready);
+                        init => {
+                            if (self.enabled) {
+                                self.focus();
+                            }
+                        }
+                        changed enabled => {
+                            if (!self.enabled) {
+                                rest.focus();
+                            } else if (rest.has-focus) {
+                                self.focus();
+                            }
+                        }
+                        clicked => {
+                            if (root.counting) {
+                                SelfTimer.cancel();
+                            } else {
+                                SelfTimer.start();
+                                // The choice of the delay cannot keep it.
+                                self.focus();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Can be seen from where the camera is.
+    Rectangle {
+        property <float> light: root.taken ? 0 : 1;
+
+        animate light { duration: root.taken ? Theme.flash-time : 0ms; easing: ease-out-expo; }
+        visible: root.taken && self.light > 0.01;
+        opacity: self.light;
+        background: Theme.flash;
+    }
+}

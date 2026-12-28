@@ -7,6 +7,7 @@
 mod camera;
 mod export;
 mod folder;
+mod self_timer;
 mod waiting;
 
 use std::path::PathBuf;
@@ -29,6 +30,7 @@ use crate::film::Film;
 use crate::library::{Day, default_title, rename, sort_newest_first, title};
 use crate::messages::{Notice, Problem, Task};
 use crate::protocol::media::local_name;
+use crate::self_timer as timer;
 use crate::token::OwnerToken;
 use crate::transfer::{Order, Update};
 
@@ -99,6 +101,10 @@ pub enum Command {
     /// The same with a saved network. The order needs only its name.
     TransferWithSaved(Order),
     CancelTransfer,
+    /// Takes a photo after a while. Answered with [`Event::SelfTimer`]; does
+    /// nothing while another one is on its way.
+    StartSelfTimer(timer::Order),
+    CancelSelfTimer,
     /// Deletes a saved network by its name.
     ForgetNetwork(String),
 }
@@ -136,6 +142,7 @@ pub enum Event {
     Networks(Vec<String>),
     Transfer(Update),
     TransferEnded(TransferOutcome),
+    SelfTimer(timer::Update),
     /// New rolls go into this folder.
     PhotoFolder(PathBuf),
     Notice(Notice),
@@ -310,6 +317,7 @@ impl Engine {
             }
         }
         self.stop_camera(inbox);
+        self.stop_self_timer();
         self.stop_export();
         if let Some(job) = self.job.take() {
             job.cancel.store(true, Ordering::Relaxed);
@@ -363,6 +371,8 @@ impl Engine {
             Command::TransferWithSaved(order) => self.transfer_with_saved(order),
             Command::ForgetNetwork(name) => self.forget_network(&name),
             Command::CancelTransfer => self.cancel_transfer(),
+            Command::StartSelfTimer(order) => self.start_self_timer(order),
+            Command::CancelSelfTimer => self.cancel_self_timer(),
         }
     }
 

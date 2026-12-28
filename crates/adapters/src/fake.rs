@@ -66,6 +66,10 @@ pub struct Behaviour {
     pub slowness: Duration,
     /// Files that refuse to be deleted.
     pub protected: HashSet<String>,
+    /// The shutter can fire. Every photo changes that.
+    pub wound: bool,
+    /// Somebody winds the camera again this long after a photo.
+    pub rewound_after: Option<Duration>,
 }
 
 impl Default for Behaviour {
@@ -88,6 +92,8 @@ impl Default for Behaviour {
             dies_after: None,
             slowness: Duration::ZERO,
             protected: HashSet::new(),
+            wound: true,
+            rewound_after: None,
         }
     }
 }
@@ -109,9 +115,42 @@ struct State {
     /// Photos taken, as advertised. The firmware counts its DNGs, not its
     /// JPEGs. Here it counts again when the session ends.
     taken: usize,
+    fired_at: Option<Instant>,
 }
 
 impl State {
+    /// Takes a photo that looks like the last one.
+    fn shoot(&mut self) -> Result<(), LinkError> {
+        if !self.behaviour.wound {
+            return Err(LinkError::Refused(0x82));
+        }
+        self.behaviour.wound = false;
+        self.fired_at = Some(Instant::now());
+        self.taken += 1;
+        let number = self.behaviour.raw.len() + 1;
+        let copy = |files: &mut Vec<FakeFile>, kind: &str| {
+            if let Some(last) = files.last().cloned() {
+                files.push(FakeFile {
+                    name: format!("SN{SERIAL}_{number:05}.{kind}"),
+                    bytes: last.bytes,
+                });
+            }
+        };
+        copy(&mut self.behaviour.raw, "dng");
+        copy(&mut self.behaviour.jpg, "jpg");
+        Ok(())
+    }
+
+    fn wind(&mut self) {
+        let (fired, pause) = (self.fired_at, self.behaviour.rewound_after);
+        if let (Some(fired), Some(pause)) = (fired, pause)
+            && fired.elapsed() >= pause
+        {
+            self.behaviour.wound = true;
+            self.fired_at = None;
+        }
+    }
+
     fn count(&mut self) {
         self.taken = self.behaviour.raw.len();
     }
@@ -181,7 +220,11 @@ impl FakeCamera {
     }
 
     fn advertisement(&self) -> Vec<u8> {
-        let shots = lock(&self.state).taken;
+        let (shots, wound) = {
+            let mut state = lock(&self.state);
+            state.wind();
+            (state.taken, state.behaviour.wound)
+        };
         let mut data = Vec::new();
         data.extend_from_slice(&310_u16.to_le_bytes());
         data.extend_from_slice(&SERIAL.to_le_bytes());
@@ -189,7 +232,7 @@ impl FakeCamera {
         data.extend_from_slice(&7_u32.to_le_bytes());
         let left = u16::try_from(27_usize.saturating_sub(shots)).unwrap_or_default();
         data.extend_from_slice(&left.to_le_bytes());
-        data.extend_from_slice(&[87, 0x08, 0, 0, 9, 6]);
+        data.extend_from_slice(&[87, u8::from(wound) << 3, 0, 0, 9, 6]);
         data
     }
 }
@@ -277,6 +320,7 @@ impl CameraLink for FakeLink {
         }
         match id {
             0xfb01 => state.mode = value.first().copied().unwrap_or_default(),
+            0xfb11 if value == [1] => return state.shoot(),
             0xfb06 => state.password = String::from_utf8_lossy(value).into_owned(),
             0xfb04 => {
                 let expected = &state.behaviour.wifi_password;

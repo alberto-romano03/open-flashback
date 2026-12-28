@@ -433,6 +433,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             roll.invoke_pick(photo);
         }
         roll.set_zip(size == "wide");
+        for step in 1..=5 {
+            wait(&screen, 0.03);
+            save(&format!("{size}-morph{step}"))?;
+        }
         screen.settle();
         save(&format!("{size}-share"))?;
         roll.invoke_stop_sharing();

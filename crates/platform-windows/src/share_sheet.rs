@@ -98,13 +98,24 @@ fn answer(
     // Opening many files takes a while, and this is the thread of the window.
     let later = request.GetDeferral()?;
     let files = files.to_vec();
+    #[cfg(test)]
+    let title = title.clone();
     thread::spawn(move || {
         let result = add_files(&data, &files).or_else(|error| {
             tracing::error!(%error, "the photos could not be shared");
             request.FailWithDisplayText(&error.message().into())
         });
-        if let Err(error) = result.and_then(|()| later.Complete()) {
-            tracing::error!(%error, "Windows does not wait for the photos any more");
+        match result.and_then(|()| later.Complete()) {
+            Ok(()) => {
+                #[cfg(test)]
+                tests::HANDED_OVER
+                    .lock()
+                    .unwrap()
+                    .push(title.to_string_lossy());
+            }
+            Err(error) => {
+                tracing::error!(%error, "Windows does not wait for the photos any more");
+            }
         }
     });
     Ok(())
@@ -214,6 +225,9 @@ mod file_list {
 mod tests {
     use super::*;
 
+    /// Titles of what Windows has asked for and received.
+    pub(super) static HANDED_OVER: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
     #[test]
     fn windows_gets_all_files() {
         let folder = tempfile::tempdir().unwrap();
@@ -243,12 +257,11 @@ mod tests {
     #[ignore = "shows a window"]
     #[allow(unsafe_code)]
     fn the_share_window_opens() {
-        use std::sync::Arc;
         use std::time::{Duration, Instant};
         use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
         use windows::Win32::UI::WindowsAndMessaging::{
             CreateWindowExW, DestroyWindow, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW,
-            WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
+            SW_MINIMIZE, SW_RESTORE, ShowWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW, WS_VISIBLE,
         };
         use windows::core::w;
 
@@ -277,38 +290,28 @@ mod tests {
                 None,
             )
             .unwrap();
-            let windows =
-                windows::core::factory::<DataTransferManager, IDataTransferManagerInterop>()
-                    .unwrap();
-            let manager: DataTransferManager = windows.GetForWindow(window).unwrap();
-            let titles = Arc::new(Mutex::new(Vec::new()));
             // Twice, because the second time must replace the first.
             for title in ["First roll", "Second roll"] {
                 sheet.show(title, std::slice::from_ref(&photo)).unwrap();
-                // Runs after the handler of the sheet, so it sees the answer.
-                let seen = titles.clone();
-                let listener = manager
-                    .DataRequested(&TypedEventHandler::new(
-                        move |_, event: Ref<DataRequestedEventArgs>| {
-                            let data = event.ok()?.Request()?.Data()?;
-                            let title = data.Properties()?.Title()?.to_string_lossy();
-                            seen.lock().unwrap().push(title);
-                            Ok(())
-                        },
-                    ))
-                    .unwrap();
                 let start = Instant::now();
-                while start.elapsed() < Duration::from_secs(3) {
+                let mut closed = false;
+                while start.elapsed() < Duration::from_secs(4) {
+                    // Closes the share window, like a click beside it.
+                    if !closed && start.elapsed() > Duration::from_secs(3) {
+                        closed = true;
+                        let _ = ShowWindow(window, SW_MINIMIZE);
+                        thread::sleep(Duration::from_millis(500));
+                        let _ = ShowWindow(window, SW_RESTORE);
+                    }
                     let mut message = MSG::default();
                     while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {
                         DispatchMessageW(&message);
                     }
                     thread::sleep(Duration::from_millis(10));
                 }
-                manager.RemoveDataRequested(listener).unwrap();
             }
             DestroyWindow(window).unwrap();
-            assert_eq!(*titles.lock().unwrap(), ["First roll", "Second roll"]);
+            assert_eq!(*HANDED_OVER.lock().unwrap(), ["First roll", "Second roll"]);
         }
     }
 

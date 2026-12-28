@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2026-12-28 18:45+0000\n"
+"POT-Creation-Date: 2026-12-28 18:52+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -304,64 +304,64 @@ msgstr ""
 msgid "Use this film"
 msgstr ""
 
-#: ui/screens/roll.slint:68
-msgid "{0} of {n} photo selected"
-msgid_plural "{0} of {n} photos selected"
-msgstr[0] ""
-msgstr[1] ""
-
-#: ui/screens/roll.slint:80
-msgid "Select none"
-msgstr ""
-
-#: ui/screens/roll.slint:80
-msgid "Select all"
-msgstr ""
-
-#: ui/screens/roll.slint:92
-msgid "No photos"
-msgstr ""
-
-#: ui/screens/roll.slint:93
-msgid "This roll is empty."
-msgstr ""
-
-#: ui/screens/roll.slint:107
-msgid "Photos"
-msgstr ""
-
-#: ui/screens/roll.slint:171
-msgid "Photo {}"
-msgstr ""
-
-#: ui/screens/roll.slint:201
+#: ui/screens/roll.slint:55
 msgid "Share"
 msgstr ""
 
-#: ui/screens/roll.slint:201
+#: ui/screens/roll.slint:55
 msgid "Roll"
 msgstr ""
 
-#: ui/screens/roll.slint:206
+#: ui/screens/roll.slint:107
 msgid "Change film"
 msgstr ""
 
-#: ui/screens/roll.slint:216
-msgid "Pick and Share"
-msgstr ""
-
-#: ui/screens/roll.slint:236
+#: ui/screens/roll.slint:107
 msgid "Share {n} photo"
 msgid_plural "Share {n} photos"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/roll.slint:244
+#: ui/screens/roll.slint:139
+msgid "Pick and Share"
+msgstr ""
+
+#: ui/screens/roll.slint:152
 msgid "ZIP"
 msgstr ""
 
-#: ui/screens/roll.slint:245
+#: ui/screens/roll.slint:153
 msgid "Send one zip file instead of single photos"
+msgstr ""
+
+#: ui/screens/roll.slint:190
+msgid "{0} of {n} photo selected"
+msgid_plural "{0} of {n} photos selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/screens/roll.slint:202
+msgid "Select none"
+msgstr ""
+
+#: ui/screens/roll.slint:202
+msgid "Select all"
+msgstr ""
+
+#: ui/screens/roll.slint:214
+msgid "No photos"
+msgstr ""
+
+#: ui/screens/roll.slint:215
+msgid "This roll is empty."
+msgstr ""
+
+#: ui/screens/roll.slint:229
+msgid "Photos"
+msgstr ""
+
+#: ui/screens/roll.slint:293
+msgid "Photo {}"
 msgstr ""
 
 #: ui/screens/self_timer.slint:110

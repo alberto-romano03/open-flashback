@@ -60,6 +60,8 @@ export component PillButton inherits Pressable {
     in property <string> text;
     in property <image> icon;
     in property <ButtonKind> kind: ButtonKind.accent;
+    // For a button that turns into another one.
+    in property <float> content-opacity: 1;
 
     property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.band ? Theme.band : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
     property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.band ? Theme.on-band : root.kind == ButtonKind.bar ? Theme.on-bar : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
@@ -80,6 +82,7 @@ export component PillButton inherits Pressable {
         padding-right: Theme.space-20;
         spacing: Theme.space-8;
         alignment: center;
+        opacity: root.content-opacity;
 
         if root.icon.width > 0: VerticalLayout {
             alignment: center;

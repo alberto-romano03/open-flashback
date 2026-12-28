@@ -362,8 +362,15 @@ fn pick_and_share_photos() {
         names.collect()
     };
 
-    // Everything is chosen at first, except for the photo without a file.
-    screen.click(320.0, 682.0);
+    // Everything is chosen at first, except for the photo without a file. A
+    // second click right after the first one does nothing.
+    screen.click(340.0, 682.0);
+    screen.click(400.0, 682.0);
+    assert!(roll.get_sharing() && !roll.get_zip());
+    screen.press(Key::Escape);
+    screen.settle();
+    screen.click(340.0, 682.0);
+    screen.settle();
     assert!(roll.get_sharing());
     assert_eq!((roll.get_picked_count(), roll.get_shareable()), (4, 4));
     // A click on a photo leaves it out instead of opening it.
@@ -382,12 +389,14 @@ fn pick_and_share_photos() {
     screen.until("the share window", |app| {
         !app.global::<Roll>().get_sharing()
     });
+    screen.settle();
     let (title, files) = shared().unwrap();
     assert_eq!(title, "SN 123456789");
     assert_eq!(names(files), ["3.JPG", "5.JPG"]);
 
     // "Select none", then one photo as a zip file.
-    screen.click(320.0, 682.0);
+    screen.click(340.0, 682.0);
+    screen.settle();
     screen.click(360.0, 82.0);
     assert_eq!(roll.get_picked_count(), 0);
     screen.click(200.0, 682.0);
@@ -397,13 +406,15 @@ fn pick_and_share_photos() {
     assert!(roll.get_zip());
     screen.click(200.0, 682.0);
     screen.until("the zip file", |app| !app.global::<Roll>().get_sharing());
+    screen.settle();
     let (_, files) = shared().unwrap();
     assert!(files[0].is_file());
     assert_eq!(names(files), ["SN123456789.zip"]);
     assert!(!screen.0.get_busy());
 
     // Escape leaves the choice first, then the roll.
-    screen.click(320.0, 682.0);
+    screen.click(340.0, 682.0);
+    screen.settle();
     screen.press(Key::Escape);
     assert!(!roll.get_sharing() && roll.get_open());
     screen.press(Key::Escape);

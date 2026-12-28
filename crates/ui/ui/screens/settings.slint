@@ -1,0 +1,439 @@
+import { Look, Theme } from "../theme.slint";
+import { DialogKind, Owner, Preferences, Shell } from "../state.slint";
+import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
+import { Chip } from "../widgets/chip.slint";
+import { Switch } from "../widgets/field.slint";
+import { Page } from "../widgets/page.slint";
+
+// A camera in the colours of a theme.
+component Swatch inherits Pressable {
+    in property <Look> look;
+    in property <bool> selected;
+
+    label: root.look.name;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+
+    Image {
+        accessible-role: none;
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.height;
+        source: Theme.portrait(root.look.body, root.look.strap, root.look.clear);
+        image-fit: fill;
+        opacity: root.pressed ? 0.8 : 1;
+    }
+
+    // Around the camera, with a gap.
+    Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-radius: parent.width * 0.09 + 4px;
+        border-width: root.selected || root.has-focus ? 2px : root.hovered ? 1px : 0px;
+        border-color: root.has-focus ? Theme.text : root.selected ? Theme.brand : Theme.outline;
+    }
+
+    Tooltip {
+        text: @markdown("\{root.label}");
+    }
+}
+
+// When a new roll can be developed.
+component Mode inherits Pressable {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <bool> selected;
+
+    label: "\{root.title}. \{root.text}";
+    accessible-role: AccessibleRole.radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    height: content.preferred-height;
+    border-radius: Theme.radius-tile;
+    background: root.selected ? Theme.soft : root.pressed || root.hovered ? Theme.surface-cream : Theme.surface;
+    border-width: root.has-focus ? Theme.focus-ring : 1px;
+    border-color: root.has-focus ? Theme.brand : root.selected ? Theme.soft : Theme.border;
+    animate background { duration: Theme.quick; }
+
+    content := HorizontalLayout {
+        padding: Theme.space-16;
+        spacing: Theme.space-16;
+
+        VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: root.icon;
+                width: 24px;
+                height: 24px;
+                colorize: Theme.text;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-4;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: Theme.size-body;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+
+            Text {
+                text: root.text;
+                color: root.selected ? Theme.text : Theme.text-secondary;
+                font-size: Theme.size-label;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: @image-url("../../assets/icons/check.svg");
+                width: 20px;
+                height: 20px;
+                colorize: Theme.text;
+                opacity: root.selected ? 1 : 0;
+                animate opacity { duration: Theme.quick; }
+            }
+        }
+    }
+}
+
+// Version and credits. A press tells more.
+component SmallPrint inherits Pressable {
+    label: @tr("About OpenFlashback");
+    width: print.preferred-width + 2 * Theme.space-12;
+    height: 36px;
+    border-radius: 18px;
+    background: root.hovered ? Theme.hover : transparent;
+    border-width: root.has-focus ? Theme.focus-ring : 0px;
+    border-color: Theme.brand;
+    clicked => {
+        Shell.dialog = DialogKind.about;
+    }
+
+    print := Text {
+        text: @tr("OpenFlashback {} · Made with Slint", Shell.app-version);
+        color: Theme.text-muted;
+        font-size: Theme.size-label;
+        accessible-role: none;
+    }
+}
+
+// A card with its name above it.
+component Section inherits VerticalLayout {
+    in property <string> title;
+
+    spacing: Theme.space-8;
+
+    Text {
+        text: root.title;
+        color: Theme.text-muted;
+        font-size: Theme.size-label;
+        font-weight: 600;
+        letter-spacing: 0.6px;
+    }
+
+    Rectangle {
+        height: content.preferred-height;
+        border-radius: Theme.radius-card;
+        background: Theme.surface;
+
+        content := VerticalLayout {
+            padding: Theme.space-20;
+            spacing: Theme.space-16;
+
+            @children
+        }
+    }
+}
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-family: Theme.font-display;
+    font-size: Theme.size-title;
+    font-weight: 700;
+    vertical-alignment: center;
+    wrap: word-wrap;
+}
+
+component Note inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.size-body;
+    wrap: word-wrap;
+}
+
+component Line inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+export component SettingsPage inherits Page {
+    in property <length> end-space;
+
+    title: @tr("Settings");
+    column: 640px;
+
+    Flickable {
+        content-height: max(self.height, content.preferred-height);
+
+        content := VerticalLayout {
+            x: (parent.width - self.width) / 2;
+            y: 0;
+            width: min(root.column, parent.width);
+            height: parent.content-height;
+            spacing: Theme.space-32;
+            padding-bottom: root.end-space;
+
+            Section {
+                title: @tr("YOUR CAMERA");
+
+                VerticalLayout {
+                    spacing: Theme.space-8;
+
+                    HorizontalLayout {
+                        spacing: Theme.space-12;
+
+                        Heading {
+                            horizontal-stretch: 1;
+                            text: Owner.has-key ? @tr("No account needed") : @tr("No key");
+                        }
+
+                        if Owner.has-key: Chip {
+                            text: @tr("Key on this PC");
+                            icon: @image-url("../../assets/icons/shield-check.svg");
+                        }
+                    }
+
+                    Note {
+                        text: Owner.has-key ? @tr("This app has its own key for your camera. The camera remembers it and gives its photos to nobody else. Windows encrypts the key for your user.") : @tr("Without a key a camera gives this app no photos. The old one cannot be used, so make a new one.");
+                    }
+                }
+
+                HorizontalLayout {
+                    PillButton {
+                        text: @tr("New key");
+                        kind: Owner.has-key ? ButtonKind.destructive : ButtonKind.accent;
+                        clicked => {
+                            Shell.dialog = DialogKind.new-key;
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    if Owner.has-key: PillButton {
+                        text: @tr("Share key");
+                        kind: ButtonKind.soft;
+                        clicked => {
+                            Shell.dialog = DialogKind.share-key;
+                        }
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("PHOTO FOLDER");
+
+                HorizontalLayout {
+                    spacing: Theme.space-16;
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        Image {
+                            accessible-role: none;
+                            source: @image-url("../../assets/icons/folder.svg");
+                            width: 24px;
+                            height: 24px;
+                            colorize: Theme.text;
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: Theme.space-4;
+
+                        Text {
+                            text: Preferences.photo-folder;
+                            color: Theme.text;
+                            font-size: Theme.size-body;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: @tr("New photos are saved here. Rolls in other folders stay there and stay in the app.");
+                            color: Theme.text-secondary;
+                            font-size: Theme.size-label;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    PillButton {
+                        text: @tr("Open");
+                        kind: ButtonKind.outline;
+                        clicked => {
+                            Preferences.show-photo-folder();
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+
+                    PillButton {
+                        text: @tr("Choose folder");
+                        kind: ButtonKind.soft;
+                        clicked => {
+                            Preferences.choose-photo-folder();
+                        }
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("DEVELOPING");
+
+                VerticalLayout {
+                    spacing: Theme.space-12;
+                    accessible-role: radio-group;
+                    accessible-label: @tr("When to develop");
+
+                    Mode {
+                        icon: @image-url("../../assets/icons/zap.svg");
+                        title: @tr("Right away");
+                        text: @tr("A new roll can be developed as soon as it is in the Lab.");
+                        selected: !Preferences.film-mode;
+                        clicked => {
+                            Preferences.film-mode = false;
+                            Preferences.changed();
+                        }
+                    }
+
+                    Mode {
+                        icon: @image-url("../../assets/icons/hourglass.svg");
+                        title: @tr("After a day");
+                        text: @tr("As if you had brought it to a photo shop: a new roll has to wait 24 hours.");
+                        selected: Preferences.film-mode;
+                        clicked => {
+                            Preferences.film-mode = true;
+                            Preferences.changed();
+                        }
+                    }
+                }
+
+                Text {
+                    text: @tr("Only for photos that you transfer from now on.");
+                    color: Theme.text-secondary;
+                    font-size: Theme.size-label;
+                    wrap: word-wrap;
+                }
+
+                Line { }
+
+                Switch {
+                    text: @tr("Tell me when a roll is ready");
+                    note: @tr("Windows shows a notification after the 24 hours, even if the app is closed.");
+                    checked: Preferences.notify;
+                    clicked => {
+                        Preferences.notify = !Preferences.notify;
+                        Preferences.changed();
+                    }
+                }
+
+                Line { }
+
+                Switch {
+                    text: @tr("Print the date on photos");
+                    note: @tr("Year and month in the corner, like '26 08.");
+                    checked: Preferences.date-stamp;
+                    clicked => {
+                        Preferences.date-stamp = !Preferences.date-stamp;
+                        Preferences.changed();
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("COLOURS");
+
+                VerticalLayout {
+                    spacing: Theme.space-4;
+
+                    Heading {
+                        text: Theme.look.name;
+                    }
+
+                    Note {
+                        text: @tr("Give the app the colours of your camera.");
+                    }
+                }
+
+                swatches := Rectangle {
+                    // Whole pixels, or the edges get steps.
+                    property <length> gap: round(Theme.space-16 / 1phx) * 1phx;
+                    property <length> side: floor((self.width - 3 * self.gap) / 4 / 1phx) * 1phx;
+                    property <length> tall: round(self.side * 0.62 / 1phx) * 1phx;
+
+                    height: 2 * self.tall + self.gap;
+                    accessible-role: radio-group;
+                    accessible-label: @tr("Colours of the app");
+
+                    for look[index] in Theme.looks: Swatch {
+                        x: Math.mod(index, 4) * (swatches.side + swatches.gap);
+                        y: floor(index / 4) * (swatches.tall + swatches.gap);
+                        width: swatches.side;
+                        height: swatches.tall;
+                        look: look;
+                        selected: index == Theme.camera;
+                        clicked => {
+                            Theme.camera = index;
+                            Theme.chosen();
+                        }
+                    }
+                }
+
+                Line { }
+
+                Switch {
+                    text: @tr("Dark mode");
+                    note: @tr("There is also a button for it in the title bar.");
+                    checked: Theme.night;
+                    clicked => {
+                        Theme.night = !Theme.night;
+                        Theme.chosen();
+                    }
+                }
+            }
+
+            // Pushes the small print to the end of the page.
+            Rectangle {
+                vertical-stretch: 1;
+            }
+
+            HorizontalLayout {
+                alignment: center;
+
+                SmallPrint { }
+            }
+        }
+    }
+}

@@ -1,0 +1,93 @@
+//! The folder dialog of Windows.
+
+use std::env;
+use std::ffi::OsString;
+use std::os::windows::ffi::OsStringExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{self, Command};
+
+use flashback_ports::sharing::{FolderPicker, ShareError};
+use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
+use windows::Win32::System::Com::{
+    CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
+    CoTaskMemFree, CoUninitialize,
+};
+use windows::Win32::UI::Shell::{
+    FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
+    SIGDN_FILESYSPATH,
+};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+use windows::core::HSTRING;
+
+pub struct WindowsFolderPicker;
+
+impl FolderPicker for WindowsFolderPicker {
+    /// Must run on a thread of its own, because it starts COM there.
+    #[allow(unsafe_code)]
+    fn pick(&self, title: &str) -> Result<Option<PathBuf>, ShareError> {
+        // SAFETY: COM is started first and stopped last on this thread, and
+        // every COM object is gone before that, because `ask` owns them.
+        let result = unsafe {
+            CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)
+                .ok()
+                .map_err(failed)?;
+            let result = ask(title);
+            CoUninitialize();
+            result
+        };
+        match result {
+            Ok(folder) => Ok(Some(folder)),
+            Err(error) if error.code() == ERROR_CANCELLED.to_hresult() => Ok(None),
+            Err(error) => Err(failed(error)),
+        }
+    }
+
+    fn show(&self, folder: &Path) -> Result<(), ShareError> {
+        // Without the full path, a program of that name next to the app
+        // would be started instead.
+        let windows = env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+        let started = Command::new(Path::new(&windows).join("explorer.exe"))
+            .arg(folder)
+            .spawn();
+        started
+            .map(drop)
+            .map_err(|error| ShareError::Failed(error.to_string()))
+    }
+}
+
+fn failed(error: windows::core::Error) -> ShareError {
+    ShareError::Failed(error.message())
+}
+
+/// Our window, if it is in front, so that the dialog stays above it.
+#[allow(unsafe_code)]
+fn own_window() -> Option<HWND> {
+    // SAFETY: Windows accepts any window handle here, even an old one.
+    unsafe {
+        let window = GetForegroundWindow();
+        let mut owner = 0;
+        GetWindowThreadProcessId(window, Some(&mut owner));
+        (owner == process::id()).then_some(window)
+    }
+}
+
+/// # Safety
+///
+/// COM must be running on this thread.
+#[allow(unsafe_code)]
+unsafe fn ask(title: &str) -> windows::core::Result<PathBuf> {
+    // SAFETY: the caller started COM, and all arguments outlive the calls.
+    // The path is copied before it is released, once.
+    unsafe {
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL)?;
+        dialog.SetOptions(
+            dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST,
+        )?;
+        dialog.SetTitle(&HSTRING::from(title))?;
+        dialog.Show(own_window())?;
+        let path = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let folder = PathBuf::from(OsString::from_wide(path.as_wide()));
+        CoTaskMemFree(Some(path.as_ptr().cast_const().cast()));
+        Ok(folder)
+    }
+}

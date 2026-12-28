@@ -1,0 +1,202 @@
+import { Look, Theme } from "../theme.slint";
+import { Camera, CameraCard, CameraSearch, DialogKind, Shell } from "../state.slint";
+import { ButtonKind, IconButton, PillButton } from "../widgets/button.slint";
+import { Chip } from "../widgets/chip.slint";
+import { Waiting } from "../widgets/feedback.slint";
+import { KeyScroller } from "../widgets/list.slint";
+import { Message, Page } from "../widgets/page.slint";
+
+component Card inherits Rectangle {
+    in property <CameraCard> camera;
+    callback unload();
+    callback info();
+
+    border-radius: Theme.radius-card;
+    background: Theme.surface-cream;
+    height: content.preferred-height;
+    accessible-role: groupbox;
+    accessible-label: "\{root.camera.name}, \{root.camera.serial}";
+
+    content := VerticalLayout {
+        padding: Theme.space-20;
+        spacing: Theme.space-20;
+
+        Rectangle {
+            height: self.width * 0.56;
+            border-radius: Theme.space-16;
+            background: Theme.surface;
+            clip: true;
+
+            Image {
+                accessible-role: none;
+                width: self.height * 44 / 48;
+                height: parent.height;
+                source: @image-url("../../assets/images/strap.svg");
+                colorize: Theme.soft;
+            }
+
+            // The same drawing as in the choice of themes.
+            Image {
+                property <Look> look: Theme.looks[root.camera.variant];
+
+                accessible-role: none;
+                // Whole pixels, or the edge gets steps.
+                height: round(min(parent.height - 56px, (parent.width - 56px) * 0.62) / 1phx) * 1phx;
+                width: round(self.height / 0.62 / 1phx) * 1phx;
+                x: round((parent.width - self.width) / 2 / 1phx) * 1phx;
+                y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
+                image-fit: fill;
+                source: Theme.portrait(self.look.body, self.look.strap, self.look.clear);
+            }
+        }
+
+        HorizontalLayout {
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Theme.space-4;
+
+                Text {
+                    text: root.camera.name;
+                    color: Theme.text;
+                    font-family: Theme.font-display;
+                    font-size: Theme.size-title;
+                    font-weight: 700;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: root.camera.serial;
+                    color: Theme.text-secondary;
+                    font-size: Theme.size-body;
+                }
+            }
+
+            IconButton {
+                icon: @image-url("../../assets/icons/info.svg");
+                fill: Theme.surface;
+                label: @tr("Camera details");
+                clicked => {
+                    root.info();
+                }
+            }
+        }
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.space-8;
+
+            Chip {
+                text: "\{root.camera.battery}%";
+                icon: root.camera.charging ? @image-url("../../assets/icons/battery-charging.svg") : root.camera.battery > 65 ? @image-url("../../assets/icons/battery-full.svg") : root.camera.battery > 25 ? @image-url("../../assets/icons/battery-medium.svg") : @image-url("../../assets/icons/battery-low.svg");
+            }
+
+            Chip {
+                text: @tr("{n} shot left" | "{n} shots left" % root.camera.shots);
+                icon: @image-url("../../assets/icons/film.svg");
+                fill: Theme.surface;
+            }
+
+            Chip {
+                text: root.camera.armed ? @tr("Armed") : @tr("Fired");
+                icon: root.camera.armed ? @image-url("../../assets/icons/aperture.svg") : @image-url("../../assets/icons/rotate-cw.svg");
+                fill: root.camera.armed ? Theme.gold : Theme.surface;
+            }
+        }
+
+        PillButton {
+            text: @tr("Transfer photos");
+            icon: @image-url("../../assets/icons/download.svg");
+            clicked => {
+                root.unload();
+            }
+        }
+    }
+}
+
+export component CameraPage inherits Page {
+    in property <length> end-space;
+
+    title: @tr("Camera");
+    column: 440px;
+
+    if Camera.search == CameraSearch.failed: VerticalLayout {
+        alignment: center;
+
+        Message {
+            icon: @image-url("../../assets/icons/bluetooth-off.svg");
+            title: Camera.problem;
+            text: Camera.advice;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+
+            PillButton {
+                text: @tr("Try again");
+                kind: ButtonKind.outline;
+                clicked => {
+                    Camera.retry();
+                }
+            }
+        }
+    }
+
+    if Camera.search != CameraSearch.failed: KeyScroller {
+        page: list.height;
+        content: list.content-height;
+        position <=> list.content-y;
+
+        list := Flickable {
+            content-height: max(self.height, content.preferred-height);
+
+            content := VerticalLayout {
+                y: 0;
+                width: list.width;
+                height: list.content-height;
+                spacing: Theme.space-16;
+                padding-bottom: root.end-space;
+
+                if Camera.cameras.length == 0: VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    spacing: Theme.space-12;
+
+                    Message {
+                        icon: @image-url("../../assets/icons/bluetooth.svg");
+                        title: @tr("Looking for your camera…");
+                        text: @tr("Switch the camera on and wind the shutter. Then it can be found over Bluetooth.");
+                    }
+
+                    Waiting { }
+                }
+
+                if Camera.cameras.length > 1: Text {
+                    text: @tr("{n} camera nearby" | "{n} cameras nearby" % Camera.cameras.length);
+                    color: Theme.text-secondary;
+                    font-size: Theme.size-body;
+                    horizontal-alignment: center;
+                }
+
+                for camera[index] in Camera.cameras: HorizontalLayout {
+                    alignment: center;
+
+                    Card {
+                        width: min(root.column, list.width);
+                        camera: camera;
+                        unload => {
+                            Camera.unload(index);
+                        }
+                        info => {
+                            Camera.chosen = index;
+                            Shell.dialog = DialogKind.camera-info;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    vertical-stretch: 0.01;
+                }
+            }
+        }
+    }
+}

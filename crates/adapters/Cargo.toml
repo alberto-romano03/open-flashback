@@ -1,0 +1,31 @@
+[package]
+name = "flashback-adapters"
+description = "Portable port implementations shared by every platform."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A simulated camera, for tests and for trying the app without one.
+fake = ["dep:png"]
+
+[dependencies]
+fast_image_resize.workspace = true
+flashback-ports.workspace = true
+getrandom.workspace = true
+jpeg-encoder.workspace = true
+png = { workspace = true, optional = true }
+serde_json.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+zip.workspace = true
+zune-core.workspace = true
+zune-jpeg.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

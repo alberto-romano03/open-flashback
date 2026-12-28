@@ -1,0 +1,40 @@
+# Builds
+/target/
+*.pdb
+
+# Logs, settings and secrets of the app
+*.log
+*.dat
+.env*
+
+# Photos and rolls never go into git
+/rolls/
+*.dng
+*.DNG
+roll.json
+/tests/golden/local/
+
+# Belong to Flashback, or are private. Everybody adds their own
+/filters/*
+!/filters/README.md
+*.lut.png
+*.cube
+*.apk
+*.xapk
+*.bin
+
+# Editors and systems
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local tools and drafts
+.claude/
+.venv/
+__pycache__/
+*.bundle
+/scratch/

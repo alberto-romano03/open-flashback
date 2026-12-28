@@ -1,0 +1,202 @@
+import { Theme } from "../theme.slint";
+import { TileState, Viewer } from "../state.slint";
+import { IconButton } from "../widgets/button.slint";
+import { Waiting } from "../widgets/feedback.slint";
+import { TopBar } from "../widgets/top_bar.slint";
+
+component DarkButton inherits IconButton {
+    ink: Theme.on-dark;
+    hover-fill: Theme.dark-hover;
+}
+
+// One photo on a dark background, with zoom.
+export component PhotoViewer inherits Rectangle {
+    background: Theme.dark;
+    accessible-role: main;
+    accessible-label: Viewer.title;
+
+    init => {
+        keys.focus();
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.RightArrow) {
+                if (Viewer.has-next) { Viewer.step(1); }
+            } else if (event.text == Key.LeftArrow) {
+                if (Viewer.has-previous) { Viewer.step(-1); }
+            } else if (event.text == "+" || event.text == "=") {
+                area.zoom-to(area.zoom * 1.25, 0px, 0px);
+            } else if (event.text == "-") {
+                area.zoom-to(area.zoom / 1.25, 0px, 0px);
+            } else if (event.text == "0") {
+                area.zoom-to(1, 0px, 0px);
+            } else {
+                return reject;
+            }
+            accept
+        }
+
+        VerticalLayout {
+            TopBar {
+                title: Viewer.title;
+                details: Viewer.details;
+                ink: Theme.on-dark;
+                hover-fill: Theme.dark-hover;
+                back => {
+                    Viewer.close();
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-4;
+
+                    DarkButton {
+                        icon: @image-url("../../assets/icons/zoom-out.svg");
+                        label: @tr("Zoom out");
+                        enabled: area.zoom > 1;
+                        clicked => {
+                            area.zoom-to(area.zoom / 1.5, 0px, 0px);
+                        }
+                    }
+
+                    DarkButton {
+                        icon: @image-url("../../assets/icons/zoom-in.svg");
+                        label: @tr("Zoom in");
+                        enabled: area.zoom < 5;
+                        clicked => {
+                            area.zoom-to(area.zoom * 1.5, 0px, 0px);
+                        }
+                    }
+                }
+            }
+
+            area := Rectangle {
+                property <float> zoom: 1;
+                // How far the photo's centre is from the centre of the window.
+                property <length> pan-x;
+                property <length> pan-y;
+                property <length> photo-width: Viewer.picture.width * 1phx * self.zoom;
+                property <length> photo-height: Viewer.picture.height * 1phx * self.zoom;
+                property <int> photo-number: Viewer.photo-number;
+
+                vertical-stretch: 1;
+                clip: true;
+                init => {
+                    Viewer.resized(self.width, self.height);
+                }
+                changed width => {
+                    Viewer.resized(self.width, self.height);
+                    self.zoom-to(self.zoom, 0px, 0px);
+                }
+                changed height => {
+                    Viewer.resized(self.width, self.height);
+                    self.zoom-to(self.zoom, 0px, 0px);
+                }
+                changed photo-number => {
+                    self.zoom-to(1, 0px, 0px);
+                }
+
+                function move-to(x: length, y: length) {
+                    let most-x = max(0px, (self.photo-width - self.width) / 2);
+                    let most-y = max(0px, (self.photo-height - self.height) / 2);
+                    self.pan-x = max(-most-x, min(most-x, x));
+                    self.pan-y = max(-most-y, min(most-y, y));
+                    if (self.zoom > 1 && Viewer.picture.width > 0) {
+                        Viewer.look-at(max(0px, -photo.x) / self.photo-width, max(0px, -photo.y) / self.photo-height, min(self.width, self.photo-width) / self.photo-width, min(self.height, self.photo-height) / self.photo-height);
+                    } else {
+                        Viewer.zoom-ended();
+                    }
+                }
+
+                // Keeps the point at x, y (from the centre) where it is.
+                function zoom-to(new: float, x: length, y: length) {
+                    let next = max(1, min(5, new));
+                    let factor = next / self.zoom;
+                    self.zoom = next;
+                    self.move-to(x - (x - self.pan-x) * factor, y - (y - self.pan-y) * factor);
+                }
+
+                photo := Image {
+                    accessible-role: none;
+                    x: (parent.width - self.width) / 2 + area.pan-x + (area.zoom == 1 && touch.pressed ? touch.mouse-x - touch.pressed-x : 0px);
+                    y: (parent.height - self.height) / 2 + area.pan-y;
+                    width: area.photo-width;
+                    height: area.photo-height;
+                    image-fit: fill;
+                    source: Viewer.picture;
+                }
+
+                if Viewer.has-detail && area.zoom > 1: Image {
+                    accessible-role: none;
+                    x: photo.x + Viewer.detail-left * photo.width;
+                    y: photo.y + Viewer.detail-top * photo.height;
+                    width: Viewer.detail-width * photo.width;
+                    height: Viewer.detail-height * photo.height;
+                    image-fit: fill;
+                    source: Viewer.detail;
+                }
+
+                touch := TouchArea {
+                    property <length> start-x;
+                    property <length> start-y;
+
+                    mouse-cursor: area.zoom > 1 ? (self.pressed ? grabbing : grab) : default;
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down) {
+                            self.start-x = area.pan-x;
+                            self.start-y = area.pan-y;
+                        }
+                    }
+                    moved => {
+                        if (area.zoom > 1) {
+                            area.move-to(self.start-x + self.mouse-x - self.pressed-x, self.start-y + self.mouse-y - self.pressed-y);
+                        }
+                    }
+                    clicked => {
+                        if (area.zoom == 1 && self.mouse-x - self.pressed-x < -60px && Viewer.has-next) {
+                            Viewer.step(1);
+                        } else if (area.zoom == 1 && self.mouse-x - self.pressed-x > 60px && Viewer.has-previous) {
+                            Viewer.step(-1);
+                        }
+                    }
+                    double-clicked => {
+                        area.zoom-to(area.zoom > 1 ? 1 : 2.5, self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
+                    }
+                    scroll-event(event) => {
+                        area.zoom-to(area.zoom * (event.delta-y > 0 ? 1.2 : 1 / 1.2), self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
+                        accept
+                    }
+                }
+
+                if Viewer.state == TileState.loading && Viewer.picture.width == 0: Waiting {
+                    ink: Theme.on-dark;
+                }
+
+                if Viewer.state == TileState.missing: Text {
+                    text: @tr("This photo cannot be read.");
+                    color: Theme.on-dark;
+                }
+
+                if Viewer.has-previous: DarkButton {
+                    x: Theme.space-12;
+                    fill: Theme.badge;
+                    icon: @image-url("../../assets/icons/chevron-left.svg");
+                    label: @tr("Previous photo");
+                    clicked => {
+                        Viewer.step(-1);
+                    }
+                }
+
+                if Viewer.has-next: DarkButton {
+                    x: parent.width - self.width - Theme.space-12;
+                    fill: Theme.badge;
+                    icon: @image-url("../../assets/icons/chevron-right.svg");
+                    label: @tr("Next photo");
+                    clicked => {
+                        Viewer.step(1);
+                    }
+                }
+            }
+        }
+    }
+}

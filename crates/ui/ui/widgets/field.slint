@@ -1,0 +1,143 @@
+import { Theme } from "../theme.slint";
+import { Shell } from "../state.slint";
+import { Pressable } from "button.slint";
+
+// A line of text to fill in, with its label.
+export component TextField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <bool> secret;
+    in property <bool> enabled: true;
+    in property <bool> in-dialog;
+    in-out property <string> text <=> input.text;
+    callback accepted();
+
+    public function select-all() {
+        input.select-all();
+    }
+
+    public function copy-all() {
+        input.select-all();
+        input.copy();
+    }
+
+    spacing: 6px;
+    forward-focus: input;
+
+    Text {
+        text: root.label;
+        color: Theme.text-secondary;
+        font-size: Theme.size-label;
+        accessible-role: none;
+    }
+
+    Rectangle {
+        height: 44px;
+        border-radius: Theme.radius-tile;
+        background: root.in-dialog ? Theme.background : Theme.surface;
+        border-width: input.has-focus ? Theme.focus-ring : 1px;
+        border-color: input.has-focus ? Theme.brand : Theme.outline;
+        opacity: root.enabled ? 1 : 0.6;
+
+        if input.text == "": Text {
+            x: Theme.space-12;
+            width: parent.width - 2 * Theme.space-12;
+            text: root.placeholder;
+            color: Theme.text-muted;
+            font-size: Theme.size-body;
+            overflow: elide;
+        }
+
+        input := TextInput {
+            x: Theme.space-12;
+            width: parent.width - 2 * Theme.space-12;
+            height: parent.height;
+            enabled: root.enabled && (root.in-dialog || !Shell.modal);
+            input-type: root.secret ? InputType.password : InputType.text;
+            color: Theme.text;
+            font-size: Theme.size-body;
+            vertical-alignment: center;
+            single-line: true;
+            accessible-role: text-input;
+            accessible-label: root.label;
+            accepted => {
+                root.accepted();
+            }
+        }
+    }
+}
+
+// Something that is on or off.
+export component Switch inherits Pressable {
+    in property <string> text;
+    in property <string> note;
+    in-out property <bool> checked;
+
+    label: root.text;
+    accessible-role: AccessibleRole.switch;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-description: root.note;
+    clicked => {
+        root.checked = !root.checked;
+    }
+
+    // Around the text, which starts where everything else does.
+    if root.has-focus: Rectangle {
+        x: -10px;
+        y: 0;
+        width: root.width + 20px;
+        height: root.height;
+        border-radius: Theme.radius-tile;
+        border-width: Theme.focus-ring;
+        border-color: Theme.brand;
+    }
+
+    HorizontalLayout {
+        padding-top: Theme.space-8;
+        padding-bottom: Theme.space-8;
+        spacing: Theme.space-20;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-4;
+
+            Text {
+                text: root.text;
+                color: Theme.text;
+                font-size: Theme.size-body;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+
+            Text {
+                text: root.note;
+                color: Theme.text-secondary;
+                font-size: Theme.size-label;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 46px;
+                height: 26px;
+                border-radius: 13px;
+                background: root.checked ? Theme.brand : Theme.outline;
+                animate background { duration: Theme.quick; }
+
+                Rectangle {
+                    x: root.checked ? parent.width - self.width - 3px : 3px;
+                    width: 20px;
+                    height: 20px;
+                    border-radius: 10px;
+                    background: Theme.surface;
+                    animate x { duration: Theme.quick; }
+                }
+            }
+        }
+    }
+}

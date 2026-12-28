@@ -1,0 +1,128 @@
+import { Theme } from "../theme.slint";
+import { Shell } from "../state.slint";
+
+export enum ButtonKind { accent, soft, outline, destructive, final-destructive, plain }
+
+// Keyboard and pointer behaviour shared by everything that can be pressed.
+export component Pressable inherits Rectangle {
+    in property <bool> enabled: true;
+    in property <string> label;
+    // Dialogs stay usable while the page behind them does not.
+    in property <bool> in-dialog;
+    out property <bool> has-focus: focus.has-focus;
+    out property <bool> hovered: area.has-hover;
+    out property <bool> pressed: area.pressed;
+    callback clicked();
+
+    forward-focus: focus;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => {
+        root.press();
+    }
+
+    function press() {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    focus := FocusScope {
+        enabled: root.enabled && (root.in-dialog || !Shell.modal);
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == Key.Space) {
+                root.press();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.press();
+        }
+    }
+
+    @children
+}
+
+// `destructive` offers to delete something, `final-destructive` does it.
+export component PillButton inherits Pressable {
+    in property <string> text;
+    in property <image> icon;
+    in property <ButtonKind> kind: ButtonKind.accent;
+
+    property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
+    property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
+    property <bool> outlined: root.kind == ButtonKind.outline || root.kind == ButtonKind.destructive;
+
+    label: root.text;
+    height: Theme.button-height;
+    min-width: content.min-width;
+    border-radius: self.height / 2;
+    background: root.pressed ? (root.kind == ButtonKind.destructive ? Theme.destructive.with-alpha(0.28) : root.fill.alpha == 0 ? Theme.pressed : root.fill.darker(12%)) : root.hovered ? (root.kind == ButtonKind.destructive ? Theme.destructive.with-alpha(0.14) : root.fill.alpha == 0 ? Theme.hover : root.fill.darker(5%)) : root.fill;
+    border-width: root.has-focus ? Theme.focus-ring : root.outlined ? 1px : 0px;
+    border-color: root.has-focus ? Theme.text : root.kind == ButtonKind.destructive ? Theme.destructive : Theme.outline;
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: Theme.quick; }
+
+    content := HorizontalLayout {
+        padding-left: Theme.space-20;
+        padding-right: Theme.space-20;
+        spacing: Theme.space-8;
+        alignment: center;
+
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: root.icon;
+                width: 17px;
+                height: 17px;
+                colorize: root.ink;
+            }
+        }
+
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.size-body;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component IconButton inherits Pressable {
+    in property <image> icon;
+    in property <color> ink: Theme.text-secondary;
+    in property <color> hover-fill: Theme.hover;
+    in property <color> fill: transparent;
+
+    width: Theme.button-height;
+    height: Theme.button-height;
+    border-radius: self.height / 2;
+    background: root.pressed ? Theme.pressed : root.hovered ? root.hover-fill : root.fill;
+    border-width: root.has-focus ? Theme.focus-ring : 0px;
+    border-color: root.ink;
+    opacity: root.enabled ? 1 : 0.35;
+    animate background { duration: Theme.quick; }
+
+    Image {
+        accessible-role: none;
+        source: root.icon;
+        width: 19px;
+        height: 19px;
+        colorize: root.ink;
+    }
+
+    Tooltip {
+        text: @markdown("\{root.label}");
+    }
+}

@@ -1,0 +1,48 @@
+import { Theme } from "../theme.slint";
+
+// The app opens behind this. A stripe is drawn, then everything fades.
+export component Splash inherits Rectangle {
+    in property <image> stripe;
+    callback finished();
+    property <float> drawn: 0;
+    property <float> shade: 1;
+
+    background: Theme.background;
+    opacity: root.shade;
+    accessible-role: none;
+    animate drawn { duration: Theme.splash-time * 0.72; easing: cubic-bezier(0.645, 0.045, 0.355, 1.0); }
+    animate shade { delay: Theme.splash-time * 0.8; duration: Theme.splash-time * 0.2; easing: ease-in-out; }
+    init => {
+        root.drawn = 1;
+        root.shade = 0;
+    }
+
+    TouchArea { }
+
+    Timer {
+        interval: Theme.splash-time;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.finished();
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: parent.height * root.drawn;
+        clip: true;
+
+        Image {
+            accessible-role: none;
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            image-fit: fill;
+            source: root.stripe;
+        }
+    }
+}

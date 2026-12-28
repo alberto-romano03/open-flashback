@@ -1,0 +1,19 @@
+# Changes
+
+## 0.1.0 (not released yet)
+
+First version, for Windows and the Flashback ONE35 V2.
+
+- Needs no account: the app owns the camera with a random key that it makes and keeps itself
+- Warns before a camera of someone else is reset, and can share its key with another PC
+- Finds the camera and transfers its photos over your Wi-Fi or the camera's own
+- Downloads JPEG + DNG, only DNG or only JPEG
+- New rolls can wait 24 hours, with a notification when they are ready (off at first)
+- Year and month printed on the photos (off at first)
+- A sample look, and six more films with filters that you add yourself
+- You choose the folder for new photos; rolls in older folders stay in the app
+- Fits windows from the width of a phone up
+- Gallery, viewer with zoom, export
+- Eight themes with dark mode
+- Saved home networks, encrypted
+- Ready for translations; English only so far

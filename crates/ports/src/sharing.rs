@@ -1,0 +1,45 @@
+//! Handing photos to the user, outside the library.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+
+/// Folders outside the app.
+pub trait FolderPicker: Send + Sync {
+    /// Asks the user for a folder. Waits for the answer.
+    ///
+    /// `None` if the user changed their mind.
+    fn pick(&self, title: &str) -> Result<Option<PathBuf>, ShareError>;
+
+    /// Shows a folder in the file manager.
+    fn show(&self, folder: &Path) -> Result<(), ShareError>;
+}
+
+/// What to write where.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Export {
+    /// Created if needed. Other files in it stay.
+    pub folder: PathBuf,
+    /// Copied under their own names.
+    pub copies: Vec<PathBuf>,
+    /// Name and content of a zip file.
+    pub archive: Option<(String, Vec<PathBuf>)>,
+}
+
+pub trait Exporter: Send + Sync {
+    /// Reports how many files are done. Files appear only when they are
+    /// complete.
+    fn export(
+        &self,
+        export: &Export,
+        cancel: &AtomicBool,
+        progress: &mut dyn FnMut(usize),
+    ) -> Result<(), ShareError>;
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ShareError {
+    #[error("cancelled")]
+    Cancelled,
+    #[error("{0}")]
+    Failed(String),
+}

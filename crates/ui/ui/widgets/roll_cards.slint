@@ -1,0 +1,236 @@
+import { Theme } from "../theme.slint";
+import { Texts } from "../texts.slint";
+import { DialogKind, Library, RollCard, Shell } from "../state.slint";
+import { ButtonKind, IconButton, PillButton, Pressable } from "button.slint";
+import { Chip } from "chip.slint";
+import { PhotoTile } from "photo_tile.slint";
+
+component RoundIcon inherits Rectangle {
+    in property <image> icon;
+    in property <color> fill;
+    in property <color> ink;
+
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    background: root.fill;
+
+    Image {
+        accessible-role: none;
+        source: root.icon;
+        width: 21px;
+        height: 21px;
+        colorize: root.ink;
+    }
+}
+
+component CardText inherits VerticalLayout {
+    in property <string> title;
+    in property <string> details;
+
+    horizontal-stretch: 1;
+    alignment: center;
+    spacing: 2px;
+
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: 16px;
+        font-weight: 600;
+        overflow: elide;
+    }
+
+    Text {
+        text: root.details;
+        color: Theme.text-secondary;
+        font-size: 13px;
+        overflow: elide;
+    }
+}
+
+// Deleting is always in the left corner of a card, away from the main button in
+// the right one.
+component Actions inherits HorizontalLayout {
+    callback delete();
+
+    height: Theme.button-height;
+    spacing: Theme.space-12;
+
+    PillButton {
+        text: @tr("Delete");
+        icon: @image-url("../../assets/icons/trash.svg");
+        kind: ButtonKind.destructive;
+        clicked => {
+            root.delete();
+        }
+    }
+
+    Rectangle {
+        horizontal-stretch: 1;
+    }
+
+    @children
+}
+
+component Header inherits HorizontalLayout {
+    in property <RollCard> roll;
+    in property <image> icon;
+    in property <color> fill;
+    in property <color> ink;
+    in property <string> details;
+
+    height: 44px;
+    spacing: Theme.space-12;
+
+    RoundIcon {
+        icon: root.icon;
+        fill: root.fill;
+        ink: root.ink;
+    }
+
+    CardText {
+        title: root.roll.title;
+        details: root.details;
+    }
+
+    @children
+}
+
+// A roll that waits to be developed.
+export component LabCard inherits Rectangle {
+    in property <RollCard> roll;
+
+    height: Theme.lab-card;
+    border-radius: Theme.radius-card;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    VerticalLayout {
+        padding: Theme.space-16;
+        spacing: Theme.space-16;
+        alignment: space-between;
+
+        Header {
+            roll: root.roll;
+            // An hourglass only if there is something to wait for.
+            icon: root.roll.hours-left > 0 ? @image-url("../../assets/icons/hourglass.svg") : @image-url("../../assets/icons/film.svg");
+            fill: Theme.gold;
+            ink: Theme.gold-ink;
+            details: Texts.roll-details(root.roll.photos, root.roll.can-develop, root.roll.film);
+        }
+
+        Actions {
+            delete => {
+                Shell.dialog-roll = root.roll;
+                Shell.dialog = DialogKind.discard-roll;
+            }
+
+            // A roll that waits a day.
+            if root.roll.hours-left > 0: VerticalLayout {
+                alignment: center;
+
+                Chip {
+                    text: @tr("{n} hour left" | "{n} hours left" % root.roll.hours-left);
+                    icon: @image-url("../../assets/icons/hourglass.svg");
+                }
+            }
+
+            if root.roll.can-develop && root.roll.hours-left == 0: PillButton {
+                text: @tr("Develop");
+                icon: @image-url("../../assets/icons/lab.svg");
+                clicked => {
+                    Library.develop(root.roll.id);
+                }
+            }
+
+            // Nothing to develop, but the DNGs are there.
+            if !root.roll.can-develop && root.roll.hours-left == 0: PillButton {
+                text: @tr("Open folder");
+                icon: @image-url("../../assets/icons/folder.svg");
+                kind: ButtonKind.soft;
+                clicked => {
+                    Library.show-folder(root.roll.id);
+                }
+            }
+        }
+    }
+}
+
+// A developed roll.
+export component GalleryCard inherits Pressable {
+    in property <RollCard> roll;
+
+    label: root.roll.title;
+    height: Theme.gallery-card + Library.preview-size;
+    border-radius: Theme.radius-card;
+    background: root.hovered ? Theme.surface.darker(1.5%) : Theme.surface;
+    border-width: root.has-focus ? Theme.focus-ring : 1px;
+    border-color: root.has-focus ? Theme.brand : Theme.border;
+    clicked => {
+        Library.open(root.roll.id);
+    }
+
+    VerticalLayout {
+        padding: Theme.space-16;
+        spacing: Theme.space-16;
+
+        Header {
+            roll: root.roll;
+            icon: @image-url("../../assets/icons/gallery.svg");
+            fill: Theme.soft;
+            ink: Theme.text;
+            details: Texts.date(root.roll.date);
+
+            IconButton {
+                icon: @image-url("../../assets/icons/pencil.svg");
+                label: @tr("Rename");
+                clicked => {
+                    Shell.dialog-roll = root.roll;
+                    Shell.dialog = DialogKind.rename-roll;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            height: Library.preview-size;
+            spacing: Theme.space-8;
+            alignment: start;
+
+            for tile in root.roll.previews: PhotoTile {
+                width: Library.preview-size;
+                tile: tile;
+            }
+
+            if root.roll.more > 0: Rectangle {
+                width: Library.preview-size;
+                border-radius: Theme.radius-tile;
+                background: Theme.surface-cream;
+
+                Text {
+                    text: "+\{root.roll.more}";
+                    color: Theme.text-secondary;
+                    font-size: 16px;
+                    font-weight: 600;
+                }
+            }
+        }
+
+        Actions {
+            delete => {
+                Shell.dialog-roll = root.roll;
+                Shell.dialog = DialogKind.delete-roll;
+            }
+
+            PillButton {
+                text: @tr("Export");
+                icon: @image-url("../../assets/icons/folder-output.svg");
+                kind: ButtonKind.soft;
+                clicked => {
+                    Shell.dialog-roll = root.roll;
+                    Shell.dialog = DialogKind.export-roll;
+                }
+            }
+        }
+    }
+}

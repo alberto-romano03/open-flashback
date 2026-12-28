@@ -1,0 +1,145 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { CardRow, Library } from "../state.slint";
+import { ButtonKind, PillButton } from "../widgets/button.slint";
+import { Waiting } from "../widgets/feedback.slint";
+import { KeyScroller } from "../widgets/list.slint";
+import { Message, Page } from "../widgets/page.slint";
+import { GalleryCard, LabCard } from "../widgets/roll_cards.slint";
+
+// What both sections show when there are no cards.
+component Placeholder inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    callback go-to-camera();
+
+    alignment: center;
+
+    if Library.loading: Waiting { }
+
+    if !Library.loading && Library.error != "": VerticalLayout {
+        Message {
+            icon: @image-url("../../assets/icons/image-off.svg");
+            title: @tr("Your rolls cannot be read");
+            text: Library.error;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+
+            PillButton {
+                text: @tr("Try again");
+                kind: ButtonKind.outline;
+                clicked => {
+                    Library.refresh();
+                }
+            }
+        }
+    }
+
+    if !Library.loading && Library.error == "": VerticalLayout {
+        Message {
+            icon: root.icon;
+            title: root.title;
+            text: root.text;
+        }
+
+        HorizontalLayout {
+            alignment: center;
+
+            PillButton {
+                text: @tr("Go to Camera");
+                kind: ButtonKind.outline;
+                clicked => {
+                    root.go-to-camera();
+                }
+            }
+        }
+    }
+}
+
+component Cards inherits Rectangle {
+    in property <[CardRow]> rows;
+    in property <length> end-space;
+    in property <bool> developed;
+    in-out property <length> position <=> list.content-y;
+    property <length> card-width: (root.width - (Library.columns - 1) * Theme.card-gap) / Library.columns;
+
+    KeyScroller {
+        x: 0;
+        // The scroll bar has its place in the margin of the page.
+        width: root.width + Theme.scroll-bar;
+        page: list.visible-height;
+        content: list.content-height;
+        position <=> list.content-y;
+
+        list := ListView {
+            for row in root.rows: Rectangle {
+                height: row.end ? root.end-space : (root.developed ? Theme.gallery-card + Library.preview-size : Theme.lab-card) + Theme.card-gap;
+
+                for card[index] in row.cards: Rectangle {
+                    x: index * (root.card-width + Theme.card-gap);
+                    y: 0;
+                    width: root.card-width;
+                    height: parent.height - Theme.card-gap;
+
+                    if root.developed: GalleryCard {
+                        width: 100%;
+                        roll: card;
+                    }
+
+                    if !root.developed: LabCard {
+                        width: 100%;
+                        roll: card;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component LabPage inherits Page {
+    in property <length> end-space;
+    callback go-to-camera();
+
+    title: @tr("Lab");
+
+    if Library.lab-count > 0: Cards {
+        rows: Library.lab;
+        position <=> Library.lab-position;
+        end-space: root.end-space;
+    }
+
+    if Library.lab-count == 0: Placeholder {
+        icon: @image-url("../../assets/icons/lab.svg");
+        title: @tr("Nothing to develop");
+        text: @tr("Transfer photos from your camera. The new roll waits here until you develop it.");
+        go-to-camera => {
+            root.go-to-camera();
+        }
+    }
+}
+
+export component GalleryPage inherits Page {
+    in property <length> end-space;
+    callback go-to-camera();
+
+    title: @tr("Gallery");
+
+    if Library.gallery-count > 0: Cards {
+        rows: Library.gallery;
+        position <=> Library.gallery-position;
+        end-space: root.end-space;
+        developed: true;
+    }
+
+    if Library.gallery-count == 0: Placeholder {
+        icon: @image-url("../../assets/icons/gallery.svg");
+        title: @tr("Nothing here yet");
+        text: @tr("Rolls that you develop in the Lab are kept here.");
+        go-to-camera => {
+            root.go-to-camera();
+        }
+    }
+}

@@ -1,0 +1,272 @@
+// Everything the Rust side shows here, and everything the user can ask for.
+
+export enum TileState { loading, ready, missing }
+
+// One small picture.
+export struct Tile {
+    state: TileState,
+    picture: image,
+    raw: bool,
+}
+
+export struct Date {
+    // 0 is Sunday.
+    weekday: int,
+    day: string,
+    // 1 is January.
+    month: int,
+    year: string,
+}
+
+export struct RollCard {
+    id: string,
+    title: string,
+    // Name chosen by the user, or empty.
+    name: string,
+    // Shown when there is no name.
+    default-title: string,
+    // Empty if unknown.
+    film: string,
+    date: Date,
+    photos: int,
+    // False if there are only DNGs, which films cannot use.
+    can-develop: bool,
+    // Hours until it can be developed, or 0.
+    hours-left: int,
+    previews: [Tile],
+    // Photos that are not among the previews.
+    more: int,
+}
+
+// Lists scroll by rows. The last row is only empty space.
+export struct CardRow {
+    cards: [RollCard],
+    end: bool,
+}
+
+export struct TileRow {
+    first: int,
+    tiles: [Tile],
+    end: bool,
+}
+
+export struct FilmCard {
+    label: string,
+    // It needs no filter from the user.
+    built-in: bool,
+    // The usual name of its filter, which the user has to add.
+    file: string,
+    // The samples of all films; this film is number `index`.
+    samples: [Tile],
+    index: int,
+}
+
+export enum DialogKind { none, delete-roll, discard-roll, rename-roll, export-roll, not-owner, share-key, new-key, camera-info, about }
+
+export struct InfoField {
+    label: string,
+    value: string,
+}
+
+export struct CameraCard {
+    name: string,
+    serial: string,
+    // Which picture to show, 0 to 7.
+    variant: int,
+    battery: int,
+    charging: bool,
+    shots: int,
+    armed: bool,
+    fields: [InfoField],
+}
+
+export enum CameraSearch { looking, failed }
+
+export enum UnloadStep { choose, form, running, failed, done }
+
+// Which files to fetch.
+export enum Wanted { both, raw, jpg }
+
+export global Shell {
+    in-out property <DialogKind> dialog: DialogKind.none;
+    // The roll that the dialog is about.
+    in-out property <RollCard> dialog-roll;
+    // Something covers the page, so the page must not react to keys.
+    out property <bool> modal: self.dialog != DialogKind.none || Developing.running || Exporting.running;
+
+    // The keyboard is on the navigation bar, which survives a change of section.
+    in-out property <bool> navigating;
+    // The window is minimized, so nothing needs to move.
+    in-out property <bool> hidden;
+
+    in-out property <string> message;
+    in property <string> app-version;
+    // Changes with every message, even if the text is the same.
+    in-out property <int> message-number;
+}
+
+export global Camera {
+    in property <CameraSearch> search: CameraSearch.looking;
+    in property <string> problem;
+    in property <string> advice;
+    in property <[CameraCard]> cameras;
+    // The camera whose details are shown.
+    in-out property <int> chosen;
+    // Somebody can see the list of cameras.
+    callback look(looking: bool);
+    callback retry();
+    callback unload(index: int);
+}
+
+// The key with which this app owns cameras.
+export global Owner {
+    // False if the key cannot be read or saved.
+    in property <bool> has-key: true;
+    // Only asked for while the key is shown, so that it is not kept here.
+    callback read-key() -> string;
+    // False if this is no key.
+    callback use-key(key: string) -> bool;
+    callback new-key();
+}
+
+// What the app does, chosen on the Settings page.
+export global Preferences {
+    // Rolls wait a day before they can be developed.
+    in-out property <bool> film-mode;
+    in-out property <bool> notify;
+    in-out property <bool> date-stamp;
+    // Where new photos are saved.
+    in property <string> photo-folder;
+    callback choose-photo-folder();
+    callback show-photo-folder();
+    // The user changed one of them.
+    callback changed();
+}
+
+export global Unload {
+    in property <bool> open;
+    in property <UnloadStep> step;
+    in property <string> camera;
+    // Use the camera's network instead of the one at home.
+    in property <bool> own-network;
+    in-out property <string> network;
+    in-out property <string> password;
+    in-out property <Wanted> wanted;
+    in-out property <bool> delete-after;
+    // Names of the networks at home that worked before, and the chosen one.
+    // -1 stands for a new one.
+    in property <[string]> saved;
+    in-out property <int> picked: -1;
+    callback forget(index: int);
+    in property <string> mistake;
+
+    in property <bool> cancelling;
+    in property <string> message;
+    in property <float> progress;
+    in property <int> files-done;
+    in property <int> files-total;
+    in property <string> current-file;
+    in property <[string]> log;
+    in-out property <bool> log-open;
+    // The animation. Every call of `draw` makes the next picture.
+    in property <image> picture;
+    callback draw(width: length, height: length);
+
+    callback close();
+    callback choose(own-network: bool);
+    callback choose-again();
+    callback start();
+    callback cancel();
+    callback try-again();
+    callback go-to-lab();
+}
+
+export global Library {
+    in property <bool> loading: true;
+    in property <string> error;
+    in property <[CardRow]> lab;
+    in property <[CardRow]> gallery;
+    in property <int> lab-count;
+    in property <int> gallery-count;
+    in property <int> columns: 1;
+    // Side of the small pictures on a card.
+    in property <length> preview-size: 80px;
+
+    callback refresh();
+    callback open(id: string);
+    callback rename(id: string, name: string);
+    callback delete(id: string);
+    callback develop(id: string);
+    callback export(id: string, with-originals: bool);
+    callback show-folder(id: string);
+
+    // Where the lists were left.
+    in-out property <length> lab-position;
+    in-out property <length> gallery-position;
+}
+
+export global Developing {
+    in property <bool> running;
+    in property <bool> cancelling;
+    in property <int> done;
+    in property <int> total;
+    callback cancel();
+}
+
+export global Exporting {
+    in property <bool> running;
+    in property <bool> cancelling;
+    in property <int> done;
+    in property <int> total;
+    callback cancel();
+}
+
+export global Roll {
+    in property <bool> open;
+    in property <string> title;
+    in property <[TileRow]> rows;
+    in property <int> count;
+    in property <int> columns: 3;
+    in property <length> tile-size: 100px;
+    in property <length> gap: 10px;
+    callback close();
+    callback resized(width: length);
+    callback show-photo(index: int);
+    callback choose-film();
+}
+
+export global Picker {
+    in property <bool> open;
+    in property <[FilmCard]> films;
+    in-out property <int> current;
+    callback close();
+    callback resized(card: length);
+    callback confirm(index: int);
+}
+
+export global Viewer {
+    in property <bool> open;
+    in property <string> title;
+    // Which photo of how many.
+    in property <string> details;
+    in property <bool> has-previous;
+    in property <bool> has-next;
+    in property <TileState> state;
+    in property <image> picture;
+    // Changes with every photo, so that zooming starts again.
+    in property <int> photo-number;
+
+    // A sharp version of the visible part while zoomed, as fractions.
+    in-out property <bool> has-detail;
+    in property <image> detail;
+    in property <float> detail-left;
+    in property <float> detail-top;
+    in property <float> detail-width;
+    in property <float> detail-height;
+
+    callback close();
+    callback resized(width: length, height: length);
+    callback step(by: int);
+    callback look-at(left: float, top: float, width: float, height: float);
+    callback zoom-ended();
+}

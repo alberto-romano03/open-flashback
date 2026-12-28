@@ -1,0 +1,30 @@
+[package]
+name = "flashback-ui"
+description = "Slint frontend. No business logic."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Adds the GPU renderer, for comparisons. It costs over 200 MB of memory.
+gpu = ["slint/renderer-femtovg"]
+
+[dependencies]
+flashback-core.workspace = true
+slint.workspace = true
+tiny-skia.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+slint = { workspace = true, features = ["unstable-winit-030"] }
+
+[build-dependencies]
+slint-build.workspace = true
+
+[dev-dependencies]
+png.workspace = true

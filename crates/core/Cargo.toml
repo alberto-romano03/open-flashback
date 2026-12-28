@@ -1,0 +1,22 @@
+[package]
+name = "flashback-core"
+description = "All rules and workflows. No UI, no OS APIs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+flashback-ports.workspace = true
+indexmap.workspace = true
+png.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

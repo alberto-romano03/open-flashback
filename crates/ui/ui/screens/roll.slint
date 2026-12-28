@@ -1,0 +1,140 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Roll, Shell, TileState } from "../state.slint";
+import { PillButton } from "../widgets/button.slint";
+import { Message } from "../widgets/page.slint";
+import { PhotoTile } from "../widgets/photo_tile.slint";
+import { TopBar } from "../widgets/top_bar.slint";
+
+// All photos of a roll.
+export component RollPage inherits Rectangle {
+    background: Theme.background;
+    accessible-role: main;
+    accessible-label: Roll.title;
+
+    // Nothing covers this page, so it gets the keys.
+    property <bool> on-top: root.visible && !Shell.modal;
+    forward-focus: grid;
+    init => {
+        grid.focus();
+    }
+    changed on-top => {
+        if (root.on-top) {
+            grid.focus();
+        }
+    }
+
+    // Swallows clicks meant for this page, not for what is behind it.
+    TouchArea { }
+
+    VerticalLayout {
+        TopBar {
+            title: Roll.title;
+            back => {
+                Roll.close();
+            }
+
+            PillButton {
+                text: @tr("Change film");
+                icon: @image-url("../../assets/icons/film.svg");
+                clicked => {
+                    Roll.choose-film();
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            if Roll.count == 0: Message {
+                icon: @image-url("../../assets/icons/image-off.svg");
+                title: @tr("No photos");
+                text: @tr("This roll is empty.");
+            }
+
+            grid := FocusScope {
+                property <int> current: 0;
+                property <length> row-height: Roll.tile-size + Roll.gap;
+                property <length> grid-width: root.width - 2 * Theme.page-margin;
+
+                x: Theme.page-margin;
+                y: Theme.space-8;
+                width: self.grid-width + Theme.scroll-bar;
+                height: parent.height - self.y;
+                enabled: !Shell.modal && Roll.count > 0;
+                accessible-role: AccessibleRole.list;
+                accessible-label: @tr("Photos");
+                init => {
+                    Roll.resized(self.grid-width);
+                }
+                changed grid-width => {
+                    Roll.resized(self.grid-width);
+                }
+
+                function select(index: int) {
+                    self.current = max(0, min(Roll.count - 1, index));
+                    let top = floor(self.current / Roll.columns) * self.row-height;
+                    if (top + list.content-y < 0) {
+                        list.content-y = -top;
+                    } else if (top + self.row-height + list.content-y > list.visible-height) {
+                        list.content-y = list.visible-height - top - self.row-height;
+                    }
+                }
+
+                key-pressed(event) => {
+                    if (event.text == Key.RightArrow) {
+                        self.select(self.current + 1);
+                    } else if (event.text == Key.LeftArrow) {
+                        self.select(self.current - 1);
+                    } else if (event.text == Key.DownArrow) {
+                        self.select(self.current + Roll.columns);
+                    } else if (event.text == Key.UpArrow) {
+                        self.select(self.current - Roll.columns);
+                    } else if (event.text == Key.PageDown) {
+                        self.select(self.current + Roll.columns * max(1, floor(self.height / self.row-height)));
+                    } else if (event.text == Key.PageUp) {
+                        self.select(self.current - Roll.columns * max(1, floor(self.height / self.row-height)));
+                    } else if (event.text == Key.Home) {
+                        self.select(0);
+                    } else if (event.text == Key.End) {
+                        self.select(Roll.count - 1);
+                    } else if (event.text == Key.Return || event.text == Key.Space) {
+                        Roll.show-photo(self.current);
+                    } else {
+                        return reject;
+                    }
+                    accept
+                }
+
+                list := ListView {
+                    for row in Roll.rows: Rectangle {
+                        height: row.end ? Theme.space-24 : grid.row-height;
+
+                        for tile[index] in row.tiles: PhotoTile {
+                            x: index * (Roll.tile-size + Roll.gap);
+                            y: 0;
+                            width: Roll.tile-size;
+                            height: Roll.tile-size;
+                            tile: tile;
+                            highlighted: grid.has-focus && grid.current == row.first + index;
+                            accessible-role: button;
+                            accessible-label: @tr("Photo {}", row.first + index + 1);
+                            accessible-action-default => {
+                                Roll.show-photo(row.first + index);
+                            }
+
+                            TouchArea {
+                                enabled: tile.state != TileState.missing;
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    grid.current = row.first + index;
+                                    Roll.show-photo(row.first + index);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

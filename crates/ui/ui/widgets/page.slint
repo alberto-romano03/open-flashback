@@ -1,0 +1,76 @@
+import { Theme } from "../theme.slint";
+
+// Common frame of a section: a large title, then the content.
+export component Page inherits Rectangle {
+    in property <string> title;
+    // How wide the content gets. It is centred, and the title starts where the
+    // content does.
+    in property <length> column: 100000px;
+
+    accessible-role: main;
+    accessible-label: root.title;
+
+    VerticalLayout {
+        padding-left: Theme.page-margin;
+        padding-right: Theme.page-margin;
+        padding-top: Theme.space-12;
+        spacing: Theme.space-20;
+
+        Rectangle {
+            height: title.preferred-height;
+
+            title := Text {
+                x: (parent.width - self.width) / 2;
+                width: min(root.column, parent.width);
+                text: root.title;
+                color: Theme.text;
+                font-size: Theme.size-display;
+                font-weight: 700;
+                letter-spacing: -0.8px;
+                overflow: elide;
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            @children
+        }
+    }
+}
+
+// A centred message, used when a section has nothing to show.
+export component Message inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+
+    alignment: center;
+    spacing: Theme.space-12;
+    padding: Theme.space-24;
+
+    Image {
+        accessible-role: none;
+        source: root.icon;
+        height: 40px;
+        colorize: Theme.brand;
+    }
+
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-family: Theme.font-display;
+        font-size: Theme.size-title;
+        font-weight: 700;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+
+    Text {
+        text: root.text;
+        color: Theme.text-secondary;
+        font-size: Theme.size-body;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}

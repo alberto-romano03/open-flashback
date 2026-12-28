@@ -1,0 +1,51 @@
+import { Theme } from "../theme.slint";
+import { Tile, TileState } from "../state.slint";
+
+// A square photo, or what stands in for it.
+export component PhotoTile inherits Rectangle {
+    in property <Tile> tile;
+    in property <bool> highlighted;
+    in property <length> radius: Theme.radius-tile;
+
+    border-radius: root.radius;
+    background: Theme.surface-cream;
+    clip: true;
+
+    if root.tile.state == TileState.ready || root.tile.picture.width > 0: Image {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        image-fit: fill;
+        source: root.tile.picture;
+    }
+
+    if root.tile.state == TileState.missing: Image {
+        accessible-role: none;
+        source: @image-url("../../assets/icons/image-off.svg");
+        width: 24px;
+        height: 24px;
+        colorize: Theme.text-muted;
+    }
+
+    if root.tile.raw: Rectangle {
+        x: parent.width - self.width - 6px;
+        y: 6px;
+        width: 36px;
+        height: 18px;
+        border-radius: 9px;
+        background: Theme.badge;
+
+        Text {
+            text: @tr("RAW");
+            color: Theme.on-dark;
+            font-size: 10px;
+            font-weight: 700;
+        }
+    }
+
+    if root.highlighted: Rectangle {
+        border-radius: root.radius;
+        border-width: 3px;
+        border-color: Theme.accent;
+    }
+}

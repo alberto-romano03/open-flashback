@@ -1,0 +1,68 @@
+import { Curves, Theme } from "../theme.slint";
+import { Pressable } from "button.slint";
+
+// One of a few choices that exclude each other.
+component Segment inherits Pressable {
+    in property <string> text;
+    in property <bool> selected;
+
+    label: root.text;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    border-radius: self.height / 2;
+    background: root.hovered && !root.selected ? Theme.hover : transparent;
+    border-width: root.has-focus ? Theme.focus-ring : 0px;
+    border-color: Theme.brand;
+    animate background { duration: Theme.quick; }
+
+    Text {
+        text: root.text;
+        color: root.selected ? Theme.text : Theme.text-secondary;
+        font-size: 13px;
+        font-weight: 600;
+        accessible-role: none;
+        animate color { duration: Theme.quick; }
+    }
+}
+
+export component Segments inherits Rectangle {
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> selected;
+    callback chosen(index: int);
+    property <length> share: (self.width - 2 * Theme.space-4) / max(1, root.options.length);
+
+    height: Theme.button-height + 2 * Theme.space-4;
+    border-radius: self.height / 2;
+    background: Theme.surface-cream;
+    accessible-role: radio-group;
+    accessible-label: root.label;
+
+    property <float> place: root.selected;
+    animate place { duration: Theme.slide; easing: Curves.slide; }
+
+    // Slides to the choice.
+    Rectangle {
+        x: Theme.space-4 + root.place * root.share;
+        y: Theme.space-4;
+        width: root.share;
+        height: Theme.button-height;
+        border-radius: self.height / 2;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.outline;
+    }
+
+    for option[index] in root.options: Segment {
+        x: Theme.space-4 + index * root.share;
+        y: Theme.space-4;
+        width: root.share;
+        height: Theme.button-height;
+        text: option;
+        selected: index == root.selected;
+        clicked => {
+            root.chosen(index);
+        }
+    }
+}

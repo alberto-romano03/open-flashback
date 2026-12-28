@@ -1,0 +1,185 @@
+import "../assets/fonts/BricolageGrotesque-Bold.ttf";
+import "../assets/fonts/Inter-Regular.ttf";
+import "../assets/fonts/Inter-Medium.ttf";
+import "../assets/fonts/Inter-SemiBold.ttf";
+import "../assets/fonts/Inter-Bold.ttf";
+
+// The colours of one real camera.
+export struct Look {
+    name: string,
+    // The camera itself: its body, its strap, and whether one can see inside.
+    body: color,
+    strap: color,
+    clear: bool,
+    // Title bar and navigation, with a chip on the section that is shown.
+    bar: color,
+    on-bar: color,
+    band: color,
+    on-band: color,
+    // Main buttons and progress, by day and by night. The oranges are a bit
+    // darker than the straps, so that white text can be read on them.
+    accent: color,
+    on-accent: color,
+    night-accent: color,
+    on-night-accent: color,
+    // Focus, switches and drawings on pages.
+    brand: color,
+    night-brand: color,
+    // Quiet fills behind text.
+    soft: color,
+    night-soft: color,
+    // Which paper the pages are made of.
+    paper: int,
+}
+
+// The neutral colours of pages.
+export struct Paper {
+    background: color,
+    surface: color,
+    surface-cream: color,
+    border: color,
+    outline: color,
+}
+
+// Design tokens. Every colour, size and duration in the app comes from here.
+// `app-desktop/tests/themes.rs` checks that text stays readable in all of them.
+export global Theme {
+    // What the user chose. The numbers are those of the camera pictures.
+    in-out property <int> camera: 3;
+    in-out property <bool> night;
+    // The user changed one of them.
+    callback chosen();
+    // Draws a camera in these colours.
+    pure callback portrait(body: color, strap: color, clear: bool) -> image;
+
+    out property <[Look]> looks: [
+        { name: @tr("Black & orange"), body: #2b2725, strap: #ff8a1a, bar: #262220, on-bar: #ffffff, band: #e87210, on-band: #ffffff, accent: #e87210, on-accent: #ffffff, night-accent: #e87210, on-night-accent: #ffffff, brand: #b05408, night-brand: #ff9d42, soft: #ffd8b0, night-soft: #5c3714, paper: 0 },
+        { name: @tr("Black & yellow"), body: #2b2725, strap: #f9b115, bar: #262220, on-bar: #ffffff, band: #f9b115, on-band: #2b1f05, accent: #f9b115, on-accent: #2b1f05, night-accent: #f9b115, on-night-accent: #2b1f05, brand: #8a6000, night-brand: #f9b115, soft: #fbe2a2, night-soft: #55420d, paper: 0 },
+        { name: @tr("White & red"), body: #ece8e5, strap: #a92b1d, bar: #9e2a1d, on-bar: #ffffff, band: #f1ece8, on-band: #7a1d12, accent: #b03023, on-accent: #ffffff, night-accent: #c9402f, on-night-accent: #ffffff, brand: #a92b1d, night-brand: #f08a7c, soft: #f4cdc6, night-soft: #5e2720, paper: 1 },
+        { name: @tr("White & teal"), body: #ece8e5, strap: #3b7b80, bar: #3b7b80, on-bar: #ffffff, band: #e2702c, on-band: #ffffff, accent: #e2702c, on-accent: #ffffff, night-accent: #e2702c, on-night-accent: #ffffff, brand: #3b7b80, night-brand: #7fc1c4, soft: #9cc2be, night-soft: #28535a, paper: 1 },
+        { name: @tr("White & pink"), body: #ece8e5, strap: #d99aab, bar: #dc9dae, on-bar: #3a1d26, band: #f8f0f0, on-band: #3a1d26, accent: #dc9dae, on-accent: #3a1d26, night-accent: #dc9dae, on-night-accent: #3a1d26, brand: #a34a66, night-brand: #e8adbc, soft: #f3d2da, night-soft: #5b3441, paper: 2 },
+        { name: @tr("Clear & orange"), body: #8b8581, strap: #ff7a12, clear: true, bar: #4a4644, on-bar: #ffffff, band: #e8680a, on-band: #ffffff, accent: #e8680a, on-accent: #ffffff, night-accent: #e8680a, on-night-accent: #ffffff, brand: #b04e08, night-brand: #ff9148, soft: #ffd2b0, night-soft: #5a3519, paper: 3 },
+        { name: @tr("Clear & teal"), body: #8b8581, strap: #0a8380, clear: true, bar: #4a4644, on-bar: #ffffff, band: #67c9c4, on-band: #0c2b2a, accent: #0a7f7c, on-accent: #ffffff, night-accent: #0a7f7c, on-night-accent: #ffffff, brand: #0a7673, night-brand: #4fbdb8, soft: #a9d6d3, night-soft: #1d504e, paper: 3 },
+        { name: @tr("Cream & brown"), body: #ecdcc0, strap: #5b4033, bar: #5b4033, on-bar: #ffffff, band: #ecdcc0, on-band: #3d281e, accent: #5b4033, on-accent: #ffffff, night-accent: #e6d0a8, on-night-accent: #3d281e, brand: #6d4a39, night-brand: #dcbf92, soft: #e4c99c, night-soft: #5a4230, paper: 4 },
+    ];
+
+    // By day, then by night.
+    property <[Paper]> papers: [
+        { background: #efedea, surface: #fcfbf9, surface-cream: #e5e2dd, border: #dcd8d2, outline: #bdb7af },
+        { background: #f2ede5, surface: #fcfaf6, surface-cream: #eae5da, border: #e2dccf, outline: #c9c1b2 },
+        { background: #f7efef, surface: #fffcfb, surface-cream: #f1e4e5, border: #ead9db, outline: #cfb8bc },
+        { background: #eceeee, surface: #fbfcfc, surface-cream: #e1e4e4, border: #d6dada, outline: #b5bbbb },
+        { background: #f5ead8, surface: #fefaf1, surface-cream: #eee0c8, border: #e4d3b5, outline: #c5b18d },
+        { background: #181716, surface: #242221, surface-cream: #312f2d, border: #3b3836, outline: #625d59 },
+        { background: #1d1917, surface: #292321, surface-cream: #372f2b, border: #423934, outline: #695c54 },
+        { background: #1e181a, surface: #2a2225, surface-cream: #392e32, border: #45383c, outline: #6d5a60 },
+        { background: #16191a, surface: #212526, surface-cream: #2d3233, border: #383e3f, outline: #5b6465 },
+        { background: #211812, surface: #2e221a, surface-cream: #3d2e23, border: #49382b, outline: #725a46 },
+    ];
+    out property <Look> look: self.looks[self.camera];
+    property <Paper> paper: self.papers[self.look.paper + (self.night ? 5 : 0)];
+
+    // Surfaces
+    out property <color> background: self.paper.background;
+    out property <color> surface: self.paper.surface;
+    out property <color> surface-cream: self.paper.surface-cream;
+    out property <color> border: self.paper.border;
+    out property <color> outline: self.paper.outline;
+    out property <color> shadow: self.night ? #00000066 : #2f28231a;
+
+    // Text
+    out property <color> text: self.night ? #f5efe7 : #2f2823;
+    out property <color> text-secondary: self.night ? #c9bfb3 : #655c53;
+    out property <color> text-muted: self.night ? #aea398 : #6c6359;
+
+    // Title bar and navigation
+    out property <color> bar: self.look.bar;
+    out property <color> on-bar: self.look.on-bar;
+    out property <color> band: self.look.band;
+    out property <color> on-band: self.look.on-band;
+    out property <color> bar-border: self.look.on-bar.with-alpha(0.13);
+    out property <color> bar-hover: self.look.on-bar.with-alpha(0.12);
+    out property <color> bar-pressed: self.look.on-bar.with-alpha(0.2);
+    out property <color> window-close-hover: #c42b1c;
+
+    // Colours with a meaning
+    out property <color> accent: self.night ? self.look.night-accent : self.look.accent;
+    out property <color> on-accent: self.night ? self.look.on-night-accent : self.look.on-accent;
+    out property <color> brand: self.night ? self.look.night-brand : self.look.brand;
+    out property <color> soft: self.night ? self.look.night-soft : self.look.soft;
+    out property <color> gold: self.night ? #56471b : #ebd59a;
+    out property <color> gold-ink: self.night ? #f0d68f : #76561a;
+    out property <color> destructive: self.night ? #ff7a70 : #c8201a;
+    out property <color> destructive-fill: #cf2a22;
+    out property <color> on-destructive-fill: #ffffff;
+
+    // Feedback
+    out property <color> hover: self.night ? #ffffff14 : #2f282312;
+    out property <color> pressed: self.night ? #ffffff26 : #2f282324;
+    out property <color> scrim: self.night ? #000000a6 : #2f282399;
+
+    // The photo viewer
+    out property <color> dark: #2f2823;
+    out property <color> on-dark: #fcfaf6;
+    out property <color> dark-hover: #ffffff2b;
+    out property <color> badge: #2f2823cc;
+
+    // Spacing
+    out property <length> space-4: 4px;
+    out property <length> space-8: 8px;
+    out property <length> space-12: 12px;
+    out property <length> space-16: 16px;
+    out property <length> space-20: 20px;
+    out property <length> space-24: 24px;
+    out property <length> space-32: 32px;
+    out property <length> space-40: 40px;
+
+    // Shape
+    out property <length> radius-card: 20px;
+    out property <length> radius-tile: 12px;
+    // Large enough for a finger.
+    out property <length> button-height: 44px;
+    out property <length> radius-nav: 32px;
+    out property <length> focus-ring: 2px;
+
+    // Type
+    out property <string> font-display: "Bricolage Grotesque 96pt ExtraBold";
+    out property <string> font-body: "Inter";
+    out property <length> size-display: 32px;
+    out property <length> size-title: 20px;
+    out property <length> size-body: 14px;
+    out property <length> size-label: 12px;
+
+    // Motion
+    out property <duration> quick: 150ms;
+    out property <duration> normal: 280ms;
+    // For what slides from one place to another, with `Curves.slide`.
+    out property <duration> slide: 480ms;
+    out property <duration> message-time: 4s;
+    out property <duration> splash-time: 1750ms;
+
+    // Layout
+    out property <length> title-bar-height: 48px;
+    out property <length> top-bar-height: 68px;
+    // Between the edge of the window and the content. The controller counts
+    // on it to divide the width.
+    out property <length> page-margin: 20px;
+    // Beside the content, inside the margin.
+    out property <length> scroll-bar: 12px;
+    out property <length> nav-height: 66px;
+    out property <length> nav-height-inline: 48px;
+    out property <length> nav-max-width: 560px;
+    out property <length> nav-clearance: 104px;
+    out property <length> card-gap: 16px;
+    out property <length> lab-card: 136px;
+    // Without its previews. Four of them fill the width, up to this size.
+    out property <length> gallery-card: 152px;
+    out property <length> largest-preview: 140px;
+    out property <length> wide-from: 1100px;
+}
+
+// Not in `Theme`, because Rust cannot use this type.
+export global Curves {
+    // Starts gently, so that the eye can follow, and settles slowly.
+    out property <easing> slide: cubic-bezier(0.45, 0, 0.15, 1);
+}

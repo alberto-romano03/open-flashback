@@ -1,0 +1,36 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Shell } from "../state.slint";
+
+// Scrolls a list with the keyboard. Keys that the focused button inside does
+// not use end up here.
+export component KeyScroller inherits FocusScope {
+    in property <length> page;
+    in property <length> content;
+    in-out property <length> position;
+
+    function go(to: length) {
+        root.position = min(0px, max(root.page - root.content, to));
+    }
+
+    enabled: !Shell.modal;
+    focus-on-tab-navigation: false;
+    key-pressed(event) => {
+        if (event.text == Key.DownArrow) {
+            root.go(root.position - 80px);
+        } else if (event.text == Key.UpArrow) {
+            root.go(root.position + 80px);
+        } else if (event.text == Key.PageDown) {
+            root.go(root.position - root.page * 0.9);
+        } else if (event.text == Key.PageUp) {
+            root.go(root.position + root.page * 0.9);
+        } else if (event.text == Key.Home) {
+            root.go(0px);
+        } else if (event.text == Key.End) {
+            root.go(root.page - root.content);
+        } else {
+            return reject;
+        }
+        accept
+    }
+}

@@ -1,0 +1,41 @@
+import { Theme } from "../theme.slint";
+
+// A small coloured label.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> fill: Theme.soft;
+
+    height: 28px;
+    border-radius: 14px;
+    background: root.fill;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: Theme.space-12;
+        padding-right: Theme.space-12;
+        spacing: 6px;
+
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: root.icon;
+                width: 14px;
+                height: 14px;
+                colorize: Theme.text;
+            }
+        }
+
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.size-label;
+            font-weight: 600;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}

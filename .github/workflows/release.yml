@@ -1,0 +1,24 @@
+# Builds the app when a tag like v0.1.0 is pushed, and prepares a release as a
+# draft. Nobody sees it until it is published by hand.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update
+      - run: cargo test --workspace --locked
+      - run: ./scripts/package.ps1
+        shell: pwsh
+      - run: gh release create $env:GITHUB_REF_NAME --draft --prerelease --title "OpenFlashback $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md (Get-Item target/dist/*.zip)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}

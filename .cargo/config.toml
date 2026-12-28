@@ -1,0 +1,7 @@
+# Links the C runtime in, so the program runs without the Visual C++ package.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# `cargo run` finds your `filters` folder in the project.
+[env]
+OPENFLASHBACK_FOLDER = { value = "", relative = true }

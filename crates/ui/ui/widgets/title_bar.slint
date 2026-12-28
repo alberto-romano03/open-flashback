@@ -1,0 +1,129 @@
+import { Theme } from "../theme.slint";
+
+component WindowButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <color> hover: Theme.bar-hover;
+    in property <color> pressed: Theme.bar-pressed;
+    callback clicked <=> area.clicked;
+
+    width: 46px;
+    background: area.pressed ? root.pressed : area.has-hover ? root.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => {
+        area.clicked();
+    }
+
+    area := TouchArea { }
+
+    Image {
+        accessible-role: none;
+        source: root.icon;
+        width: 15px;
+        height: 15px;
+        colorize: Theme.on-bar;
+    }
+}
+
+// Replaces the native title bar: brand on the left, window buttons on the right.
+export component TitleBar inherits Rectangle {
+    in property <bool> maximized;
+    // The sunburst turns only while the app is working.
+    in property <bool> busy;
+    in property <[image]> sunburst-frames;
+    callback minimize();
+    callback toggle-maximize();
+    callback close();
+
+    property <int> frame: 0;
+
+    height: Theme.title-bar-height;
+    background: Theme.bar;
+
+    // The frames cover 30 degrees, after which the 12-pointed sun looks the
+    // same again. A full turn takes 9 s.
+    Timer {
+        interval: 50ms;
+        running: root.busy;
+        triggered => {
+            root.frame = Math.mod(root.frame + 1, max(1, root.sunburst-frames.length));
+        }
+    }
+
+    HorizontalLayout {
+        WindowMoveArea {
+            horizontal-stretch: 1;
+
+            TouchArea {
+                double-clicked => {
+                    root.toggle-maximize();
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: Theme.space-20;
+                spacing: 10px;
+                alignment: start;
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Text {
+                        text: "OpenFlashback";
+                        color: Theme.on-bar;
+                        font-family: Theme.font-display;
+                        font-size: 20px;
+                        font-weight: 700;
+                    }
+                }
+
+                if root.width >= 400px: VerticalLayout {
+                    alignment: center;
+
+                    Image {
+                        accessible-role: none;
+                        source: root.sunburst-frames[root.frame];
+                        width: 20px;
+                        height: 20px;
+                    }
+                }
+            }
+        }
+
+        WindowButton {
+            label: Theme.night ? @tr("Light mode") : @tr("Dark mode");
+            icon: Theme.night ? @image-url("../../assets/icons/sun.svg") : @image-url("../../assets/icons/moon.svg");
+            clicked => {
+                Theme.night = !Theme.night;
+                Theme.chosen();
+            }
+        }
+
+        WindowButton {
+            label: @tr("Minimize");
+            icon: @image-url("../../assets/icons/window-minimize.svg");
+            clicked => {
+                root.minimize();
+            }
+        }
+
+        WindowButton {
+            label: root.maximized ? @tr("Restore") : @tr("Maximize");
+            icon: root.maximized ? @image-url("../../assets/icons/window-restore.svg") : @image-url("../../assets/icons/window-maximize.svg");
+            clicked => {
+                root.toggle-maximize();
+            }
+        }
+
+        WindowButton {
+            label: @tr("Close");
+            icon: @image-url("../../assets/icons/window-close.svg");
+            hover: Theme.window-close-hover;
+            pressed: Theme.window-close-hover.darker(20%);
+            clicked => {
+                root.close();
+            }
+        }
+    }
+}

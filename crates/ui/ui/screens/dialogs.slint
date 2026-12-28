@@ -1,0 +1,445 @@
+import { AboutSlint } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Camera, Developing, DialogKind, Exporting, Library, Owner, Shell, Unload } from "../state.slint";
+import { ButtonKind, PillButton } from "../widgets/button.slint";
+import { ProgressBar } from "../widgets/feedback.slint";
+import { Switch, TextField } from "../widgets/field.slint";
+
+// A card in front of everything else.
+component Dialog inherits Rectangle {
+    in property <string> title;
+
+    background: Theme.scrim;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+
+    TouchArea { }
+
+    Rectangle {
+        width: min(420px, root.width - 2 * Theme.space-20);
+        height: content.preferred-height;
+        border-radius: Theme.radius-card;
+        background: Theme.surface;
+
+        content := VerticalLayout {
+            padding: Theme.space-24;
+            spacing: Theme.space-20;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-family: Theme.font-display;
+                font-size: Theme.size-title;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+
+            @children
+        }
+    }
+}
+
+component Buttons inherits HorizontalLayout {
+    in property <string> accept-text;
+    in property <ButtonKind> accept-kind: ButtonKind.accent;
+    in property <bool> accept-enabled: true;
+    callback cancelled();
+    callback accepted();
+
+    public function focus-cancel() {
+        cancel.focus();
+    }
+
+    alignment: end;
+    spacing: Theme.space-12;
+
+    cancel := PillButton {
+        text: @tr("Cancel");
+        kind: ButtonKind.plain;
+        in-dialog: true;
+        clicked => {
+            root.cancelled();
+        }
+    }
+
+    PillButton {
+        text: root.accept-text;
+        kind: root.accept-kind;
+        enabled: root.accept-enabled;
+        in-dialog: true;
+        clicked => {
+            root.accepted();
+        }
+    }
+}
+
+// Asks before a roll goes to the Recycle Bin.
+export component DeleteDialog inherits Dialog {
+    title: @tr("Delete roll?");
+    init => {
+        buttons.focus-cancel();
+    }
+
+    Text {
+        text: @tr("{} and all its photos ({}) will be moved to the Recycle Bin.", Shell.dialog-roll.title, Shell.dialog-roll.photos);
+        color: Theme.text-secondary;
+        font-size: Theme.size-body;
+        wrap: word-wrap;
+    }
+
+    buttons := Buttons {
+        accept-text: @tr("Delete");
+        accept-kind: ButtonKind.final-destructive;
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            Library.delete(Shell.dialog-roll.id);
+            Shell.dialog = DialogKind.none;
+        }
+    }
+}
+
+export component RenameDialog inherits Dialog {
+    function save() {
+        Library.rename(Shell.dialog-roll.id, input.text);
+        Shell.dialog = DialogKind.none;
+    }
+
+    title: @tr("Rename roll");
+    init => {
+        input.text = Shell.dialog-roll.name;
+        input.focus();
+        input.select-all();
+    }
+
+    input := TextField {
+        label: @tr("Roll name");
+        placeholder: Shell.dialog-roll.default-title;
+        in-dialog: true;
+        accepted => {
+            root.save();
+        }
+    }
+
+    Buttons {
+        accept-text: @tr("Save");
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            root.save();
+        }
+    }
+}
+
+// Work that takes a while, with a way to stop it.
+component ProgressDialog inherits Dialog {
+    in property <string> work;
+    in property <string> count;
+    in property <bool> cancelling;
+    in property <int> done;
+    in property <int> total;
+    callback cancelled();
+
+    title: root.cancelling ? @tr("Cancelling…") : root.work;
+    init => {
+        cancel.focus();
+    }
+
+    ProgressBar {
+        value: root.total == 0 ? 0 : root.done / root.total;
+    }
+
+    HorizontalLayout {
+        Text {
+            horizontal-stretch: 1;
+            text: root.count;
+            color: Theme.text-secondary;
+            font-size: Theme.size-body;
+            vertical-alignment: center;
+        }
+
+        cancel := PillButton {
+            text: @tr("Cancel");
+            kind: ButtonKind.outline;
+            in-dialog: true;
+            enabled: !root.cancelling;
+            clicked => {
+                root.cancelled();
+            }
+        }
+    }
+}
+
+export component DevelopingDialog inherits ProgressDialog {
+    work: @tr("Developing…");
+    count: @tr("{0}/{n} frame" | "{0}/{n} frames" % root.total, root.done);
+    cancelling: Developing.cancelling;
+    done: Developing.done;
+    total: Developing.total;
+    cancelled => {
+        Developing.cancel();
+    }
+}
+
+export component ExportingDialog inherits ProgressDialog {
+    work: @tr("Exporting…");
+    count: @tr("{0}/{n} file" | "{0}/{n} files" % root.total, root.done);
+    cancelling: Exporting.cancelling;
+    done: Exporting.done;
+    total: Exporting.total;
+    cancelled => {
+        Exporting.cancel();
+    }
+}
+
+export component ExportDialog inherits Dialog {
+    title: @tr("Export roll");
+    init => {
+        originals.focus();
+    }
+
+    Text {
+        text: @tr("The developed photos ({}) will be copied to a folder you choose.", Shell.dialog-roll.photos);
+        color: Theme.text-secondary;
+        font-size: Theme.size-body;
+        wrap: word-wrap;
+    }
+
+    originals := Switch {
+        text: @tr("Also export the originals (.zip)");
+        note: @tr("The camera's own JPEGs, before the film look.");
+        in-dialog: true;
+    }
+
+    Buttons {
+        accept-text: @tr("Choose folder");
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            Library.export(Shell.dialog-roll.id, originals.checked);
+            Shell.dialog = DialogKind.none;
+        }
+    }
+}
+
+component Paragraph inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.size-body;
+    wrap: word-wrap;
+}
+
+// The camera refused the key of this app. A short press of its reset button
+// helps and keeps the photos. A long one erases them.
+export component NotOwnerDialog inherits Dialog {
+    title: @tr("Oops!");
+    init => {
+        buttons.focus-cancel();
+    }
+
+    Paragraph {
+        text: @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this PC.");
+    }
+
+    Paragraph {
+        text: @tr("To make OpenFlashback the owner, briefly press the reset button on the camera and repeat the transfer.");
+    }
+
+    Paragraph {
+        text: @tr("Warning: do not hold the reset button down. A long press also erases the photos on the camera. After a short press they are still there, and this app can download them.");
+        color: Theme.destructive;
+        font-weight: 600;
+    }
+
+    buttons := Buttons {
+        accept-text: @tr("I've reset it — retry");
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            Shell.dialog = DialogKind.none;
+            Unload.start();
+        }
+    }
+}
+
+// Shows the key, and takes one from another device.
+export component ShareKeyDialog inherits Dialog {
+    property <bool> wrong;
+
+    function save() {
+        if (Owner.use-key(input.text)) {
+            Shell.dialog = DialogKind.none;
+        } else {
+            root.wrong = true;
+        }
+    }
+
+    title: @tr("Use a camera with several PCs");
+    init => {
+        input.text = Owner.read-key();
+        input.focus();
+        input.select-all();
+    }
+
+    Paragraph {
+        text: @tr("Copy this key into OpenFlashback on the other PC, or enter the key of the other PC here. Then both can use the same camera.");
+    }
+
+    input := TextField {
+        label: @tr("Camera key");
+        in-dialog: true;
+        accepted => {
+            root.save();
+        }
+    }
+
+    Text {
+        text: root.wrong ? @tr("This is not a key. A key has 32 digits and letters from a to f.") : @tr("Show it to nobody else: whoever has it can get the photos from your camera.");
+        color: root.wrong ? Theme.destructive : Theme.text-secondary;
+        font-size: Theme.size-label;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        alignment: start;
+
+        PillButton {
+            text: @tr("Copy");
+            icon: @image-url("../../assets/icons/window-restore.svg");
+            kind: ButtonKind.outline;
+            in-dialog: true;
+            clicked => {
+                input.copy-all();
+            }
+        }
+    }
+
+    Buttons {
+        accept-text: @tr("Save");
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            root.save();
+        }
+    }
+}
+
+export component NewKeyDialog inherits Dialog {
+    title: @tr("Make a new key?");
+    init => {
+        buttons.focus-cancel();
+    }
+
+    Paragraph {
+        text: @tr("A camera that knows the current key will refuse this app until you press its reset button briefly. Do not hold the button down: a long press also erases the photos.");
+    }
+
+    buttons := Buttons {
+        accept-text: @tr("Make new key");
+        accept-kind: ButtonKind.final-destructive;
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            Shell.dialog = DialogKind.none;
+            Owner.new-key();
+        }
+    }
+}
+
+// The free Slint licence requires this widget in a dialog like this one.
+export component AboutDialog inherits Dialog {
+    title: @tr("About OpenFlashback");
+    init => {
+        close.focus();
+    }
+
+    Text {
+        text: @tr("Version {}. A free, unofficial app for Flashback cameras. It is not made or supported by Flashback. Your photos stay on this PC, and no usage data is sent.", Shell.app-version);
+        color: Theme.text-secondary;
+        font-size: Theme.size-body;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        alignment: center;
+
+        AboutSlint {
+            width: 140px;
+            height: 90px;
+        }
+    }
+
+    HorizontalLayout {
+        alignment: end;
+
+        close := PillButton {
+            text: @tr("Close");
+            kind: ButtonKind.outline;
+            in-dialog: true;
+            clicked => {
+                Shell.dialog = DialogKind.none;
+            }
+        }
+    }
+}
+
+export component CameraInfoDialog inherits Dialog {
+    title: @tr("Camera details");
+    init => {
+        close.focus();
+    }
+
+    VerticalLayout {
+        for field[index] in Camera.cameras[Camera.chosen].fields: Rectangle {
+            height: 44px;
+            accessible-role: AccessibleRole.text;
+            accessible-label: "\{field.label}: \{field.value}";
+
+            if index > 0: Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.border;
+            }
+
+            HorizontalLayout {
+                Text {
+                    text: field.label;
+                    color: Theme.text-muted;
+                    font-size: Theme.size-body;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: field.value;
+                    color: Theme.text;
+                    font-size: Theme.size-body;
+                    font-weight: 600;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: end;
+
+        close := PillButton {
+            text: @tr("Close");
+            kind: ButtonKind.outline;
+            in-dialog: true;
+            clicked => {
+                Shell.dialog = DialogKind.none;
+            }
+        }
+    }
+}

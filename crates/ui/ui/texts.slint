@@ -1,0 +1,171 @@
+import { Date } from "state.slint";
+
+// The words for what the engine and the Rust side of this crate report. They
+// are here because `@tr` is what finds texts to translate. See docs/TRANSLATING.md.
+export global Texts {
+    // Short messages.
+    public pure function key-changed() -> string { @tr("This app uses the other key from now on.") }
+    public pure function unreadable-rolls(count: int) -> string { @tr("{n} roll could not be read and is not shown. The files were not changed." | "{n} rolls could not be read and are not shown. The files were not changed." % count) }
+    public pure function roll-gone() -> string { @tr("This roll no longer exists.") }
+    public pure function roll-busy() -> string { @tr("This roll is being developed.") }
+    public pure function roll-incomplete() -> string { @tr("Photos are still arriving in this roll.") }
+    public pure function roll-waiting() -> string { @tr("This roll is not ready yet.") }
+    public pure function recycled() -> string { @tr("Moved to the Recycle Bin") }
+    public pure function already-developing() -> string { @tr("Another roll is being developed.") }
+    public pure function already-exporting() -> string { @tr("Another export is running.") }
+    public pure function already-transferring() -> string { @tr("Another transfer is running.") }
+    public pure function photos-missing() -> string { @tr("The photos of this roll are missing.") }
+    public pure function exported(photos: int, folder: string) -> string { @tr("Exported {n} photo to {}" | "Exported {n} photos to {}" % photos, folder) }
+    public pure function exported-with-originals(photos: int, folder: string) -> string { @tr("Exported {n} photo and its original (.zip) to {}" | "Exported {n} photos and their originals (.zip) to {}" % photos, folder) }
+    public pure function export-cancelled() -> string { @tr("Export cancelled. Photos that were already copied stay.") }
+    public pure function developed-with(film: string) -> string { @tr("Developed with {}", film) }
+    public pure function developing-cancelled() -> string { @tr("Developing cancelled. Nothing was changed.") }
+
+    // The user asked for a film without a filter, so the sample was used.
+    public pure function developed-with-sample(film: string, file: string) -> string { @tr("Developed with the sample look, because there is no filter for {0} yet. Put {1} into the “filters” folder next to the app, then change the film.", film, file) }
+    public pure function photo-folder-changed(folder: string) -> string { @tr("New photos are saved in {}. Older rolls stay where they are.", folder) }
+
+    // What failed, and why.
+    public pure function because(what: string, reason: string) -> string { @tr("{}: {}", what, reason) }
+    public pure function read-key() -> string { @tr("The key for your camera could not be read") }
+    public pure function save-key() -> string { @tr("The key for your camera could not be saved") }
+    public pure function read-networks() -> string { @tr("Your saved Wi-Fi networks could not be read") }
+    public pure function save-networks() -> string { @tr("The list of Wi-Fi networks was not changed") }
+    public pure function save-settings() -> string { @tr("Your choice could not be saved") }
+    public pure function read-roll() -> string { @tr("The roll could not be read") }
+    public pure function rename() -> string { @tr("The name could not be saved") }
+    public pure function delete() -> string { @tr("The roll could not be deleted") }
+    public pure function show-folder() -> string { @tr("The folder could not be opened") }
+    public pure function choose-folder() -> string { @tr("This folder cannot be used") }
+    public pure function export() -> string { @tr("Export failed") }
+    public pure function notify() -> string { @tr("Notifications do not work") }
+    public pure function develop() -> string { @tr("Developing failed") }
+
+    // Files on this PC.
+    public pure function no-access(path: string, reason: string) -> string { @tr("No access to {}: {}", path, reason) }
+    public pure function damaged(path: string, reason: string) -> string { @tr("{} is damaged: {}", path, reason) }
+    public pure function bad-name(name: string) -> string { @tr("“{}” cannot be used as a file name", name) }
+
+    // Notifications.
+    public pure function notifications-off() -> string { @tr("they are turned off in the Windows settings") }
+    // Below the name of the roll.
+    public pure function roll-ready() -> string { @tr("Your roll is ready. Develop it in the Lab.") }
+
+    // Before a transfer.
+    public pure function form-incomplete() -> string { @tr("Wi-Fi name and password are required.") }
+    public pure function password-too-short() -> string { @tr("The password must have at least 8 characters.") }
+    public pure function network-forgotten() -> string { @tr("This network is no longer saved. Please enter it again.") }
+    public pure function no-key() -> string { @tr("This app has no key for your camera. Make a new one on the Settings page.") }
+
+    // During a transfer.
+    public pure function not-owner() -> string { @tr("The camera belongs to another app or device. A short press of its reset button releases it. A long press also erases the photos.") }
+    public pure function camera-out-of-reach() -> string { @tr("The camera cannot be reached over Bluetooth") }
+    public pure function camera-refused(code: int) -> string { @tr("The camera refused (Bluetooth code {})", code) }
+    public pure function bluetooth-failed(reason: string) -> string { @tr("Bluetooth failed: {}", reason) }
+    public pure function handshake-timeout() -> string { @tr("The camera is not on the Wi-Fi: the network took too long to answer") }
+    public pure function signal-lost() -> string { @tr("The camera is not on the Wi-Fi: it lost the signal") }
+    public pure function network-not-found() -> string { @tr("The camera is not on the Wi-Fi: it cannot find this network") }
+    public pure function wrong-wifi-password() -> string { @tr("The camera is not on the Wi-Fi: the Wi-Fi password is wrong") }
+    public pure function network-refused() -> string { @tr("The camera is not on the Wi-Fi: the network refused it") }
+    public pure function camera-not-connected(code: int) -> string { @tr("The camera is not on the Wi-Fi (code {})", code) }
+    public pure function camera-wifi-timeout() -> string { @tr("The camera did not get onto the Wi-Fi in time") }
+    public pure function no-joiner() -> string { @tr("The camera's own network cannot be used on this device") }
+    public pure function no-wifi() -> string { @tr("This PC has no Wi-Fi, or it is turned off") }
+    public pure function camera-network-missing() -> string { @tr("The camera's Wi-Fi network was not found") }
+    public pure function camera-network-refused(reason: string) -> string { @tr("The camera's Wi-Fi network did not accept the connection: {}", reason) }
+    public pure function wifi-failed(reason: string) -> string { @tr("Wi-Fi failed: {}", reason) }
+    public pure function camera-unreachable() -> string { @tr("The camera cannot be reached over Wi-Fi") }
+    public pure function camera-error(code: int) -> string { @tr("The camera answered with error {}", code) }
+    public pure function camera-silent(reason: string) -> string { @tr("The camera does not answer: {}", reason) }
+    public pure function bad-reply() -> string { @tr("The camera sent an unexpected reply") }
+    public pure function no-photos() -> string { @tr("There are no photos on the camera") }
+    public pure function only-dngs() -> string { @tr("There are only DNGs left on the camera. Choose Only DNG to download them.") }
+    public pure function connection-lost() -> string { @tr("The connection to the camera was lost. Photos that already arrived are safe.") }
+    public pure function stopped() -> string { @tr("It stopped unexpectedly") }
+
+    // One file from the camera.
+    public pure function file-empty() -> string { @tr("the file is empty") }
+    public pure function file-incomplete() -> string { @tr("the file is incomplete") }
+    public pure function file-not-dng() -> string { @tr("the file is not a DNG photo") }
+    public pure function file-not-jpeg() -> string { @tr("the file is not a JPEG photo") }
+    public pure function file-bad-name() -> string { @tr("its name cannot be used here") }
+    public pure function file-same-name() -> string { @tr("another photo has the same name") }
+
+    // Developing.
+    public pure function nothing-to-develop() -> string { @tr("This roll has no JPEG photos to develop") }
+    public pure function bad-photo(name: string, reason: string) -> string { @tr("{} cannot be developed: {}", name, reason) }
+
+    public pure function filter-missing(film: string, file: string) -> string { @tr("There is no usable filter for {0}. Put {1} into the “filters” folder next to the app.", film, file) }
+    public pure function filter-unusable(film: string) -> string { @tr("The filter for {} is not a PNG picture of 512 × 512 pixels.", film) }
+
+    // The steps of a transfer.
+    public pure function connecting() -> string { @tr("Connecting to the camera…") }
+    public pure function setting-up-wifi() -> string { @tr("Setting up the camera's Wi-Fi…") }
+    public pure function waiting-for-wifi() -> string { @tr("Waiting for the camera's Wi-Fi…") }
+    public pure function joining-camera() -> string { @tr("Joining the camera's network…") }
+    public pure function reading-details() -> string { @tr("Reading camera details…") }
+    public pure function listing-photos() -> string { @tr("Listing photos…") }
+    public pure function downloading() -> string { @tr("Downloading…") }
+    public pure function deleting() -> string { @tr("Deleting from the camera…") }
+
+    // Lines of the log.
+    public pure function camera-address(address: string) -> string { @tr("Camera address: {}", address) }
+    public pure function usual-address(address: string) -> string { @tr("Using the usual address {}", address) }
+    public pure function film(name: string) -> string { @tr("Film: {}", name) }
+    public pure function already-here(name: string) -> string { @tr("{} is already here", name) }
+    public pure function file-failed(name: string, reason: string) -> string { @tr("{} failed: {}", name, reason) }
+    public pure function trying-again(name: string, reason: string) -> string { @tr("{}: {}. Trying again…", name, reason) }
+    public pure function still-on-camera(name: string, reason: string) -> string { @tr("{} is still on the camera: {}", name, reason) }
+    public pure function no-jpeg-list(reason: string) -> string { @tr("The JPEG photos could not be listed: {}", reason) }
+
+    // How a transfer ended.
+    public pure function transfer-cancelled() -> string { @tr("You cancelled the transfer. Photos that already arrived are in the Lab.") }
+    public pure function summary(downloaded: int, skipped: int, deleted: int, failed: int, not-deleted: int, kept-all: bool) -> string {
+        @tr("{n} file downloaded." | "{n} files downloaded." % downloaded)
+        + (skipped == 0 ? "" : " " + @tr("{n} file already here." | "{n} files already here." % skipped))
+        + (deleted == 0 ? "" : " " + @tr("{n} file deleted from the camera." | "{n} files deleted from the camera." % deleted))
+        + (failed == 0 ? "" : " " + @tr("{n} file failed and stayed on the camera. Transfer again to retry." | "{n} files failed and stayed on the camera. Transfer again to retry." % failed))
+        + (not-deleted == 0 ? "" : " " + @tr("{n} file could not be deleted from the camera." | "{n} files could not be deleted from the camera." % not-deleted))
+        + (kept-all ? " " + @tr("Nothing was deleted from the camera.") : "")
+    }
+
+    public pure function wait(hours: int) -> string { @tr("You can develop this roll in {n} hour." | "You can develop this roll in {n} hours." % hours) }
+
+    // Looking for cameras.
+    public pure function bluetooth-off() -> string { @tr("Bluetooth is off") }
+    public pure function turn-bluetooth-on() -> string { @tr("Turn on Bluetooth to find your camera, then try again.") }
+    public pure function no-bluetooth() -> string { @tr("No Bluetooth") }
+    public pure function bluetooth-needed() -> string { @tr("This PC needs Bluetooth to find your camera.") }
+    public pure function bluetooth-silent() -> string { @tr("Bluetooth does not respond") }
+
+    // Camera details.
+    public pure function camera-line(serial: string, battery: int, shots: int) -> string { @tr("{} · {}% · {n} shot left" | "{} · {}% · {n} shots left" % shots, serial, battery) }
+    public pure function serial-number() -> string { @tr("Serial number") }
+    public pure function model() -> string { @tr("Model") }
+    public pure function firmware() -> string { @tr("Firmware") }
+    public pure function battery() -> string { @tr("Battery") }
+    public pure function charging() -> string { @tr("Charging") }
+    public pure function shutter() -> string { @tr("Shutter") }
+    public pure function signal() -> string { @tr("Signal") }
+    public pure function yes-or-no(yes: bool) -> string { yes ? @tr("Yes") : @tr("No") }
+    public pure function armed-or-fired(armed: bool) -> string { armed ? @tr("Armed") : @tr("Fired") }
+
+    // Rolls.
+    public pure function roll-details(photos: int, can-develop: bool, film: string) -> string {
+        (can-develop ? @tr("{n} frame" | "{n} frames" % photos) : @tr("{n} DNG" | "{n} DNGs" % photos)) + " · " + (film == "" ? @tr("Unknown film") : film)
+    }
+    // The first weekday is Sunday, the first month January.
+    out property <[string]> weekdays: [@tr("Sun"), @tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat")];
+    out property <[string]> months: [
+        @tr("Jan"), @tr("Feb"), @tr("Mar"), @tr("Apr"), @tr("May"), @tr("Jun"),
+        @tr("Jul"), @tr("Aug"), @tr("Sep"), @tr("Oct"), @tr("Nov"), @tr("Dec")
+    ];
+    // Weekday, month, day and year may change places in a translation.
+    public pure function date(date: Date) -> string {
+        @tr("{0} {1} {2} {3}", root.weekdays[date.weekday], root.months[date.month - 1], date.day, date.year)
+    }
+
+    // The windows that ask for a folder.
+    public pure function save-photos-in() -> string { @tr("Save new photos in…") }
+    public pure function export-to() -> string { @tr("Export roll to…") }
+}

@@ -1,0 +1,568 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Shell, Unload, UnloadStep, Wanted } from "../state.slint";
+import { ButtonKind, IconButton, Pressable, PillButton } from "../widgets/button.slint";
+import { Chip } from "../widgets/chip.slint";
+import { Switch, TextField } from "../widgets/field.slint";
+import { Segments } from "../widgets/segments.slint";
+import { TopBar } from "../widgets/top_bar.slint";
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-family: Theme.font-display;
+    font-size: Theme.size-title;
+    font-weight: 700;
+    wrap: word-wrap;
+}
+
+component Paragraph inherits Text {
+    color: Theme.text-secondary;
+    font-size: Theme.size-body;
+    wrap: word-wrap;
+}
+
+component Choice inherits Pressable {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    in property <string> badge;
+    in property <color> tone;
+
+    label: "\{root.title}. \{root.text}";
+    height: content.preferred-height;
+    border-radius: Theme.radius-card;
+    background: root.pressed ? Theme.surface-cream.darker(5%) : root.hovered ? Theme.surface-cream : Theme.surface;
+    border-width: root.has-focus ? Theme.focus-ring : 1px;
+    border-color: root.has-focus ? Theme.brand : Theme.border;
+    animate background { duration: Theme.quick; }
+
+    content := HorizontalLayout {
+        padding: Theme.space-20;
+        spacing: Theme.space-16;
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 48px;
+                height: 48px;
+                border-radius: 24px;
+                background: root.tone;
+
+                Image {
+                    accessible-role: none;
+                    source: root.icon;
+                    width: 22px;
+                    height: 22px;
+                    colorize: Theme.text;
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-8;
+
+            Heading {
+                text: root.title;
+            }
+
+            Paragraph {
+                text: root.text;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                Chip {
+                    text: root.badge;
+                    fill: root.tone;
+                }
+            }
+        }
+    }
+}
+
+component Choose inherits VerticalLayout {
+    spacing: Theme.space-16;
+    init => {
+        first.focus();
+    }
+
+    Heading {
+        text: @tr("Choose a Wi-Fi network");
+    }
+
+    first := Choice {
+        icon: @image-url("../../assets/icons/house.svg");
+        title: @tr("Your Wi-Fi");
+        text: @tr("The camera joins the same network as this PC, which stays online.");
+        badge: @tr("Best at home");
+        tone: Theme.soft;
+        clicked => {
+            Unload.choose(false);
+        }
+    }
+
+    Choice {
+        icon: @image-url("../../assets/icons/wifi.svg");
+        title: @tr("The camera's Wi-Fi");
+        text: @tr("This PC joins the camera for the transfer, then returns to your network.");
+        badge: @tr("Works anywhere");
+        tone: Theme.gold;
+        clicked => {
+            Unload.choose(true);
+        }
+    }
+}
+
+// A network that worked before.
+component SavedNetwork inherits Pressable {
+    in property <string> name;
+    in property <bool> selected;
+    in property <bool> removable: true;
+    property <bool> asking;
+    callback forget();
+
+    label: root.name;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    height: 56px;
+    border-radius: Theme.radius-tile;
+    background: root.selected ? Theme.soft : root.hovered ? Theme.surface-cream : Theme.surface;
+    border-width: root.has-focus ? Theme.focus-ring : 1px;
+    border-color: root.has-focus ? Theme.brand : root.selected ? Theme.soft : Theme.border;
+    animate background { duration: Theme.quick; }
+
+    HorizontalLayout {
+        padding-left: Theme.space-16;
+        padding-right: Theme.space-8;
+        spacing: Theme.space-12;
+
+        VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: root.removable ? @image-url("../../assets/icons/wifi.svg") : @image-url("../../assets/icons/plus.svg");
+                width: 20px;
+                height: 20px;
+                colorize: Theme.text;
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.asking ? @tr("Forget this network?") : root.name;
+            color: Theme.text;
+            font-size: Theme.size-body;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        if root.removable && !root.asking: VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                icon: @image-url("../../assets/icons/trash.svg");
+                ink: Theme.destructive;
+                label: @tr("Forget {}", root.name);
+                clicked => {
+                    root.asking = true;
+                }
+            }
+        }
+
+        if root.asking: HorizontalLayout {
+            VerticalLayout {
+                alignment: center;
+
+                PillButton {
+                    text: @tr("Keep");
+                    kind: ButtonKind.plain;
+                    init => {
+                        self.focus();
+                    }
+                    clicked => {
+                        root.asking = false;
+                    }
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+
+                PillButton {
+                    text: @tr("Forget");
+                    kind: ButtonKind.final-destructive;
+                    clicked => {
+                        root.asking = false;
+                        root.forget();
+                    }
+                }
+            }
+        }
+    }
+}
+
+component NetworkFields inherits VerticalLayout {
+    spacing: Theme.space-16;
+    init => {
+        network.focus();
+        network.select-all();
+    }
+
+    network := TextField {
+        label: @tr("Wi-Fi name (SSID)");
+        text <=> Unload.network;
+        accepted => {
+            password.focus();
+        }
+    }
+
+    password := TextField {
+        label: @tr("Password");
+        secret: true;
+        text <=> Unload.password;
+        accepted => {
+            Unload.start();
+        }
+    }
+
+    if !Unload.own-network: Text {
+        text: @tr("Once it works, this network is saved on this PC. Windows encrypts it, and only your user can read it.");
+        color: Theme.text-secondary;
+        font-size: Theme.size-label;
+        wrap: word-wrap;
+    }
+}
+
+component Form inherits VerticalLayout {
+    property <bool> choosing: !Unload.own-network && Unload.saved.length > 0;
+
+    spacing: Theme.space-20;
+
+    VerticalLayout {
+        spacing: Theme.space-8;
+
+        Heading {
+            text: Unload.own-network ? @tr("The camera's Wi-Fi") : @tr("Your Wi-Fi");
+        }
+
+        Paragraph {
+            text: Unload.own-network ? @tr("The camera opens a network with this name and password. This PC is offline on Wi-Fi until the transfer ends.") : root.choosing ? @tr("Pick your 2.4 GHz Wi-Fi. This PC must be on the same network.") : @tr("Enter your 2.4 GHz Wi-Fi. This PC must be on the same network.");
+        }
+    }
+
+    if root.choosing: VerticalLayout {
+        spacing: Theme.space-8;
+        accessible-role: radio-group;
+        accessible-label: @tr("Saved networks");
+
+        for name[index] in Unload.saved: SavedNetwork {
+            name: name;
+            selected: index == Unload.picked;
+            clicked => {
+                Unload.picked = index;
+            }
+            forget => {
+                Unload.forget(index);
+            }
+        }
+
+        SavedNetwork {
+            name: @tr("New network");
+            removable: false;
+            selected: Unload.picked == -1;
+            clicked => {
+                Unload.picked = -1;
+            }
+        }
+    }
+
+    if !root.choosing || Unload.picked == -1: NetworkFields { }
+
+    VerticalLayout {
+        spacing: Theme.space-8;
+
+        Text {
+            text: @tr("What to download");
+            color: Theme.text-secondary;
+            font-size: Theme.size-label;
+        }
+
+        Segments {
+            label: @tr("What to download");
+            options: [@tr("JPEG + DNG"), @tr("Only DNG"), @tr("Only JPEG")];
+            selected: Unload.wanted == Wanted.both ? 0 : Unload.wanted == Wanted.raw ? 1 : 2;
+            chosen(index) => {
+                Unload.wanted = index == 0 ? Wanted.both : index == 1 ? Wanted.raw : Wanted.jpg;
+            }
+        }
+
+        Text {
+            text: Unload.wanted == Wanted.both ? @tr("The JPEGs get the film look in the Lab. The DNGs are your negatives.") : Unload.wanted == Wanted.raw ? @tr("The raw files, to edit yourself. The Lab cannot develop a roll without its JPEGs.") : @tr("Quicker, and all that the Lab needs.");
+            color: Theme.text-secondary;
+            font-size: Theme.size-label;
+            wrap: word-wrap;
+        }
+    }
+
+    Switch {
+        text: @tr("Delete from camera after");
+        note: Unload.wanted == Wanted.both ? @tr("Only if every photo arrived. Otherwise all stay on the camera.") : Unload.wanted == Wanted.raw ? @tr("Only if every DNG arrived. Deletes whole photos: the JPEGs go too, without being downloaded.") : @tr("Only if everything arrived. The DNGs go too, without being downloaded. If a photo has only a DNG, that is downloaded first.");
+        checked <=> Unload.delete-after;
+    }
+
+    if Unload.mistake != "": Text {
+        text: Unload.mistake;
+        color: Theme.destructive;
+        font-size: Theme.size-body;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+
+    PillButton {
+        text: @tr("Start transfer");
+        icon: @image-url("../../assets/icons/download.svg");
+        init => {
+            // Everything is filled in already.
+            if (root.choosing && Unload.picked != -1) {
+                self.focus();
+            }
+        }
+        clicked => {
+            Unload.start();
+        }
+    }
+}
+
+// The moving picture. It rests a moment after the transfer has ended.
+component Scene inherits Rectangle {
+    in property <bool> active;
+    property <int> after;
+    property <color> ink: Theme.text;
+
+    function draw() {
+        Unload.draw(self.width, self.height);
+    }
+
+    height: 256px;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Transfer");
+    accessible-value: round(Unload.progress * 100);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    init => {
+        root.draw();
+    }
+    changed width => {
+        root.draw();
+    }
+    changed ink => {
+        root.draw();
+    }
+
+    Timer {
+        interval: 33ms;
+        running: !Shell.hidden && (root.active || root.after < 60);
+        triggered => {
+            root.after = root.active ? 0 : root.after + 1;
+            root.draw();
+        }
+    }
+
+    Image {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        image-fit: fill;
+        source: Unload.picture;
+    }
+}
+
+component Running inherits VerticalLayout {
+    property <bool> active: Unload.step == UnloadStep.running;
+
+    spacing: Theme.space-12;
+    // In the middle of the page, whatever its size.
+    alignment: center;
+
+    Scene {
+        active: root.active;
+    }
+
+    Heading {
+        text: Unload.step == UnloadStep.done ? @tr("All photos are here") : Unload.step == UnloadStep.failed ? @tr("Transfer failed") : Unload.cancelling ? @tr("Cancelling…") : @tr("Transferring…");
+        horizontal-alignment: center;
+        accessible-role: AccessibleRole.text;
+        accessible-label: self.text;
+    }
+
+    Paragraph {
+        text: Unload.message;
+        horizontal-alignment: center;
+    }
+
+    // Always there, so that nothing below it jumps.
+    Text {
+        text: Unload.files-total == 0 ? "" : @tr("{0}/{n} file" | "{0}/{n} files" % Unload.files-total, Unload.files-done) + (Unload.current-file == "" ? "" : " · \{Unload.current-file}");
+        height: 18px;
+        color: Theme.text-secondary;
+        font-size: Theme.size-label;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+
+    HorizontalLayout {
+        padding-top: Theme.space-12;
+        alignment: center;
+
+        if root.active: PillButton {
+            text: @tr("Cancel");
+            kind: ButtonKind.outline;
+            enabled: !Unload.cancelling;
+            clicked => {
+                Unload.cancel();
+            }
+            init => {
+                self.focus();
+            }
+        }
+
+        if Unload.step == UnloadStep.failed: PillButton {
+            // A dialog in front of it takes the keyboard for a while.
+            property <bool> covered: Shell.modal;
+
+            text: @tr("Try again");
+            init => {
+                self.focus();
+            }
+            changed covered => {
+                if (!self.covered) {
+                    self.focus();
+                }
+            }
+            clicked => {
+                Unload.try-again();
+            }
+        }
+
+        if Unload.step == UnloadStep.done: PillButton {
+            text: @tr("Open the Lab");
+            icon: @image-url("../../assets/icons/lab.svg");
+            init => {
+                self.focus();
+            }
+            clicked => {
+                Unload.go-to-lab();
+            }
+        }
+    }
+}
+
+// Hangs below the round button in the corner.
+component LogPanel inherits Rectangle {
+    border-radius: Theme.radius-card;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-blur: 22px;
+    drop-shadow-offset-y: 10px;
+    accessible-role: groupbox;
+    accessible-label: @tr("Log");
+
+    TouchArea { }
+
+    ListView {
+        property <length> last: min(0px, self.visible-height - self.content-height);
+
+        x: Theme.space-16;
+        y: Theme.space-12;
+        width: parent.width - 2 * Theme.space-16;
+        height: parent.height - 2 * Theme.space-12;
+        // Follows the newest line.
+        changed last => {
+            self.content-y = self.last;
+        }
+
+        for line in Unload.log: Text {
+            height: 20px;
+            text: line;
+            color: Theme.text-secondary;
+            font-size: Theme.size-label;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Moves the photos of one camera to the Lab.
+export component UnloadPage inherits Rectangle {
+    property <bool> running: Unload.step == UnloadStep.running || Unload.step == UnloadStep.failed || Unload.step == UnloadStep.done;
+
+    background: Theme.background;
+    accessible-role: main;
+    accessible-label: @tr("Transfer photos");
+
+    TouchArea { }
+
+    VerticalLayout {
+        TopBar {
+            title: @tr("Transfer photos");
+            details: Unload.camera;
+            can-go-back: Unload.step != UnloadStep.running;
+            back => {
+                if (Unload.step == UnloadStep.form) {
+                    Unload.choose-again();
+                } else {
+                    Unload.close();
+                }
+            }
+
+            if root.running: IconButton {
+                icon: @image-url("../../assets/icons/log.svg");
+                label: Unload.log-open ? @tr("Hide log") : @tr("Show log");
+                ink: Theme.text;
+                fill: Unload.log-open ? Theme.soft : Theme.surface-cream;
+                clicked => {
+                    Unload.log-open = !Unload.log-open;
+                }
+            }
+        }
+
+        flick := Flickable {
+            vertical-stretch: 1;
+            content-height: max(self.height, content.preferred-height);
+
+            content := VerticalLayout {
+                x: (parent.width - self.width) / 2;
+                y: 0;
+                width: min(560px, parent.width);
+                padding: Theme.page-margin;
+                spacing: Theme.space-20;
+                height: root.running ? flick.content-height : self.preferred-height;
+
+                if Unload.step == UnloadStep.choose: Choose { }
+
+                if Unload.step == UnloadStep.form: Form { }
+
+                if root.running: Running {
+                    vertical-stretch: 1;
+                }
+            }
+        }
+    }
+
+    if root.running && Unload.log-open: LogPanel {
+        x: parent.width - self.width - Theme.page-margin;
+        y: Theme.top-bar-height;
+        width: min(420px, parent.width - 2 * Theme.page-margin);
+        height: 240px;
+    }
+}

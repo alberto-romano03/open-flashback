@@ -1,0 +1,902 @@
+//! Uses the complete app like a person does: with the mouse and the keyboard.
+
+#![allow(clippy::unwrap_used, reason = "helpers of a test may panic")]
+
+mod headless;
+mod setup;
+
+use std::sync::Arc;
+
+use flashback_adapters::fake::{FakeFilters, FakeTokens};
+use flashback_adapters::filters_fs::FsFilters;
+use flashback_core::library::start_waiting;
+use flashback_ports::camera::BluetoothError;
+use flashback_ports::clock::Clock as _;
+use flashback_ports::filters::FilterStore as _;
+use flashback_ports::library::{RollFolder, RollStore as _};
+use flashback_ports::settings::Settings;
+use flashback_ui::{
+    Camera, CameraSearch, Developing, DialogKind, Exporting, Library, Owner, Picker, Preferences,
+    Roll, Shell, TileState, Unload, UnloadStep, Viewer, Wanted,
+};
+use headless::Screen;
+use setup::{Setup, jpg_file, raw_file, setup};
+use slint::platform::Key;
+use slint::{ComponentHandle as _, Model as _};
+
+const LAB: &str = "2";
+const GALLERY: &str = "3";
+
+fn open(setup: &Setup) -> Screen {
+    let screen = Screen::open(&setup.services, 440, 720, 1.0);
+    screen.until("the library", |app| !app.global::<Library>().get_loading());
+    screen
+}
+
+/// Marks a roll as developed without developing it.
+fn developed(setup: &Setup, day: u8, photos: usize) -> flashback_ports::library::RollId {
+    let id = setup.add_roll(day, photos);
+    let mut roll = setup.roll(&id);
+    roll.developed = true;
+    setup.store.save(&id, &roll).unwrap();
+    id
+}
+
+fn message(screen: &Screen) -> String {
+    screen.0.global::<Shell>().get_message().into()
+}
+
+fn dialog(screen: &Screen) -> DialogKind {
+    screen.0.global::<Shell>().get_dialog()
+}
+
+/// Title of the viewer and the number of the photo.
+fn photo(screen: &Screen) -> String {
+    let viewer = screen.0.global::<Viewer>();
+    format!("{}, {}", viewer.get_title(), viewer.get_details())
+}
+
+/// Opens the only roll of the gallery with a click on its card.
+fn open_roll(screen: &Screen) {
+    screen.control(GALLERY);
+    screen.settle();
+    screen.click(200.0, 165.0);
+    screen.until("the roll", |app| app.global::<Roll>().get_open());
+    screen.settle();
+}
+
+#[test]
+fn develop_a_roll_and_look_at_it() {
+    let setup = setup();
+    let id = setup.add_roll(1, 7);
+    let screen = open(&setup);
+    screen.control(LAB);
+    screen.settle();
+    // The Develop button of the first card.
+    screen.click(343.0, 225.0);
+    screen.until("the gallery", |app| app.get_current_section() == 2);
+    assert!(setup.roll(&id).developed);
+    assert!(!screen.0.global::<Developing>().get_running() && !screen.0.get_busy());
+
+    open_roll(&screen);
+    let roll = screen.0.global::<Roll>();
+    assert_eq!((roll.get_count(), roll.get_columns()), (7, 3));
+    let first = roll
+        .get_rows()
+        .row_data(0)
+        .unwrap()
+        .tiles
+        .row_data(0)
+        .unwrap();
+    assert!(first.state == TileState::Ready);
+
+    // Arrow keys choose a photo and Enter opens it.
+    screen.press(Key::DownArrow);
+    screen.press(Key::RightArrow);
+    screen.press(Key::Return);
+    let viewer = screen.0.global::<Viewer>();
+    assert_eq!(photo(&screen), "SN 123456789, 5 / 7");
+    screen.press(Key::RightArrow);
+    screen.press(Key::RightArrow);
+    screen.press(Key::RightArrow);
+    assert_eq!(photo(&screen), "SN 123456789, 7 / 7");
+    screen.drag((150.0, 400.0), (300.0, 400.0));
+    assert_eq!(photo(&screen), "SN 123456789, 6 / 7", "swiping goes back");
+
+    screen.press(Key::Escape);
+    assert!(!viewer.get_open() && roll.get_open());
+    screen.press(Key::Return);
+    assert_eq!(photo(&screen), "SN 123456789, 5 / 7", "the keys work again");
+    screen.press(Key::Escape);
+    screen.press(Key::Escape);
+    assert!(!roll.get_open());
+    screen.control("1");
+    assert_eq!(screen.0.get_current_section(), 0);
+}
+
+#[test]
+fn zooming_shows_the_part_that_is_visible() {
+    let setup = setup();
+    developed(&setup, 1, 2);
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.click(80.0, 150.0);
+    let viewer = screen.0.global::<Viewer>();
+    screen.until("the photo", |app| {
+        app.global::<Viewer>().get_state() == TileState::Ready
+    });
+    // The photo fills the width of the window.
+    assert_eq!(viewer.get_picture().size().width, 440);
+
+    let sharp = |app: &flashback_ui::AppWindow| app.global::<Viewer>().get_has_detail();
+    // The wheel zooms at the pointer: the left edge stays in view.
+    for _ in 0..4 {
+        screen.scroll(0.0, 412.0, 60.0);
+    }
+    screen.until("the sharp part", sharp);
+    screen.settle();
+    assert!(viewer.get_detail_left() < 0.01);
+    assert!((viewer.get_detail_width() - 1.0 / 1.2_f32.powi(4)).abs() < 0.01);
+    assert_eq!(viewer.get_detail().size().width, 440);
+
+    screen.drag((400.0, 550.0), (100.0, 550.0));
+    screen.settle();
+    assert!(viewer.get_detail_left() > 0.2, "dragging moves the photo");
+    assert_eq!(photo(&screen), "SN 123456789, 1 / 2");
+
+    screen.press("0");
+    assert!(!sharp(&screen.0));
+    screen.press(Key::RightArrow);
+    assert_eq!(photo(&screen), "SN 123456789, 2 / 2");
+}
+
+#[test]
+fn the_film_picker_tells_which_filters_are_missing() {
+    let mut setup = setup();
+    let id = developed(&setup, 1, 1);
+    let folder = setup.folder.path().join("filters");
+    std::fs::create_dir(&folder).unwrap();
+    let beta = FakeFilters.find("beta").unwrap().unwrap();
+    std::fs::write(folder.join("beta.png"), beta).unwrap();
+    setup.services.filters = Arc::new(FsFilters::new(folder));
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.click(346.0, 82.0);
+    let picker = screen.0.global::<Picker>();
+    let states = || {
+        let first = picker.get_films().row_data(0).unwrap();
+        first
+            .samples
+            .iter()
+            .map(|tile| tile.state)
+            .collect::<Vec<_>>()
+    };
+    screen.until("all films", |_| {
+        states().iter().all(|state| *state != TileState::Loading)
+    });
+    let (gone, there) = (TileState::Missing, TileState::Ready);
+    assert_eq!(states(), [gone, gone, there, there, gone, gone, there]);
+    assert!(picker.get_films().row_data(6).unwrap().built_in);
+    screen.draw();
+    assert_eq!(picker.get_current(), 4);
+    screen.press(Key::Return);
+    assert!(picker.get_open(), "Gold cannot be chosen");
+    screen.press(Key::LeftArrow);
+    screen.press(Key::Return);
+    assert!(!picker.get_open());
+    screen.until("the result", |app| {
+        app.global::<Shell>().get_message() != ""
+    });
+    let roll = setup.roll(&id);
+    assert_eq!(roll.developed_film.as_deref(), Some("#flashbackmono"));
+}
+
+#[test]
+fn develop_again_with_another_film() {
+    let setup = setup();
+    let id = developed(&setup, 1, 3);
+    let screen = open(&setup);
+    open_roll(&screen);
+    // The button for another film.
+    screen.click(346.0, 82.0);
+    let picker = screen.0.global::<Picker>();
+    assert!(picker.get_open());
+    assert_eq!(
+        picker.get_current(),
+        4,
+        "it starts with the roll's film, Gold"
+    );
+    for _ in 0..4 {
+        screen.press(Key::RightArrow);
+    }
+    assert_eq!(picker.get_current(), 6, "there is no film after the last");
+    for _ in 0..3 {
+        screen.press(Key::LeftArrow);
+    }
+    screen.press(Key::Return);
+    screen.until("the result", |app| {
+        app.global::<Shell>().get_message() != ""
+    });
+    assert_eq!(message(&screen), "Developed with Mono");
+    assert_eq!(
+        setup.roll(&id).developed_film.as_deref(),
+        Some("#flashbackmono")
+    );
+    assert!(screen.0.global::<Roll>().get_open());
+    screen.until("the new photos", |app| {
+        let row = app.global::<Roll>().get_rows().row_data(0);
+        let tile = row.and_then(|row| row.tiles.row_data(0));
+        tile.is_some_and(|tile| tile.state == TileState::Ready)
+    });
+}
+
+#[test]
+fn cancel_developing_with_the_keyboard() {
+    let setup = setup();
+    let id = setup.add_roll(1, 80);
+    let screen = open(&setup);
+    screen.control(LAB);
+    screen.settle();
+    screen.click(343.0, 225.0);
+    screen.until("progress", |app| app.global::<Developing>().get_done() > 0);
+    assert!(screen.0.get_busy());
+    screen.press(Key::Return);
+    screen.until("the end", |app| !app.global::<Developing>().get_running());
+    assert_eq!(
+        message(&screen),
+        "Developing cancelled. Nothing was changed."
+    );
+    assert!(!setup.roll(&id).developed);
+    screen.control(GALLERY);
+    assert_eq!(screen.0.get_current_section(), 2, "the keys work again");
+}
+
+#[test]
+fn rename_a_roll() {
+    let setup = setup();
+    let id = developed(&setup, 1, 1);
+    let screen = open(&setup);
+    screen.control(GALLERY);
+    screen.settle();
+    // The pencil.
+    screen.click(382.0, 165.0);
+    assert!(dialog(&screen) == DialogKind::RenameRoll);
+    screen.write("Beach 1");
+    screen.press(Key::Return);
+    assert!(dialog(&screen) == DialogKind::None);
+    screen.until("the new name", |app| {
+        let row = app.global::<Library>().get_gallery().row_data(0).unwrap();
+        row.cards
+            .row_data(0)
+            .is_some_and(|card| card.title == "Beach 1")
+    });
+    assert_eq!(setup.roll(&id).name.as_deref(), Some("Beach 1"));
+
+    // The old name is selected, so typing replaces it. Escape keeps it.
+    screen.click(382.0, 165.0);
+    screen.write("x");
+    screen.press(Key::Escape);
+    assert!(dialog(&screen) == DialogKind::None);
+    screen.click(382.0, 165.0);
+    screen.press(Key::Backspace);
+    screen.press(Key::Return);
+    screen.until("the serial number", |app| {
+        let row = app.global::<Library>().get_gallery().row_data(0).unwrap();
+        row.cards
+            .row_data(0)
+            .is_some_and(|card| card.title == "SN 123456789")
+    });
+    assert_eq!(setup.roll(&id).name, None);
+}
+
+#[test]
+fn discarding_asks_first() {
+    let setup = setup();
+    let id = setup.add_roll(1, 2);
+    let screen = open(&setup);
+    screen.control(LAB);
+    screen.settle();
+    let discard = || screen.click(90.0, 225.0);
+    discard();
+    assert!(dialog(&screen) == DialogKind::DiscardRoll);
+    // Cancel has the focus.
+    screen.press(Key::Return);
+    assert!(dialog(&screen) == DialogKind::None);
+    screen.settle();
+    assert!(setup.store.roll_dir(&id).exists());
+
+    discard();
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    screen.until("the empty lab", |app| {
+        app.global::<Library>().get_lab_count() == 0
+    });
+    assert!(!setup.store.roll_dir(&id).exists());
+    assert_eq!(message(&screen), "Moved to the Recycle Bin");
+}
+
+#[test]
+fn export_a_roll_with_the_keyboard() {
+    let setup = setup();
+    developed(&setup, 1, 2);
+    let chosen = setup.folder.path().join("exports");
+    std::fs::create_dir(&chosen).unwrap();
+    let screen = open(&setup);
+    screen.control(GALLERY);
+    screen.settle();
+    screen.click(349.0, 327.0);
+    assert!(dialog(&screen) == DialogKind::ExportRoll);
+    // The switch has the focus; then Cancel and "Choose folder" follow.
+    screen.press(" ");
+    screen.press(Key::Tab);
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    assert!(dialog(&screen) == DialogKind::None);
+    screen.until("the result", |app| {
+        app.global::<Shell>().get_message() != "" && !app.global::<Exporting>().get_running()
+    });
+    let text = message(&screen);
+    assert!(
+        text.starts_with("Exported 2 photos and their originals (.zip) to"),
+        "{text}"
+    );
+    let folder = chosen.join("SN123456789");
+    assert!(folder.join("SN123456789_originals.zip").exists());
+    assert!(!screen.0.get_busy());
+}
+
+#[test]
+fn lists_stay_where_they_were() {
+    let setup = setup();
+    for day in 1..=8 {
+        developed(&setup, day, 1);
+    }
+    let screen = open(&setup);
+    screen.control(GALLERY);
+    screen.settle();
+    screen.scroll(200.0, 400.0, -500.0);
+    screen.settle();
+    let position = || screen.0.global::<Library>().get_gallery_position();
+    let left = position();
+    assert!(left < -400.0, "{left}");
+    screen.control(LAB);
+    screen.settle();
+    screen.control(GALLERY);
+    screen.settle();
+    assert_eq!(position(), left);
+}
+
+#[test]
+fn the_splash_blocks_clicks_and_goes_away() {
+    let setup = setup();
+    let screen = open(&setup);
+    screen.0.set_splash(true);
+    // Halfway, the teal stripe is on the page.
+    let teal = |screen: &Screen| {
+        let picture = screen.draw();
+        let below_the_bar = &picture.as_slice()[440 * 60..440 * 200];
+        let is_teal =
+            |pixel: &&slint::Rgba8Pixel| (pixel.r, pixel.g, pixel.b) == (0x3b, 0x7b, 0x80);
+        below_the_bar.iter().filter(is_teal).count()
+    };
+    let mut most = 0;
+    screen.until("the stripe", |app| {
+        if !app.get_splash() {
+            // A busy computer missed it. Show it again.
+            app.set_splash(true);
+        }
+        most = teal(&screen);
+        most > 5000
+    });
+    // Gallery in the navigation bar.
+    screen.click(265.0, 675.0);
+    assert_eq!(screen.0.get_current_section(), 0);
+    screen.until("the app", |app| !app.get_splash());
+    screen.click(265.0, 675.0);
+    assert_eq!(screen.0.get_current_section(), 2);
+}
+
+#[test]
+fn the_chip_glides_to_the_section_that_is_clicked() {
+    let setup = setup();
+    let screen = open(&setup);
+    // Where the orange begins, in a line above the icons.
+    let chip = || {
+        let picture = screen.draw();
+        let line = &picture.as_slice()[440 * 650..440 * 651];
+        let is_orange = |pixel: &slint::Rgba8Pixel| pixel.r > 200 && pixel.g < 150;
+        line.iter().position(is_orange).unwrap()
+    };
+    // Settings, and Camera again if a busy computer missed what is between.
+    let (first, last) = (chip(), chip() + 300);
+    screen.click(367.0, 675.0);
+    screen.until("the chip between two sections", |app| {
+        let place = chip();
+        assert!((first..=last).contains(&place), "{place}");
+        if place == last {
+            app.set_current_section(0);
+        } else if place == first {
+            app.set_current_section(3);
+        }
+        place > first + 5 && place < last - 5
+    });
+    screen.0.set_current_section(3);
+    screen.until("the end of the way", |_| chip() == last);
+}
+
+#[test]
+fn only_the_dialog_reacts_to_keys_and_clicks() {
+    let setup = setup();
+    developed(&setup, 1, 1);
+    let screen = open(&setup);
+    screen.control(GALLERY);
+    screen.settle();
+    screen.click(382.0, 165.0);
+    for _ in 0..6 {
+        screen.press(Key::Tab);
+    }
+    screen.control("1");
+    screen.click(67.0, 675.0);
+    screen.click(200.0, 165.0);
+    assert!(dialog(&screen) == DialogKind::RenameRoll);
+    assert_eq!(screen.0.get_current_section(), 2);
+    assert!(!screen.0.global::<Roll>().get_open());
+}
+
+#[test]
+fn photos_without_a_file_cannot_be_opened() {
+    let setup = setup();
+    let id = developed(&setup, 1, 3);
+    for number in [1, 2] {
+        std::fs::remove_file(setup.jpg(&id, number)).unwrap();
+    }
+    let screen = open(&setup);
+    open_roll(&screen);
+    let tiles = screen
+        .0
+        .global::<Roll>()
+        .get_rows()
+        .row_data(0)
+        .unwrap()
+        .tiles;
+    assert!(tiles.row_data(0).unwrap().state == TileState::Missing);
+    screen.press(Key::Return);
+    screen.click(80.0, 150.0);
+    let viewer = screen.0.global::<Viewer>();
+    assert!(!viewer.get_open());
+    screen.click(350.0, 150.0);
+    assert_eq!(photo(&screen), "SN 123456789, 1 / 1");
+}
+
+#[test]
+fn only_visible_photos_are_loaded() {
+    let setup = setup();
+    let id = developed(&setup, 1, 120);
+    let screen = open(&setup);
+    open_roll(&screen);
+    let thumbnails = || {
+        std::fs::read_dir(setup.folder.path().join("cache"))
+            .unwrap()
+            .count()
+    };
+    // Rows of 126 + 10 px in 616 px, three photos each, and a few spare rows.
+    screen.until("the visible photos", |_| thumbnails() >= 15);
+    screen.settle();
+    assert!((15..=30).contains(&thumbnails()), "{}", thumbnails());
+    screen.press(Key::End);
+    let last = setup
+        .store
+        .file_path(&id, RollFolder::Jpg, "120.JPG")
+        .unwrap();
+    screen.until("the last photo", |_| {
+        setup.services.thumbnails.load(&last).is_some()
+    });
+    screen.settle();
+    assert!(thumbnails() < 60, "the photos in between were skipped");
+    screen.press(Key::Return);
+    assert_eq!(photo(&screen), "SN 123456789, 120 / 120");
+}
+
+#[test]
+fn an_unreadable_library_can_be_tried_again() {
+    let setup = setup();
+    let rolls = setup.folder.path().join("rolls");
+    std::fs::write(&rolls, "a file, not a folder").unwrap();
+    let screen = open(&setup);
+    assert!(!screen.0.global::<Library>().get_error().is_empty());
+    std::fs::remove_file(&rolls).unwrap();
+    developed(&setup, 1, 1);
+    screen.press(Key::F5);
+    screen.until("the roll", |app| {
+        app.global::<Library>().get_gallery_count() == 1
+    });
+    assert!(screen.0.global::<Library>().get_error().is_empty());
+}
+
+fn step(screen: &Screen) -> UnloadStep {
+    screen.0.global::<Unload>().get_step()
+}
+
+/// From the first start to photos in the Lab, with the keyboard only.
+#[test]
+fn own_a_camera_and_unload_with_the_keyboard() {
+    let setup = setup();
+    setup.camera.change(|camera| {
+        camera.raw = vec![raw_file(1), raw_file(2)];
+        camera.jpg = vec![jpg_file(1), jpg_file(2)];
+        // Somebody else loaded the roll.
+        camera.owner = Some([7; 16]);
+        camera.wifi_password = Some("home password".to_owned());
+    });
+    let screen = open(&setup);
+    let camera = screen.0.global::<Camera>();
+    screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
+
+    camera.invoke_unload(0);
+    screen.settle();
+    // The recommended way has the focus.
+    screen.press(Key::Return);
+    screen.settle();
+    assert!(step(&screen) == UnloadStep::Form);
+    let unload = screen.0.global::<Unload>();
+    screen.write("Home");
+    screen.press(Key::Return);
+    screen.press(Key::Return);
+    assert_eq!(
+        unload.get_mistake(),
+        "Wi-Fi name and password are required."
+    );
+    screen.write("bad password");
+    screen.press(Key::Return);
+
+    // The camera does not know the key. "Cancel" has the focus.
+    let refused = || {
+        screen.until("the refusal", |_| dialog(&screen) == DialogKind::NotOwner);
+        assert!(step(&screen) == UnloadStep::Failed);
+        screen.settle();
+    };
+    refused();
+    screen.press(Key::Return);
+    assert!(dialog(&screen) == DialogKind::None);
+    assert!(unload.get_open() && step(&screen) == UnloadStep::Failed);
+    screen.settle();
+    // "Try again", and the form is still filled in.
+    screen.press(Key::Return);
+    screen.settle();
+    unload.invoke_start();
+    refused();
+    // Not reset yet, so it tries and asks again.
+    setup.camera.take_log();
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    let mut log = Vec::new();
+    screen.until("another try", |_| {
+        log.extend(setup.camera.take_log());
+        log.iter().any(|line| line == "write fb00")
+    });
+    refused();
+    setup.camera.change(|camera| camera.owner = None);
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    screen.until("the failure", |screen| {
+        screen.global::<Unload>().get_step() == UnloadStep::Failed
+    });
+    assert!(unload.get_message().contains("password is wrong"));
+
+    // "Try again" keeps what was typed.
+    screen.settle();
+    screen.press(Key::Return);
+    screen.settle();
+    assert_eq!(unload.get_network(), "Home");
+    screen.press(Key::Tab);
+    screen.control("a");
+    screen.write("home password");
+    screen.press(Key::Return);
+    screen.until("the photos", |screen| {
+        screen.global::<Unload>().get_step() == UnloadStep::Done
+    });
+    assert_eq!(unload.get_message(), "4 files downloaded.");
+    assert_eq!((unload.get_files_done(), unload.get_files_total()), (4, 4));
+    assert!(unload.get_log().row_count() >= 8);
+    screen.settle();
+    screen.press(Key::Return);
+    assert!(!unload.get_open() && unload.get_password().is_empty());
+    assert_eq!(screen.0.get_current_section(), 1);
+    screen.until("the roll", |screen| {
+        screen.global::<Library>().get_lab_count() == 1
+    });
+
+    // Next time, the network is on the list and Enter is enough.
+    assert_eq!(unload.get_saved().row_data(0).unwrap(), "Home");
+    camera.invoke_unload(0);
+    screen.settle();
+    screen.press(Key::Return);
+    screen.settle();
+    assert_eq!(unload.get_picked(), 0);
+    assert!(unload.get_network().is_empty());
+    screen.press(Key::Return);
+    screen.until("the end", |_| step(&screen) == UnloadStep::Done);
+    assert_eq!(
+        unload.get_message(),
+        "0 files downloaded. 4 files already here."
+    );
+
+    // The log is closed until somebody wants to see it.
+    assert!(!unload.get_log_open());
+    screen.click(398.0, 82.0);
+    assert!(unload.get_log_open());
+    screen.press(Key::Escape);
+    assert!(!unload.get_log_open() && unload.get_open());
+    screen.press(Key::Escape);
+    assert!(!unload.get_open());
+
+    unload.invoke_forget(0);
+    screen.until("the empty list", |_| unload.get_saved().row_count() == 0);
+    assert_eq!(unload.get_picked(), -1);
+}
+
+#[test]
+fn a_roll_with_only_dngs_opens_its_folder() {
+    let setup = setup();
+    setup.camera.change(|camera| {
+        camera.raw = vec![raw_file(1), raw_file(2)];
+        camera.jpg = vec![jpg_file(1), jpg_file(2)];
+    });
+    let screen = open(&setup);
+    let camera = screen.0.global::<Camera>();
+    screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
+    camera.invoke_unload(0);
+    let unload = screen.0.global::<Unload>();
+    assert!(unload.get_wanted() == Wanted::Both);
+    unload.invoke_choose(true);
+    screen.settle();
+    // "Only DNG", below the two text fields.
+    screen.click(220.0, 438.0);
+    assert!(unload.get_wanted() == Wanted::Raw);
+    unload.invoke_start();
+    screen.until("the end", |_| step(&screen) == UnloadStep::Done);
+    assert_eq!(unload.get_message(), "2 files downloaded.");
+    unload.invoke_go_to_lab();
+    screen.until("the roll", |app| {
+        app.global::<Library>().get_lab_count() == 1
+    });
+    screen.settle();
+    // Where "Develop" would be.
+    screen.click(343.0, 225.0);
+    let note = setup.folder.path().join("shown.txt");
+    screen.until("the folder", |_| note.exists());
+    assert!(!screen.0.global::<Developing>().get_running());
+}
+
+#[test]
+fn cancel_a_transfer() {
+    let setup = setup();
+    setup.camera.change(|camera| {
+        camera.jpg = (1..=20).map(jpg_file).collect();
+        camera.slowness = std::time::Duration::from_millis(300);
+    });
+    let screen = open(&setup);
+    let camera = screen.0.global::<Camera>();
+    screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
+    camera.invoke_unload(0);
+    let unload = screen.0.global::<Unload>();
+    unload.invoke_choose(true);
+    assert_eq!(unload.get_network(), "FlashbackCam");
+    unload.invoke_start();
+    screen.until("the first file", |_| unload.get_files_done() > 0);
+    assert!(screen.0.get_busy());
+    // Leaving by accident is not possible.
+    screen.press(Key::Escape);
+    assert!(unload.get_open() && !unload.get_cancelling());
+    // "Cancel" has the focus.
+    screen.press(Key::Return);
+    // It may have stopped already.
+    assert!(unload.get_cancelling() || unload.get_step() == UnloadStep::Failed);
+    screen.until("the end", |_| unload.get_step() == UnloadStep::Failed);
+    assert!(unload.get_message().starts_with("You cancelled"));
+    assert!(!screen.0.get_busy());
+    screen.press(Key::Escape);
+    assert!(!unload.get_open());
+}
+
+#[test]
+fn the_search_runs_only_while_it_is_visible() {
+    let setup = setup();
+    let screen = open(&setup);
+    let camera = screen.0.global::<Camera>();
+    screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
+    screen
+        .0
+        .global::<Shell>()
+        .set_dialog(DialogKind::CameraInfo);
+    screen.settle();
+    let fields = camera.get_cameras().row_data(0).unwrap().fields;
+    assert_eq!(fields.row_data(0).unwrap().value, "123456789");
+    screen.press(Key::Escape);
+    setup.camera.take_log();
+
+    // Nobody notices that Bluetooth is off until the page is shown again.
+    screen.control(LAB);
+    screen.settle();
+    setup
+        .camera
+        .change(|camera| camera.bluetooth = Some(BluetoothError::Off));
+    screen.settle();
+    assert!(camera.get_search() == CameraSearch::Looking);
+    screen.control("1");
+    screen.until("the problem", |_| {
+        camera.get_search() == CameraSearch::Failed
+    });
+    assert_eq!(camera.get_cameras().row_count(), 0);
+
+    setup.camera.change(|camera| camera.bluetooth = None);
+    camera.invoke_retry();
+    screen.until("the camera again", |_| {
+        camera.get_cameras().row_count() == 1
+    });
+    assert_eq!(setup.camera.take_log(), ["scan"]);
+}
+
+#[test]
+fn the_new_settings_are_off_until_somebody_wants_them() {
+    let setup = setup();
+    let id = setup.add_roll(1, 1);
+    let mut roll = setup.roll(&id);
+    start_waiting(&mut roll, setup.clock.unix());
+    setup.store.save(&id, &roll).unwrap();
+    let screen = open(&setup);
+    assert_eq!(setup.services.settings.load(), Settings::default());
+    screen.resize(440, 1560);
+    screen.control("4");
+    screen.settle();
+    // A long one takes several lines, and then everything is further down.
+    screen
+        .0
+        .global::<Preferences>()
+        .set_photo_folder("Photos".into());
+    screen.settle();
+    let saved = || {
+        let settings = setup.services.settings.load();
+        (settings.film_mode, settings.notify, settings.date_stamp)
+    };
+    // The second mode, then the two switches.
+    screen.click(200.0, 750.0);
+    screen.until("film mode", |_| saved() == (true, false, false));
+    screen.click(370.0, 890.0);
+    screen.until("notifications", |_| saved() == (true, true, false));
+    let planned = || setup.notifier.planned.lock().unwrap().clone();
+    screen.until("the reminder", |_| planned().is_some());
+    assert_eq!(
+        planned().unwrap()[0].text,
+        "Your roll is ready. Develop it in the Lab."
+    );
+    screen.click(370.0, 982.0);
+    screen.until("the date", |_| saved() == (true, true, true));
+    let preferences = screen.0.global::<Preferences>();
+    assert!(preferences.get_film_mode() && preferences.get_notify());
+
+    // The roll that waits has no button to press.
+    screen.resize(440, 720);
+    screen.control(LAB);
+    screen.settle();
+    let card = screen.0.global::<Library>().get_lab().row_data(0).unwrap();
+    assert_eq!(card.cards.row_data(0).unwrap().hours_left, 24);
+    screen.click(343.0, 225.0);
+    screen.settle();
+    assert!(!screen.0.global::<Developing>().get_running());
+
+    // Everything is as it was left after a new start.
+    drop(screen);
+    let services = setup.services.clone();
+    // A thread can have only one window in its life.
+    let again = std::thread::spawn(move || {
+        let screen = Screen::open(&services, 440, 720, 1.0);
+        let preferences = screen.0.global::<Preferences>();
+        [
+            preferences.get_film_mode(),
+            preferences.get_notify(),
+            preferences.get_date_stamp(),
+        ]
+    });
+    assert_eq!(again.join().unwrap(), [true; 3]);
+}
+
+#[test]
+fn another_photo_folder_can_be_chosen() {
+    let setup = setup();
+    let chosen = setup.folder.path().join("exports");
+    std::fs::create_dir(&chosen).unwrap();
+    let screen = open(&setup);
+    let preferences = screen.0.global::<Preferences>();
+    let shown = || std::path::PathBuf::from(preferences.get_photo_folder().as_str());
+    screen.until("the first folder", |_| shown() == setup.store.folder());
+    preferences.invoke_choose_photo_folder();
+    screen.until("the other folder", |_| shown() == chosen);
+    screen.until("the message", |_| {
+        message(&screen).starts_with("New photos are saved in")
+    });
+    assert_eq!(setup.store.folder(), chosen);
+    preferences.invoke_show_photo_folder();
+    let note = setup.folder.path().join("shown.txt");
+    screen.until("the folder", |_| {
+        std::fs::read_to_string(&note).is_ok_and(|note| note == chosen.to_string_lossy())
+    });
+}
+
+#[test]
+fn everything_fits_into_a_phone() {
+    let setup = setup();
+    let id = setup.add_roll(1, 7);
+    let screen = Screen::open(&setup.services, 360, 640, 1.0);
+    screen.until("the library", |app| !app.global::<Library>().get_loading());
+    screen.control(LAB);
+    screen.settle();
+    // Develop is in the right corner of the card, and Export takes its place.
+    screen.click(300.0, 225.0);
+    screen.until("the gallery", |app| app.get_current_section() == 2);
+    assert!(setup.roll(&id).developed);
+    screen.settle();
+    let side = screen.0.global::<Library>().get_preview_size();
+    assert!(4.0 * side + 3.0 * 8.0 <= 320.0 - 2.0 * 16.0, "{side}");
+    screen.click(290.0, 127.0 + 92.0 + side + 22.0);
+    assert!(dialog(&screen) == DialogKind::ExportRoll);
+}
+
+#[test]
+fn the_key_can_be_shared_and_replaced() {
+    let setup = setup();
+    let screen = open(&setup);
+    let stored = || setup.services.camera.tokens.load().unwrap();
+    let owner = screen.0.global::<Owner>();
+    let first = Some(FakeTokens::FIRST);
+    screen.until("the first key", |_| stored() == first);
+    screen.until("the interface", |_| !owner.invoke_read_key().is_empty());
+    screen.control("4");
+    screen.settle();
+    let share = || {
+        screen.0.global::<Shell>().set_dialog(DialogKind::ShareKey);
+        screen.settle();
+    };
+
+    // The key is selected, so typing replaces it.
+    share();
+    screen.write("not a key");
+    screen.press(Key::Return);
+    assert!(dialog(&screen) == DialogKind::ShareKey, "it stays open");
+    assert_eq!(stored(), first);
+    screen.control("a");
+    screen.write("6B65792D6F662D746869732D74657374");
+    screen.press(Key::Return);
+    assert!(dialog(&screen) == DialogKind::None);
+    screen.until("the key of the other PC", |_| {
+        stored() == Some(*b"key-of-this-test")
+    });
+    screen.until("the message", |_| {
+        message(&screen) == "This app uses the other key from now on."
+    });
+    assert_eq!(
+        owner.invoke_read_key(),
+        "6b65 792d 6f66 2d74 6869 732d 7465 7374"
+    );
+
+    // Saving it unchanged does nothing.
+    share();
+    screen.press(Key::Return);
+    assert!(dialog(&screen) == DialogKind::None);
+
+    // "Cancel" has the focus.
+    let replace = || {
+        screen.0.global::<Shell>().set_dialog(DialogKind::NewKey);
+        screen.settle();
+    };
+    replace();
+    screen.press(Key::Return);
+    screen.settle();
+    assert_eq!(stored(), Some(*b"key-of-this-test"));
+    replace();
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    screen.until("a new key", |_| {
+        stored().is_some_and(|key| key != *b"key-of-this-test")
+    });
+}

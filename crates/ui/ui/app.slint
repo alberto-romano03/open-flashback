@@ -1,0 +1,315 @@
+import { Palette } from "std-widgets.slint";
+import { Look, Theme } from "theme.slint";
+import { Texts } from "texts.slint";
+import { TitleBar } from "widgets/title_bar.slint";
+import { NavBar } from "widgets/nav_bar.slint";
+import { Splash } from "widgets/splash.slint";
+import { MessageBar } from "widgets/feedback.slint";
+import { CameraPage } from "screens/camera.slint";
+import {
+    AboutDialog, CameraInfoDialog, DeleteDialog, DevelopingDialog, ExportDialog, ExportingDialog, NewKeyDialog, NotOwnerDialog, RenameDialog,
+    ShareKeyDialog
+} from "screens/dialogs.slint";
+import { GalleryPage, LabPage } from "screens/library.slint";
+import { FilmPicker } from "screens/picker.slint";
+import { RollPage } from "screens/roll.slint";
+import { SettingsPage } from "screens/settings.slint";
+import { UnloadPage } from "screens/unload.slint";
+import { PhotoViewer } from "screens/viewer.slint";
+import {
+    Camera, CameraCard, CameraSearch, CardRow, Exporting, Developing, DialogKind, FilmCard, InfoField, Library, Owner, Picker, Preferences, Roll, RollCard, Shell, Tile,
+    TileRow, TileState, Date, Unload, UnloadStep, Viewer, Wanted
+} from "state.slint";
+
+export { Texts, Date, Exporting, Look, Theme, Wanted, Owner, Camera, CameraCard, CameraSearch, InfoField, Unload, UnloadStep, CardRow, Developing, DialogKind, FilmCard, Library, Picker, Preferences, Roll, RollCard, Shell, Tile, TileRow, TileState, Viewer }
+
+export component AppWindow inherits Window {
+    // Something is happening that takes a while.
+    out property <bool> busy: Developing.running || Exporting.running || (Unload.open && Unload.step == UnloadStep.running);
+    in property <[image]> sunburst-frames;
+    // The opening animation; off until the program asks for it.
+    in-out property <bool> splash;
+    pure callback splash-stripe(length, length, color) -> image;
+    in-out property <int> current-section: 0;
+    callback toggle-maximize();
+    // The background threads have news.
+    callback events-ready();
+    callback resized();
+
+    property <bool> wide: self.width >= Theme.wide-from;
+    // Pages that cover the sections, from back to front.
+    property <int> layers: (Roll.open ? 1 : 0) + (Picker.open ? 2 : 0) + (Viewer.open ? 4 : 0) + (Shell.modal ? 8 : 0) + (Unload.open ? 16 : 0);
+    // Searching for cameras uses the radio, so only while it can be seen.
+    property <bool> looking: root.current-section == 0 && !root.minimized;
+    property <length> end-space: root.wide ? Theme.space-24 : Theme.nav-clearance;
+    // Changes when the window moves to a screen with another scale.
+    property <length> pixel: 1phx;
+
+    // Scroll bars and the like come from Slint and have their own colours.
+    function match-widgets() {
+        Palette.color-scheme = Theme.night ? ColorScheme.dark : ColorScheme.light;
+    }
+
+    function go-to(section: int) {
+        if (root.layers == 0) {
+            root.current-section = section;
+        }
+    }
+
+    function back() {
+        if (Shell.dialog != DialogKind.none) {
+            Shell.dialog = DialogKind.none;
+        } else if (Developing.running) {
+            Developing.cancel();
+        } else if (Exporting.running) {
+            Exporting.cancel();
+        } else if (Viewer.open) {
+            Viewer.close();
+        } else if (Picker.open) {
+            Picker.close();
+        } else if (Roll.open) {
+            Roll.close();
+        } else if (Unload.open && Unload.log-open) {
+            Unload.log-open = false;
+        } else if (Unload.open && Unload.step == UnloadStep.form) {
+            Unload.choose-again();
+        } else if (Unload.open && Unload.step != UnloadStep.running) {
+            Unload.close();
+        }
+    }
+
+    // What had the focus may be gone now, and then no key would work. Covering
+    // pages take care of themselves.
+    changed layers => {
+        if (root.layers == 0) {
+            shortcuts.focus();
+        }
+    }
+    changed current-section => {
+        if (!Shell.navigating) {
+            shortcuts.focus();
+        }
+        Library.refresh();
+    }
+    changed looking => {
+        Camera.look(root.looking);
+    }
+    property <bool> night: Theme.night;
+    changed night => {
+        root.match-widgets();
+    }
+    init => {
+        root.match-widgets();
+    }
+    changed minimized => {
+        Shell.hidden = root.minimized;
+    }
+    changed width => {
+        root.resized();
+    }
+    changed pixel => {
+        root.resized();
+    }
+
+    title: "OpenFlashback";
+    icon: @image-url("../assets/images/logo.svg");
+    no-frame: true;
+    resize-border-width: 6px;
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    // As narrow as a small phone.
+    min-width: 360px;
+    min-height: 600px;
+    background: Theme.background;
+    default-font-family: Theme.font-body;
+    default-font-size: Theme.size-body;
+    forward-focus: shortcuts;
+    toggle-maximize => {
+        self.maximized = !self.maximized;
+    }
+
+    shortcuts := FocusScope {
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.back();
+                return accept;
+            }
+            if (event.text == Key.F5) {
+                Library.refresh();
+                return accept;
+            }
+            reject
+        }
+
+        KeyBinding {
+            keys: @keys(Control + "1");
+            activated => {
+                root.go-to(0);
+            }
+        }
+
+        KeyBinding {
+            keys: @keys(Control + "2");
+            activated => {
+                root.go-to(1);
+            }
+        }
+
+        KeyBinding {
+            keys: @keys(Control + "3");
+            activated => {
+                root.go-to(2);
+            }
+        }
+
+        KeyBinding {
+            keys: @keys(Control + "4");
+            activated => {
+                root.go-to(3);
+            }
+        }
+
+        // Explicit geometry: `wide` depends on the window width, so the window
+        // must not take its size from what is inside.
+        TitleBar {
+            x: 0;
+            y: 0;
+            width: root.width;
+            maximized: root.maximized;
+            busy: root.busy;
+            sunburst-frames: root.sunburst-frames;
+            minimize => {
+                root.minimized = true;
+            }
+            toggle-maximize => {
+                root.toggle-maximize();
+            }
+            close => {
+                root.close();
+            }
+        }
+
+        body := Rectangle {
+            x: 0;
+            y: Theme.title-bar-height;
+            width: root.width;
+            height: root.height - self.y;
+
+            Rectangle {
+                visible: !Roll.open && !Unload.open;
+
+                VerticalLayout {
+                    if root.wide: HorizontalLayout {
+                        padding-top: Theme.space-12;
+                        alignment: center;
+
+                        NavBar {
+                            width: Theme.nav-max-width;
+                            inline: true;
+                            current: root.current-section;
+                            selected(index) => {
+                                root.current-section = index;
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        height: root.wide ? Theme.space-16 : Theme.space-8;
+                    }
+
+                    Rectangle {
+                        vertical-stretch: 1;
+
+                        if root.current-section == 0: CameraPage {
+                            end-space: root.end-space;
+                        }
+
+                        if root.current-section == 1: LabPage {
+                            end-space: root.end-space;
+                            go-to-camera => {
+                                root.current-section = 0;
+                            }
+                        }
+
+                        if root.current-section == 2: GalleryPage {
+                            end-space: root.end-space;
+                            go-to-camera => {
+                                root.current-section = 0;
+                            }
+                        }
+
+                        if root.current-section == 3: SettingsPage {
+                            end-space: root.end-space;
+                        }
+                    }
+                }
+
+                // The content fades out before it gets below the navigation.
+                if !root.wide: Rectangle {
+                    x: 0;
+                    y: parent.height - self.height;
+                    width: parent.width;
+                    height: Theme.nav-clearance;
+                    background: @linear-gradient(180deg, Theme.background.with-alpha(0) 0%, Theme.background 65%);
+                }
+
+                if !root.wide: NavBar {
+                    width: min(parent.width - 2 * Theme.space-16, Theme.nav-max-width);
+                    x: (parent.width - self.width) / 2;
+                    y: parent.height - self.height - Theme.space-12;
+                    current: root.current-section;
+                    selected(index) => {
+                        root.current-section = index;
+                    }
+                }
+            }
+
+            if Roll.open: RollPage {
+                visible: !Picker.open && !Viewer.open;
+            }
+
+            if Unload.open: UnloadPage { }
+
+            if Picker.open: FilmPicker { }
+
+            if Viewer.open: PhotoViewer { }
+
+            if Shell.dialog == DialogKind.delete-roll || Shell.dialog == DialogKind.discard-roll: DeleteDialog { }
+
+            if Shell.dialog == DialogKind.rename-roll: RenameDialog { }
+
+            if Shell.dialog == DialogKind.not-owner: NotOwnerDialog { }
+
+            if Shell.dialog == DialogKind.share-key: ShareKeyDialog { }
+
+            if Shell.dialog == DialogKind.new-key: NewKeyDialog { }
+
+            if Shell.dialog == DialogKind.camera-info: CameraInfoDialog { }
+
+            if Shell.dialog == DialogKind.about: AboutDialog { }
+
+            if Shell.dialog == DialogKind.export-roll: ExportDialog { }
+
+            if Developing.running: DevelopingDialog { }
+
+            if Exporting.running: ExportingDialog { }
+
+            MessageBar {
+                parent-width: body.width;
+                y: parent.height - self.height - (root.wide || Roll.open || Unload.open ? Theme.space-24 : Theme.nav-clearance);
+            }
+        }
+
+        if root.splash: Splash {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            stripe: root.splash-stripe(root.width, root.height, Theme.look.strap);
+            finished => {
+                root.splash = false;
+            }
+        }
+    }
+}

@@ -138,7 +138,7 @@ fn developing_again_replaces_the_photos() {
         .unwrap();
     let (cine, untouched) = (fs::read(&first).unwrap(), "holiday notes.txt");
     fs::write(
-        setup.store.roll_dir(&id).join("dev").join(untouched),
+        setup.store.roll_dir(&id).join("Developed").join(untouched),
         "mine",
     )
     .unwrap();
@@ -456,7 +456,7 @@ fn exporting_a_roll() {
     };
     assert_eq!(notice(&events), exported(0));
     assert_eq!(files(&target), setup.developed_files(&id));
-    let developed = setup.store.roll_dir(&id).join("dev");
+    let developed = setup.store.roll_dir(&id).join("Developed");
     for name in setup.developed_files(&id) {
         assert_eq!(
             fs::read(target.join(&name)).unwrap(),
@@ -468,6 +468,46 @@ fn exporting_a_roll() {
     ended();
     assert_eq!(notice(&events), exported(3));
     assert!(files(&target).contains(&"Beach_day_1_originals.zip".to_owned()));
+}
+
+#[test]
+fn photos_get_ready_for_other_apps() {
+    let setup = setup();
+    let id = setup.add_roll(1, 3);
+    let (app, events) = start(&setup);
+    app.send(Command::Develop(id.clone(), None));
+    assert_eq!(outcome(&events), Outcome::Done(Film::Gold));
+    let developed = setup.store.roll_dir(&id).join("Developed");
+    let share = |photos: &[usize], zip| {
+        app.send(Command::Share {
+            id: id.clone(),
+            photos: photos.to_vec(),
+            zip,
+        });
+    };
+    let shared = || {
+        wait(&events, |event| match event {
+            Event::Share { title, files } => Some((title, files)),
+            _ => None,
+        })
+    };
+
+    // Single photos stay where they are.
+    share(&[0, 2], false);
+    let (title, files) = shared();
+    assert_eq!(title, "SN 123456789");
+    assert_eq!(files, ["1.jpg", "3.jpg"].map(|name| developed.join(name)));
+
+    share(&[0, 1, 2], true);
+    let (_, files) = shared();
+    let zip = setup.folder.path().join("shared").join("SN123456789.zip");
+    assert_eq!(files, [zip.as_path()]);
+    let photos = fs::metadata(developed.join("1.jpg")).unwrap().len();
+    assert!(fs::metadata(&zip).unwrap().len() > 3 * photos);
+
+    // A photo that does not exist is no reason to crash.
+    share(&[7], true);
+    assert_eq!(notice(&events), Notice::PhotosMissing);
 }
 
 /// Seconds of a clock in a test until a roll that has just arrived is ready.
@@ -603,7 +643,7 @@ fn the_date_is_printed_only_if_wanted() {
         }));
         app.send(Command::Develop(id.clone(), Some(Film::Classic)));
         assert_eq!(outcome(&events), Outcome::Done(Film::Classic));
-        let path = setup.store.roll_dir(&id).join("dev").join("1.jpg");
+        let path = setup.store.roll_dir(&id).join("Developed").join("1.jpg");
         let photo = JpegCodec.decode(&fs::read(path).unwrap(), None).unwrap();
         let pixels = photo.rgb.chunks(3).enumerate();
         let red = pixels.filter(|(_, pixel)| pixel[0].saturating_sub(pixel[2]) > 90);

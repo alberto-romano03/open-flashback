@@ -27,6 +27,7 @@ use flashback_platform_windows::known_folders::{self, KnownFolderError};
 use flashback_platform_windows::network_store::ProtectedNetworks;
 use flashback_platform_windows::notifier::WindowsNotifier;
 use flashback_platform_windows::recycle_bin::RecycleBin;
+use flashback_platform_windows::share_sheet::WindowsShareSheet;
 use flashback_platform_windows::token_store::ProtectedTokens;
 use flashback_platform_windows::wifi::WindowsWifi;
 
@@ -102,6 +103,7 @@ fn services(data: PathBuf) -> Result<Services, StartError> {
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),
         exporter: Arc::new(FsExporter),
+        share_sheet: Arc::new(WindowsShareSheet::new(data.join("shared"))),
         settings: Arc::new(FsSettings::new(data.join(settings_file()))),
         notifier: Arc::new(WindowsNotifier::new(
             APP_ID,

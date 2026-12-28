@@ -9,6 +9,7 @@ import { Message, Page } from "../widgets/page.slint";
 component Card inherits Rectangle {
     in property <CameraCard> camera;
     callback unload();
+    callback self-timer();
     callback info();
 
     border-radius: Theme.radius-card;
@@ -103,11 +104,24 @@ component Card inherits Rectangle {
             }
         }
 
-        PillButton {
-            text: @tr("Transfer photos");
-            icon: @image-url("../../assets/icons/download.svg");
-            clicked => {
-                root.unload();
+        VerticalLayout {
+            spacing: Theme.space-12;
+
+            PillButton {
+                text: @tr("Transfer photos");
+                icon: @image-url("../../assets/icons/download.svg");
+                clicked => {
+                    root.unload();
+                }
+            }
+
+            if root.camera.self-timer: PillButton {
+                text: @tr("Self-timer");
+                icon: @image-url("../../assets/icons/timer.svg");
+                kind: ButtonKind.soft;
+                clicked => {
+                    root.self-timer();
+                }
             }
         }
     }
@@ -185,6 +199,9 @@ export component CameraPage inherits Page {
                         camera: camera;
                         unload => {
                             Camera.unload(index);
+                        }
+                        self-timer => {
+                            Camera.self-timer(index);
                         }
                         info => {
                             Camera.chosen = index;

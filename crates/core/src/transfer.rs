@@ -17,7 +17,7 @@ use flashback_ports::camera::{
 use flashback_ports::clock::Clock;
 use flashback_ports::library::{Roll, RollFolder, RollId, RollStore, StoreError};
 
-use crate::library::{new_roll, roll_id};
+use crate::library::{new_roll, older_roll_id, roll_id};
 use crate::messages::{Line, Problem, Step};
 use crate::protocol::gatt::{
     ACCESS_POINT_ADDRESS, Characteristic, ERROR_NOT_OWNER, SERVICE, WifiFailure, WifiMode,
@@ -482,10 +482,16 @@ impl Run<'_> {
         }
 
         let today = self.tools.clock.local();
-        let id = roll_id(&info.serial_number, &today)
+        let mut id = roll_id(&info.serial_number, &today)
             .ok_or_else(|| StoreError::BadName(info.serial_number.clone()))?;
         // A damaged index must stop this before anything is downloaded.
-        self.tools.store.load(&id)?;
+        if self.tools.store.load(&id)?.is_none()
+            // An earlier version of the app may have begun the roll of today.
+            && let Some(older) = older_roll_id(&info.serial_number, &today)
+            && self.tools.store.load(&older)?.is_some()
+        {
+            id = older;
+        }
         let new_roll = new_roll(&info, &params, today);
 
         self.progress.files_total = files.len();

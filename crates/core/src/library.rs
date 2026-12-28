@@ -15,6 +15,13 @@ const HOUR: u64 = 60 * 60;
 /// The folder for photos downloaded from this camera on this day.
 pub fn roll_id(serial: &str, created_at: &LocalDateTime) -> Option<RollId> {
     let (year, month, day) = created_at.date();
+    let serial = local_name(serial)?;
+    RollId::new(&format!("roll-{year:04}-{month:02}-{day:02}-{serial}"))
+}
+
+/// The same as the Flutter app and version 1.0.0 named it.
+pub fn older_roll_id(serial: &str, created_at: &LocalDateTime) -> Option<RollId> {
+    let (year, month, day) = created_at.date();
     RollId::new(&format!("{}_{year}{month:02}{day:02}", local_name(serial)?))
 }
 
@@ -232,11 +239,14 @@ mod tests {
     }
 
     #[test]
-    fn folder_names_match_the_flutter_app() {
+    fn folder_names_have_the_date_and_the_camera() {
         let id = |serial| roll_id(serial, &at("2026-08-02T00:00:00"));
-        assert_eq!(id("123456789").unwrap().as_str(), "123456789_20260802");
-        assert_eq!(id("../evil").unwrap().as_str(), ".._evil_20260802");
+        let name = |serial| id(serial).unwrap().to_string();
+        assert_eq!(name("123456789"), "roll-2026-08-02-123456789");
+        assert_eq!(name("../evil"), "roll-2026-08-02-.._evil");
         assert_eq!(id(""), None);
+        let older = older_roll_id("123456789", &at("2026-08-02T00:00:00"));
+        assert_eq!(older.unwrap().as_str(), "123456789_20260802");
     }
 
     #[test]

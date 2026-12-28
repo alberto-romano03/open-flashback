@@ -116,6 +116,8 @@ export global Theme {
     // Feedback
     out property <color> hover: self.night ? #ffffff14 : #2f282312;
     out property <color> pressed: self.night ? #ffffff26 : #2f282324;
+    // Shows that the self-timer took a photo.
+    out property <color> flash: #ffffff;
     out property <color> scrim: self.night ? #000000a6 : #2f282399;
 
     // The photo viewer
@@ -145,6 +147,7 @@ export global Theme {
     // Type
     out property <string> font-display: "Bricolage Grotesque 96pt ExtraBold";
     out property <string> font-body: "Inter";
+    out property <length> size-countdown: 80px;
     out property <length> size-display: 32px;
     out property <length> size-title: 20px;
     out property <length> size-body: 14px;
@@ -156,6 +159,7 @@ export global Theme {
     // For what slides from one place to another, with `Curves.slide`.
     out property <duration> slide: 480ms;
     out property <duration> message-time: 4s;
+    out property <duration> flash-time: 1500ms;
     out property <duration> splash-time: 1750ms;
 
     // Layout
@@ -170,6 +174,10 @@ export global Theme {
     out property <length> nav-height-inline: 48px;
     out property <length> nav-max-width: 560px;
     out property <length> nav-clearance: 104px;
+    // The chips and the bar that float over the photos of a roll.
+    out property <length> floating-height: 52px;
+    out property <length> floating-max-width: 480px;
+    out property <length> floating-clearance: 80px;
     out property <length> card-gap: 16px;
     out property <length> lab-card: 136px;
     // Without its previews. Four of them fill the width, up to this size.

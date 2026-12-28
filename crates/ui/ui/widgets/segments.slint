@@ -30,10 +30,12 @@ export component Segments inherits Rectangle {
     in property <string> label;
     in property <[string]> options;
     in property <int> selected;
+    in property <bool> enabled: true;
     callback chosen(index: int);
     property <length> share: (self.width - 2 * Theme.space-4) / max(1, root.options.length);
 
     height: Theme.button-height + 2 * Theme.space-4;
+    opacity: root.enabled ? 1 : 0.45;
     border-radius: self.height / 2;
     background: Theme.surface-cream;
     accessible-role: radio-group;
@@ -60,6 +62,7 @@ export component Segments inherits Rectangle {
         width: root.share;
         height: Theme.button-height;
         text: option;
+        enabled: root.enabled;
         selected: index == root.selected;
         clicked => {
             root.chosen(index);

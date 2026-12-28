@@ -12,15 +12,13 @@ are used here only to say which camera the app works with.
 
 ## Status
 
-Version 1.0.0, the first public version. Some parts have not been tried with a real camera yet:
+The current version is 1.1.0. Everything in it that uses the camera has been tested with a real ONE35 V2.
 
-| | Tested with |
+| Camera | |
 |---|---|
-| Transfer over your own Wi-Fi and over the camera's Wi-Fi | a real ONE35 V2 |
-| Deleting photos from the camera after a transfer | a real ONE35 V2, except together with "Only JPEG" |
-| The 24-hour wait and its notification | the simulated camera only |
-| The app's own key, and taking over a camera with its reset button | not yet; a separate prototype did it with a real ONE35 V2, firmware 0.9.6 |
-| The first ONE35, other models, other firmware versions | not tested |
+| ONE35 V2 | Supported and tested |
+| The first ONE35 | Not tested |
+| ONE75 | Not supported yet |
 
 Leave "Delete from camera after" switched off until you have checked that your photos arrived.
 
@@ -28,12 +26,15 @@ Leave "Delete from camera after" switched off until you have checked that your p
 
 - Needs no account and no internet connection. The app owns the camera with [its own key](#who-owns-the-camera).
 - Finds the camera over Bluetooth and shows its battery level, the shots left and whether the shutter is wound.
+- Takes a photo after 3, 5 or 10 seconds with the self-timer.
 - Downloads JPEG and DNG files, or only one of the two. After an interruption, files that already arrived are skipped.
 - Can delete the photos from the camera afterwards. If one photo did not arrive, none are deleted.
 - Develops rolls with one built-in look, and with six more films if you [add their filters](#film-filters).
 - Changes the film of a roll at any time. The original files are never altered.
 - Can print the month and year on photos, and can make new rolls wait 24 hours before they can be developed.
 - Shows photos full screen with zoom, and exports a roll to a folder, with the originals in a zip file if you want them.
+- Sends all photos of a roll, or the ones you pick, to other apps through the share window of Windows, as single photos or as one
+  zip file.
 - Works in windows from phone width to full screen, with mouse or keyboard, in eight colour themes with a dark mode.
 
 ![Choosing a film](docs/images/films.png)
@@ -100,10 +101,23 @@ filters. [filters/README.md](filters/README.md) describes the file format, in ca
 | Settings, camera key, saved networks, thumbnails, logs | `%LOCALAPPDATA%\OpenFlashback` |
 | Filters | next to `OpenFlashback.exe` |
 
+Every roll has a folder of its own, named after the day of the transfer and the serial number of the camera, for example
+`roll-2026-08-12-123456789`. These three are inside:
+
+| Folder | Contents | Film look |
+|---|---|---|
+| `Original DNG` | The raw data of the sensor, for editing in a photo program | none |
+| `Original JPEG` | The photos as the camera made them. The Lab develops these | none |
+| `Developed` | The photos with the film you chose | yes |
+
+- Rolls from version 1.0.0 and before keep their names, such as `123456789_20260812`, and their folders `raw`, `jpg` and `dev`, in
+  the same order as above. To get the new names, close the app and rename them.
 - Choosing another photo folder affects new rolls only. Existing rolls stay where they are and remain visible in the app,
   including those in `Documents\rolls`, which earlier versions used.
 - Deleted rolls go to the Recycle Bin.
+- A zip file made for sharing is kept in `%LOCALAPPDATA%\OpenFlashback\shared` until you share again or start the app the next time.
 - The app has no analytics and no account. It connects to the camera and to nothing else.
+  Photos leave your PC only when you share them, through the app that you choose for it.
 - The camera key and saved Wi-Fi passwords are encrypted for your Windows user.
 - Logs contain the serial number of the camera, but no passwords, keys or network names.
 

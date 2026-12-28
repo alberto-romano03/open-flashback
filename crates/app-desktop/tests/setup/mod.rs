@@ -5,7 +5,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use flashback_adapters::camera_http::HttpCamera;
 use flashback_adapters::export_fs::FsExporter;
@@ -23,7 +23,7 @@ use flashback_core::protocol::http::{CameraInfo, RollParams};
 use flashback_core::protocol::media::{MediaKind, RemoteFile};
 use flashback_ports::datetime::LocalDateTime;
 use flashback_ports::library::{Roll, RollFolder, RollId, RollStore as _};
-use flashback_ports::sharing::{FolderPicker, ShareError};
+use flashback_ports::sharing::{FolderPicker, ShareError, ShareSheet};
 use flashback_ports::trash::{Trash, TrashError};
 
 /// Always chooses the same folder, or none if it does not exist.
@@ -39,6 +39,23 @@ impl FolderPicker for TestFolders {
         let note = self.0.with_file_name("shown.txt");
         fs::write(note, folder.to_string_lossy().as_bytes())
             .map_err(|error| ShareError::Failed(error.to_string()))
+    }
+}
+
+/// Remembers what was shared last.
+pub struct TestShareSheet {
+    folder: PathBuf,
+    pub shared: Mutex<Option<(String, Vec<PathBuf>)>>,
+}
+
+impl ShareSheet for TestShareSheet {
+    fn folder(&self) -> Result<PathBuf, ShareError> {
+        Ok(self.folder.clone())
+    }
+
+    fn show(&self, title: &str, files: &[PathBuf]) -> Result<(), ShareError> {
+        *self.shared.lock().unwrap() = Some((title.to_owned(), files.to_vec()));
+        Ok(())
     }
 }
 
@@ -58,6 +75,7 @@ pub struct Setup {
     pub camera: FakeCamera,
     pub notifier: Arc<FakeNotifier>,
     pub clock: Arc<FastClock>,
+    pub share_sheet: Arc<TestShareSheet>,
 }
 
 /// The key that owns the simulated camera.
@@ -85,6 +103,10 @@ pub fn setup() -> Setup {
     let today = LocalDateTime::new((2026, 8, 15), (12, 0, 0), 0).unwrap();
     let notifier = Arc::new(FakeNotifier::default());
     let clock = Arc::new(FastClock::new(today));
+    let share_sheet = Arc::new(TestShareSheet {
+        folder: folder.path().join("shared"),
+        shared: Mutex::default(),
+    });
     let services = Services {
         store: store.clone(),
         codec: Arc::new(JpegCodec),
@@ -93,6 +115,7 @@ pub fn setup() -> Setup {
         trash: Arc::new(TestTrash),
         folders: Arc::new(TestFolders(folder.path().join("exports"))),
         exporter: Arc::new(FsExporter),
+        share_sheet: share_sheet.clone(),
         settings: Arc::new(FsSettings::new(folder.path().join("settings.json"))),
         notifier: notifier.clone(),
         camera: CameraServices {
@@ -112,6 +135,7 @@ pub fn setup() -> Setup {
         camera,
         notifier,
         clock,
+        share_sheet,
     }
 }
 
@@ -158,7 +182,7 @@ impl Setup {
     }
 
     pub fn developed_files(&self, id: &RollId) -> Vec<String> {
-        let mut names: Vec<_> = fs::read_dir(self.store.roll_dir(id).join("dev"))
+        let mut names: Vec<_> = fs::read_dir(self.store.roll_dir(id).join("Developed"))
             .unwrap()
             .map(|entry| entry.unwrap().file_name().into_string().unwrap())
             .collect();

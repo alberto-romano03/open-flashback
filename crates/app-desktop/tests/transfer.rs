@@ -122,7 +122,7 @@ impl Running {
 }
 
 fn roll_id() -> RollId {
-    RollId::new("123456789_20260815").unwrap()
+    RollId::new("roll-2026-08-15-123456789").unwrap()
 }
 
 /// The setup steps and what the camera is asked, without the repetition of
@@ -135,6 +135,32 @@ fn steps(log: Vec<String>) -> Vec<String> {
 
 /// How every session on the camera's network ends.
 const END: [&str; 3] = ["POST /terminate", "restore network", "disconnect"];
+
+/// The app was updated between two transfers of one day.
+#[test]
+fn a_roll_with_an_older_name_goes_on() {
+    let older = RollId::new("123456789_20260815").unwrap();
+    let running = start_with(|setup| {
+        setup.services.camera.tokens.save(&OWNER).unwrap();
+        assert_eq!(setup.add_roll(15, 1), older);
+        let dir = setup.store.roll_dir(&older);
+        for (name, before) in [
+            ("Original DNG", "raw"),
+            ("Original JPEG", "jpg"),
+            ("Developed", "dev"),
+        ] {
+            fs::rename(dir.join(name), dir.join(before)).unwrap();
+        }
+    });
+    running.done(running.order(WifiMode::Station));
+    let store = &running.setup.store;
+    assert_eq!(store.list().unwrap().rolls.len(), 1);
+    assert_eq!(running.setup.roll(&older).frames.len(), 4);
+    let dir = store.roll_dir(&older);
+    assert_eq!(fs::read_dir(dir.join("raw")).unwrap().count(), 3);
+    assert_eq!(fs::read_dir(dir.join("jpg")).unwrap().count(), 4);
+    assert!(!dir.join("Original DNG").exists());
+}
 
 #[test]
 fn photos_arrive_over_the_home_network() {
@@ -156,7 +182,10 @@ fn photos_arrive_over_the_home_network() {
             .iter()
             .all(|frame| frame.dng_downloaded && frame.jpg_downloaded)
     );
-    assert_eq!(running.names("raw"), ["SN_1.DNG", "SN_2.DNG", "SN_3.DNG"]);
+    assert_eq!(
+        running.names("Original DNG"),
+        ["SN_1.DNG", "SN_2.DNG", "SN_3.DNG"]
+    );
     let copy = running
         .setup
         .store
@@ -335,7 +364,7 @@ fn nothing_is_deleted_if_a_file_failed() {
     let log = running.setup.camera.take_log();
     assert!(!log.iter().any(|line| line.starts_with("DELETE")));
     assert_eq!(
-        running.names("raw"),
+        running.names("Original DNG"),
         ["SN_2.DNG", "SN_3.DNG"],
         "no leftovers"
     );
@@ -397,8 +426,8 @@ fn only_the_dngs() {
     };
     let report = running.done(order);
     assert_eq!((report.downloaded, report.deleted), (3, 0));
-    assert_eq!(running.names("raw").len(), 3);
-    assert!(running.names("jpg").is_empty());
+    assert_eq!(running.names("Original DNG").len(), 3);
+    assert!(running.names("Original JPEG").is_empty());
     assert_eq!(running.setup.camera.files().len(), 6);
     let log = running.setup.camera.take_log();
     assert!(!log.iter().any(|line| line == "GET /files/UNPROCESSED_JPG/"));
@@ -424,7 +453,7 @@ fn only_the_dngs() {
     assert!(
         fs::read_to_string(note)
             .unwrap()
-            .ends_with("123456789_20260815")
+            .ends_with("roll-2026-08-15-123456789")
     );
 
     // The JPEGs that stayed on the camera complete the same roll.
@@ -461,7 +490,7 @@ fn only_the_jpegs() {
 
     let report = running.done(order);
     assert_eq!((report.downloaded, report.deleted), (3, 6));
-    assert!(running.names("raw").is_empty());
+    assert!(running.names("Original DNG").is_empty());
 }
 
 /// Seen on a real camera: its JPEGs were deleted before, but not its DNGs. Its
@@ -487,7 +516,7 @@ fn dngs_without_a_jpeg_are_saved_before_they_are_deleted() {
     let report = running.done(order.clone());
     assert_eq!((report.downloaded, report.skipped), (1, 2));
     assert_eq!(report.deleted, 5);
-    assert_eq!(running.names("raw"), ["SN_2.DNG"]);
+    assert_eq!(running.names("Original DNG"), ["SN_2.DNG"]);
     assert!(camera.files().is_empty());
     assert_eq!(running.failure(order.clone()), Problem::NoPhotos);
 
@@ -697,7 +726,7 @@ fn a_lost_connection_keeps_what_arrived() {
         .change(|camera| camera.dies_after = Some(2));
     let reason = running.failure(running.order(WifiMode::Station));
     assert_eq!(reason, Problem::ConnectionLost);
-    assert_eq!(running.names("raw"), ["SN_1.DNG", "SN_2.DNG"]);
+    assert_eq!(running.names("Original DNG"), ["SN_1.DNG", "SN_2.DNG"]);
     assert_eq!(running.setup.roll(&roll_id()).frames.len(), 3);
 
     running
@@ -719,7 +748,7 @@ fn a_damaged_roll_is_never_overwritten() {
         fs::read_to_string(folder.join("roll.json")).unwrap(),
         "{ damaged"
     );
-    assert!(running.names("raw").is_empty());
+    assert!(running.names("Original DNG").is_empty());
 }
 
 /// Slow enough that a transfer takes minutes.
@@ -753,7 +782,7 @@ fn cancelling_cleans_up_at_once() {
     running.app.send(Command::Delete(roll_id()));
     running.app.send(Command::CancelTransfer);
     assert_eq!(running.outcome(), TransferOutcome::Cancelled);
-    assert!(running.names("raw").is_empty(), "no leftovers");
+    assert!(running.names("Original DNG").is_empty(), "no leftovers");
     let log = running.setup.camera.take_log();
     assert_eq!(log[log.len() - 3..], END);
 }

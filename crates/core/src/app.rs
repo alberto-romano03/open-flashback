@@ -7,6 +7,7 @@
 mod camera;
 mod export;
 mod folder;
+mod self_timer;
 mod waiting;
 
 use std::path::PathBuf;
@@ -20,7 +21,7 @@ use flashback_ports::image::ImageCodec;
 use flashback_ports::library::{Frame, Roll, RollFolder, RollId, RollStore, StoreError};
 use flashback_ports::notifier::Notifier;
 use flashback_ports::settings::{Settings, SettingsStore};
-use flashback_ports::sharing::{Exporter, FolderPicker, ShareError};
+use flashback_ports::sharing::{Exporter, FolderPicker, ShareError, ShareSheet};
 use flashback_ports::thumbnails::ThumbnailCache;
 use flashback_ports::trash::{Trash, TrashError};
 
@@ -29,6 +30,7 @@ use crate::film::Film;
 use crate::library::{Day, default_title, rename, sort_newest_first, title};
 use crate::messages::{Notice, Problem, Task};
 use crate::protocol::media::local_name;
+use crate::self_timer as timer;
 use crate::token::OwnerToken;
 use crate::transfer::{Order, Update};
 
@@ -47,6 +49,7 @@ pub struct Services {
     pub trash: Arc<dyn Trash>,
     pub folders: Arc<dyn FolderPicker>,
     pub exporter: Arc<dyn Exporter>,
+    pub share_sheet: Arc<dyn ShareSheet>,
     pub settings: Arc<dyn SettingsStore>,
     pub notifier: Arc<dyn Notifier>,
     pub camera: CameraServices,
@@ -74,6 +77,15 @@ pub enum Command {
         /// The title of the window that asks for the folder.
         title: String,
     },
+    /// Gets photos ready for other apps. Answered with [`Event::Share`].
+    Share {
+        id: RollId,
+        /// Their places in [`RollDetails::photos`].
+        photos: Vec<usize>,
+        /// Packs them into one zip file.
+        zip: bool,
+    },
+    /// Stops an export, or the packing of a zip file.
     CancelExport,
     /// Shows the files of a roll in the file manager.
     ShowFolder(RollId),
@@ -99,6 +111,10 @@ pub enum Command {
     /// The same with a saved network. The order needs only its name.
     TransferWithSaved(Order),
     CancelTransfer,
+    /// Takes a photo after a while. Answered with [`Event::SelfTimer`]; does
+    /// nothing while another one is on its way.
+    StartSelfTimer(timer::Order),
+    CancelSelfTimer,
     /// Deletes a saved network by its name.
     ForgetNetwork(String),
 }
@@ -127,6 +143,12 @@ pub enum Event {
     },
     /// Copying ended; a notice tells how. Also sent if no folder was chosen.
     ExportEnded,
+    /// These files can be shared now. The frontend opens the [`ShareSheet`],
+    /// because that has to happen on the thread of its window.
+    Share {
+        title: String,
+        files: Vec<PathBuf>,
+    },
     Nearby(Nearby),
     /// The key with which this app owns cameras; `None` if it cannot be read
     /// or saved. Sent at the start and after every change.
@@ -136,6 +158,7 @@ pub enum Event {
     Networks(Vec<String>),
     Transfer(Update),
     TransferEnded(TransferOutcome),
+    SelfTimer(timer::Update),
     /// New rolls go into this folder.
     PhotoFolder(PathBuf),
     Notice(Notice),
@@ -189,6 +212,13 @@ pub struct Photo {
     pub path: Option<PathBuf>,
     /// The raw negative was downloaded too.
     pub raw: bool,
+}
+
+/// The film that a roll was developed with, or else the one in the camera.
+fn film_of(roll: &Roll) -> Option<Film> {
+    let name = roll.developed_film.as_deref();
+    name.or(roll.film_type_name.as_deref())
+        .and_then(Film::by_name)
 }
 
 /// How many photos a roll shows in a list.
@@ -310,6 +340,7 @@ impl Engine {
             }
         }
         self.stop_camera(inbox);
+        self.stop_self_timer();
         self.stop_export();
         if let Some(job) = self.job.take() {
             job.cancel.store(true, Ordering::Relaxed);
@@ -342,6 +373,7 @@ impl Engine {
                 originals,
                 title,
             } => self.export(&id, originals, title),
+            Command::Share { id, photos, zip } => self.share(&id, &photos, zip),
             Command::CancelExport => self.cancel_export(),
             Command::ShowFolder(id) => self.show_folder(&id),
             Command::ShowPhotoFolder => self.show_photo_folder(),
@@ -363,6 +395,8 @@ impl Engine {
             Command::TransferWithSaved(order) => self.transfer_with_saved(order),
             Command::ForgetNetwork(name) => self.forget_network(&name),
             Command::CancelTransfer => self.cancel_transfer(),
+            Command::StartSelfTimer(order) => self.start_self_timer(order),
+            Command::CancelSelfTimer => self.cancel_self_timer(),
         }
     }
 
@@ -442,21 +476,19 @@ impl Engine {
             })
     }
 
+    /// The photos of a roll as the user sees them.
+    fn photos(&self, id: &RollId, roll: &Roll, film: Option<Film>) -> Vec<Photo> {
+        let photo = |frame: &Frame| Photo {
+            path: self.best_file(id, frame, film),
+            raw: frame.dng_downloaded,
+        };
+        roll.frames.iter().map(photo).collect()
+    }
+
     fn open(&self, id: &RollId) {
         let Some(roll) = self.load(id) else { return };
-        let film = roll
-            .developed_film
-            .as_deref()
-            .or(roll.film_type_name.as_deref())
-            .and_then(Film::by_name);
-        let photos = roll
-            .frames
-            .iter()
-            .map(|frame| Photo {
-                path: self.best_file(id, frame, film),
-                raw: frame.dng_downloaded,
-            })
-            .collect();
+        let film = film_of(&roll);
+        let photos = self.photos(id, &roll, film);
         self.emit(Event::Opened(RollDetails {
             id: id.clone(),
             title: title(&roll),

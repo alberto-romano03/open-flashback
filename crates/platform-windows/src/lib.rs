@@ -10,5 +10,6 @@ pub mod network_store;
 pub mod notifier;
 mod protected;
 pub mod recycle_bin;
+pub mod share_sheet;
 pub mod token_store;
 pub mod wifi;

@@ -12,11 +12,13 @@ use flashback_core::film::Film;
 use flashback_core::pictures::{Pictures, Ready, Request, Shape, Source};
 use flashback_core::ports::library::RollId;
 use flashback_core::ports::settings::Settings;
+use flashback_core::ports::sharing::ShareSheet;
 use slint::{ComponentHandle, Model as _, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
 use crate::album::Album;
 use crate::camera::CameraPages;
 use crate::rows::{CardRows, PhotoRows, as_int, tiles};
+use crate::sharing::Sharing;
 use crate::texts;
 use crate::viewer::PhotoViewer;
 use crate::{
@@ -107,6 +109,16 @@ pub fn connect(window: &AppWindow, services: &Services) {
         let app = app.clone();
         move |command| app.send(command)
     });
+    let open: Rc<RefCell<Option<RollDetails>>> = Rc::default();
+    let sharing = Sharing::connect(window, {
+        let (app, open) = (app.clone(), open.clone());
+        move |photos, zip| {
+            if let Some(roll) = open.borrow().as_ref() {
+                let id = roll.id.clone();
+                app.send(Command::Share { id, photos, zip });
+            }
+        }
+    });
     let controller = Rc::new(Controller {
         window: window.as_weak(),
         app,
@@ -119,7 +131,9 @@ pub fn connect(window: &AppWindow, services: &Services) {
         viewer: PhotoViewer::new(window.as_weak(), pictures, version.clone()),
         album,
         version,
-        open: RefCell::default(),
+        open,
+        sharing,
+        share_sheet: services.share_sheet.clone(),
         resize: Timer::default(),
         width: Cell::new(0.0),
     });
@@ -173,7 +187,9 @@ struct Controller {
     album: Rc<Album>,
     /// Goes up when photo files were replaced.
     version: Rc<Cell<u32>>,
-    open: RefCell<Option<RollDetails>>,
+    open: Rc<RefCell<Option<RollDetails>>>,
+    sharing: Rc<Sharing>,
+    share_sheet: Arc<dyn ShareSheet>,
     resize: Timer,
     /// Of the photo grid.
     width: Cell<f32>,
@@ -359,11 +375,22 @@ impl Controller {
             Event::ExportEnded => {
                 self.with(|window| window.global::<Exporting>().set_running(false));
             }
+            Event::Share { title, files } => match self.share_sheet.show(&title, &files) {
+                Ok(()) => self.sharing.set_open(false),
+                Err(error) => {
+                    tracing::error!(%error, "the share window does not open");
+                    self.notify(|texts| {
+                        let reason = slint::format!("{error}");
+                        texts.invoke_because(texts.invoke_share(), reason)
+                    });
+                }
+            },
             Event::Nearby(nearby) => self.camera.show_nearby(nearby),
             Event::Owner(key) => self.camera.show_owner(key),
             Event::Networks(names) => self.camera.show_networks(&names),
             Event::Transfer(update) => self.camera.show_transfer(update),
             Event::TransferEnded(outcome) => self.camera.transfer_ended(outcome),
+            Event::SelfTimer(update) => self.camera.show_self_timer(update),
             Event::PhotoFolder(folder) => self.with(|window| {
                 let folder = slint::format!("{}", folder.display());
                 window.global::<Preferences>().set_photo_folder(folder);
@@ -425,6 +452,7 @@ impl Controller {
             roll.set_title((&details.title).into());
             roll.set_count(as_int(details.photos.len()));
             self.photos.set(details.photos.clone());
+            self.sharing.set_photos(&details.photos);
             self.open.replace(Some(details));
             roll.set_open(true);
         });
@@ -434,6 +462,7 @@ impl Controller {
         self.with(|window| window.global::<Roll>().set_open(false));
         self.open.take();
         self.photos.set(Vec::new());
+        self.sharing.set_photos(&[]);
     }
 
     /// Fills the width with square tiles whose sides are whole screen pixels,

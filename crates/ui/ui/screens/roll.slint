@@ -1,10 +1,162 @@
 import { ListView } from "std-widgets.slint";
-import { Theme } from "../theme.slint";
+import { Curves, Theme } from "../theme.slint";
 import { Roll, Shell, TileState } from "../state.slint";
-import { PillButton } from "../widgets/button.slint";
+import { BarSwitch, ButtonKind, IconButton, PillButton } from "../widgets/button.slint";
 import { Message } from "../widgets/page.slint";
 import { PhotoTile } from "../widgets/photo_tile.slint";
 import { TopBar } from "../widgets/top_bar.slint";
+
+// Whether a photo will be shared.
+component PickMark inherits Rectangle {
+    in property <bool> picked;
+
+    // What is left out steps back.
+    background: root.picked ? transparent : Theme.background.with-alpha(0.55);
+    border-radius: Theme.radius-tile;
+    animate background { duration: Theme.quick; }
+
+    Rectangle {
+        x: Theme.space-8;
+        y: Theme.space-8;
+        width: 24px;
+        height: 24px;
+        border-radius: self.height / 2;
+        background: root.picked ? Theme.accent : Theme.badge;
+        border-width: 2px;
+        border-color: root.picked ? Theme.on-accent : Theme.on-dark;
+
+        if root.picked: Image {
+            accessible-role: none;
+            source: @image-url("../../assets/icons/check.svg");
+            width: 14px;
+            height: 14px;
+            colorize: Theme.on-accent;
+        }
+    }
+}
+
+// Two chips that float above the photos. To share, the second one grows into a
+// bar, and the first one slides into it as its main button.
+component RollActions inherits Rectangle {
+    // From two chips to one bar.
+    property <float> joined: Roll.sharing ? 1 : 0;
+    animate joined { duration: Theme.slide; easing: Curves.slide; }
+    property <length> inset: Theme.space-4 * root.joined;
+    // The words of the chips are gone halfway, and then those of the bar come.
+    property <float> before: max(0, 1 - 2 * root.joined);
+    property <float> after: max(0, 2 * root.joined - 1);
+
+    function between(chip: length, bar: length) -> length {
+        return chip + (bar - chip) * root.joined;
+    }
+
+    height: Theme.floating-height;
+    accessible-role: groupbox;
+    accessible-label: Roll.sharing ? @tr("Share") : @tr("Roll");
+
+    // The second chip, and later the bar.
+    bar := Rectangle {
+        x: root.width - self.width;
+        width: root.between(pick.min-width, root.width);
+        height: root.height;
+        border-radius: self.height / 2;
+        background: Theme.bar;
+        border-width: 1px;
+        border-color: Theme.bar-border;
+        drop-shadow-color: Theme.shadow;
+        drop-shadow-blur: 22px;
+        drop-shadow-offset-y: 10px;
+
+        // Clicks beside a button must not reach the photos below.
+        TouchArea { }
+    }
+
+    Rectangle {
+        x: main.x;
+        y: main.y;
+        width: main.width;
+        height: main.height;
+        border-radius: self.height / 2;
+        background: Theme.band;
+        drop-shadow-color: Theme.shadow.transparentize(root.joined);
+        drop-shadow-blur: 22px;
+        drop-shadow-offset-y: 10px;
+    }
+
+    cancel := IconButton {
+        // Comes out from behind the main button, when the bar is there.
+        x: bar.x + Theme.space-4;
+        y: Theme.space-4;
+        visible: self.opacity > 0;
+        opacity: max(0, 4 * root.joined - 3);
+        icon: @image-url("../../assets/icons/window-close.svg");
+        label: @tr("Cancel");
+        ink: Theme.on-bar;
+        hover-fill: Theme.bar-hover;
+        clicked => {
+            Roll.stop-sharing();
+        }
+    }
+
+    main := PillButton {
+        x: root.between(0px, cancel.width + 2 * Theme.space-4);
+        y: root.inset;
+        width: root.between(root.width - pick.min-width - Theme.space-8, root.width - cancel.width - zip.min-width - 4 * Theme.space-4);
+        height: root.height - 2 * root.inset;
+        kind: ButtonKind.band;
+        text: root.joined < 0.5 ? @tr("Change film") : @tr("Share {n} photo" | "Share {n} photos" % Roll.picked-count);
+        icon: root.joined < 0.5 ? @image-url("../../assets/icons/film.svg") : @image-url("");
+        content-opacity: root.before + root.after;
+        enabled: !Roll.sharing || Roll.picked-count > 0;
+        clicked => {
+            if (Roll.sharing) {
+                Roll.share();
+            } else {
+                Roll.choose-film();
+            }
+        }
+    }
+
+    // Some themes have a chip in nearly the colour of the page.
+    Rectangle {
+        x: main.x;
+        y: main.y;
+        width: main.width;
+        height: main.height;
+        border-radius: self.height / 2;
+        border-width: 1px;
+        border-color: Theme.on-band.with-alpha(0.2 * (1 - root.joined));
+    }
+
+    pick := PillButton {
+        x: root.width - self.width;
+        width: self.min-width;
+        height: root.height;
+        visible: root.before > 0;
+        content-opacity: root.before;
+        kind: ButtonKind.bar;
+        icon: @image-url("../../assets/icons/share.svg");
+        text: @tr("Pick and Share");
+        enabled: Roll.shareable > 0;
+        clicked => {
+            Roll.start-sharing();
+        }
+    }
+
+    zip := BarSwitch {
+        x: root.width - self.width - Theme.space-4;
+        y: Theme.space-4;
+        width: self.min-width;
+        visible: root.after > 0;
+        opacity: root.after;
+        text: @tr("ZIP");
+        label: @tr("Send one zip file instead of single photos");
+        checked <=> Roll.zip;
+    }
+
+    // A double click must not press what just appears there.
+    if root.joined > 0 && root.joined < 1: TouchArea { }
+}
 
 // All photos of a roll.
 export component RollPage inherits Rectangle {
@@ -16,6 +168,11 @@ export component RollPage inherits Rectangle {
     property <bool> on-top: root.visible && !Shell.modal;
     forward-focus: grid;
     init => {
+        grid.focus();
+    }
+    property <bool> sharing: Roll.sharing;
+    // The button that had the focus is gone.
+    changed sharing => {
         grid.focus();
     }
     changed on-top => {
@@ -30,15 +187,21 @@ export component RollPage inherits Rectangle {
     VerticalLayout {
         TopBar {
             title: Roll.title;
+            details: Roll.sharing ? @tr("{0} of {n} photo selected" | "{0} of {n} photos selected" % Roll.shareable, Roll.picked-count) : "";
             back => {
-                Roll.close();
+                if (Roll.sharing) {
+                    Roll.stop-sharing();
+                } else {
+                    Roll.close();
+                }
             }
 
-            PillButton {
-                text: @tr("Change film");
-                icon: @image-url("../../assets/icons/film.svg");
+            if Roll.sharing: PillButton {
+                property <bool> all: Roll.picked-count == Roll.shareable;
+                kind: ButtonKind.outline;
+                text: self.all ? @tr("Select none") : @tr("Select all");
                 clicked => {
-                    Roll.choose-film();
+                    Roll.pick-all(!self.all);
                 }
             }
         }
@@ -71,13 +234,22 @@ export component RollPage inherits Rectangle {
                     Roll.resized(self.grid-width);
                 }
 
+                function open(index: int) {
+                    if (Roll.sharing) {
+                        Roll.pick(index);
+                    } else {
+                        Roll.show-photo(index);
+                    }
+                }
+
                 function select(index: int) {
                     self.current = max(0, min(Roll.count - 1, index));
                     let top = floor(self.current / Roll.columns) * self.row-height;
                     if (top + list.content-y < 0) {
                         list.content-y = -top;
-                    } else if (top + self.row-height + list.content-y > list.visible-height) {
-                        list.content-y = list.visible-height - top - self.row-height;
+                    } else if (top + self.row-height + list.content-y > list.visible-height - Theme.floating-clearance) {
+                        // Above the bar, not behind it.
+                        list.content-y = list.visible-height - Theme.floating-clearance - top - self.row-height;
                     }
                 }
 
@@ -99,7 +271,7 @@ export component RollPage inherits Rectangle {
                     } else if (event.text == Key.End) {
                         self.select(Roll.count - 1);
                     } else if (event.text == Key.Return || event.text == Key.Space) {
-                        Roll.show-photo(self.current);
+                        self.open(self.current);
                     } else {
                         return reject;
                     }
@@ -108,7 +280,7 @@ export component RollPage inherits Rectangle {
 
                 list := ListView {
                     for row in Roll.rows: Rectangle {
-                        height: row.end ? Theme.space-24 : grid.row-height;
+                        height: row.end ? Theme.floating-clearance : grid.row-height;
 
                         for tile[index] in row.tiles: PhotoTile {
                             x: index * (Roll.tile-size + Roll.gap);
@@ -119,8 +291,14 @@ export component RollPage inherits Rectangle {
                             highlighted: grid.has-focus && grid.current == row.first + index;
                             accessible-role: button;
                             accessible-label: @tr("Photo {}", row.first + index + 1);
+                            accessible-checkable: Roll.sharing;
+                            accessible-checked: Roll.picked[row.first + index];
                             accessible-action-default => {
-                                Roll.show-photo(row.first + index);
+                                grid.open(row.first + index);
+                            }
+
+                            if Roll.sharing && tile.state != TileState.missing: PickMark {
+                                picked: Roll.picked[row.first + index];
                             }
 
                             TouchArea {
@@ -128,7 +306,7 @@ export component RollPage inherits Rectangle {
                                 mouse-cursor: pointer;
                                 clicked => {
                                     grid.current = row.first + index;
-                                    Roll.show-photo(row.first + index);
+                                    grid.open(row.first + index);
                                 }
                             }
                         }
@@ -136,5 +314,11 @@ export component RollPage inherits Rectangle {
                 }
             }
         }
+    }
+
+    RollActions {
+        width: min(parent.width - 2 * Theme.space-16, Theme.floating-max-width);
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - Theme.space-12;
     }
 }

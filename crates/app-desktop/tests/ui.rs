@@ -10,6 +10,7 @@ use std::sync::Arc;
 use flashback_adapters::fake::{FakeFilters, FakeTokens};
 use flashback_adapters::filters_fs::FsFilters;
 use flashback_core::library::start_waiting;
+use flashback_platform_windows::clock::SystemClock;
 use flashback_ports::camera::BluetoothError;
 use flashback_ports::clock::Clock as _;
 use flashback_ports::filters::FilterStore as _;
@@ -17,7 +18,8 @@ use flashback_ports::library::{RollFolder, RollStore as _};
 use flashback_ports::settings::Settings;
 use flashback_ui::{
     Camera, CameraSearch, Developing, DialogKind, Exporting, Library, Owner, Picker, Preferences,
-    Roll, Shell, TileState, Unload, UnloadStep, Viewer, Wanted,
+    Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState, Unload, UnloadStep, Viewer,
+    Wanted,
 };
 use headless::Screen;
 use setup::{Setup, jpg_file, raw_file, setup};
@@ -161,7 +163,7 @@ fn the_film_picker_tells_which_filters_are_missing() {
     setup.services.filters = Arc::new(FsFilters::new(folder));
     let screen = open(&setup);
     open_roll(&screen);
-    screen.click(346.0, 82.0);
+    screen.click(120.0, 682.0);
     let picker = screen.0.global::<Picker>();
     let states = || {
         let first = picker.get_films().row_data(0).unwrap();
@@ -197,8 +199,8 @@ fn develop_again_with_another_film() {
     let id = developed(&setup, 1, 3);
     let screen = open(&setup);
     open_roll(&screen);
-    // The button for another film.
-    screen.click(346.0, 82.0);
+    // The button for another film, in the bar above the photos.
+    screen.click(120.0, 682.0);
     let picker = screen.0.global::<Picker>();
     assert!(picker.get_open());
     assert_eq!(
@@ -343,6 +345,80 @@ fn export_a_roll_with_the_keyboard() {
     let folder = chosen.join("SN123456789");
     assert!(folder.join("SN123456789_originals.zip").exists());
     assert!(!screen.0.get_busy());
+}
+
+#[test]
+fn pick_and_share_photos() {
+    let setup = setup();
+    let id = developed(&setup, 1, 5);
+    std::fs::remove_file(setup.jpg(&id, 4)).unwrap();
+    let screen = open(&setup);
+    open_roll(&screen);
+    let roll = screen.0.global::<Roll>();
+    let shared = || setup.share_sheet.shared.lock().unwrap().take();
+    let names = |files: Vec<std::path::PathBuf>| -> Vec<String> {
+        let name = |file: &std::path::PathBuf| file.file_name().unwrap().to_owned();
+        let names = files.iter().map(|file| name(file).into_string().unwrap());
+        names.collect()
+    };
+
+    // Everything is chosen at first, except for the photo without a file. A
+    // second click right after the first one does nothing.
+    screen.click(340.0, 682.0);
+    screen.click(400.0, 682.0);
+    assert!(roll.get_sharing() && !roll.get_zip());
+    screen.press(Key::Escape);
+    screen.settle();
+    screen.click(340.0, 682.0);
+    screen.settle();
+    assert!(roll.get_sharing());
+    assert_eq!((roll.get_picked_count(), roll.get_shareable()), (4, 4));
+    // A click on a photo leaves it out instead of opening it.
+    screen.click(80.0, 180.0);
+    assert_eq!(roll.get_picked_count(), 3);
+    assert!(!screen.0.global::<Viewer>().get_open());
+    // So does the keyboard. The photo that is missing cannot be chosen.
+    screen.press(Key::RightArrow);
+    screen.press(" ");
+    assert_eq!(roll.get_picked_count(), 2);
+    screen.press(Key::RightArrow);
+    screen.press(Key::RightArrow);
+    screen.press(" ");
+    assert_eq!(roll.get_picked_count(), 2);
+    screen.click(200.0, 682.0);
+    screen.until("the share window", |app| {
+        !app.global::<Roll>().get_sharing()
+    });
+    screen.settle();
+    let (title, files) = shared().unwrap();
+    assert_eq!(title, "SN 123456789");
+    assert_eq!(names(files), ["3.JPG", "5.JPG"]);
+
+    // "Select none", then one photo as a zip file.
+    screen.click(340.0, 682.0);
+    screen.settle();
+    screen.click(360.0, 82.0);
+    assert_eq!(roll.get_picked_count(), 0);
+    screen.click(200.0, 682.0);
+    assert!(roll.get_sharing() && shared().is_none(), "nothing to share");
+    screen.click(80.0, 180.0);
+    screen.click(385.0, 682.0);
+    assert!(roll.get_zip());
+    screen.click(200.0, 682.0);
+    screen.until("the zip file", |app| !app.global::<Roll>().get_sharing());
+    screen.settle();
+    let (_, files) = shared().unwrap();
+    assert!(files[0].is_file());
+    assert_eq!(names(files), ["SN123456789.zip"]);
+    assert!(!screen.0.get_busy());
+
+    // Escape leaves the choice first, then the roll.
+    screen.click(340.0, 682.0);
+    screen.settle();
+    screen.press(Key::Escape);
+    assert!(!roll.get_sharing() && roll.get_open());
+    screen.press(Key::Escape);
+    assert!(!roll.get_open());
 }
 
 #[test]
@@ -633,6 +709,108 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     unload.invoke_forget(0);
     screen.until("the empty list", |_| unload.get_saved().row_count() == 0);
     assert_eq!(unload.get_picked(), -1);
+}
+
+/// The self-timer page of the only camera.
+fn open_self_timer(screen: &Screen) {
+    let camera = screen.0.global::<Camera>();
+    screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
+    assert!(camera.get_cameras().row_data(0).unwrap().self_timer);
+    camera.invoke_self_timer(0);
+    screen.settle();
+    assert!(screen.0.global::<SelfTimer>().get_open());
+}
+
+#[test]
+fn take_photos_with_the_self_timer_and_the_keyboard() {
+    let setup = setup();
+    setup.camera.change(|camera| camera.raw = vec![raw_file(1)]);
+    let screen = open(&setup);
+    open_self_timer(&screen);
+    let timer = screen.0.global::<SelfTimer>();
+    let state = |wanted| screen.until("the state", |_| timer.get_state() == wanted);
+    let photos = |count| {
+        screen.until("the photo", |_| setup.camera.files().len() == count);
+        screen.until("the end", |_| timer.get_phase() == SelfTimerPhase::Idle);
+    };
+    assert!(timer.get_state() == SelfTimerCamera::Ready);
+    assert_eq!(timer.get_delays().row_data(1), Some(5));
+    assert_eq!(timer.get_picked(), 1, "five seconds");
+
+    // "Start" has the focus.
+    screen.press(Key::Return);
+    photos(2);
+    state(SelfTimerCamera::NotWound);
+    screen.settle();
+    // Nothing to press before the camera is wound.
+    screen.press(Key::Return);
+    screen.settle();
+    assert!(timer.get_phase() == SelfTimerPhase::Idle && timer.get_problem().is_empty());
+
+    // Then "Start" has the focus again.
+    let wind = |owner| {
+        setup.camera.change(|camera| {
+            camera.wound = true;
+            camera.owner = owner;
+        });
+        state(SelfTimerCamera::Ready);
+        screen.settle();
+    };
+    wind(None);
+    screen.press(Key::Return);
+    photos(3);
+    state(SelfTimerCamera::NotWound);
+
+    // A camera of somebody else. "Retry" must not begin a transfer.
+    wind(Some([7; 16]));
+    screen.press(Key::Return);
+    screen.until("the refusal", |_| dialog(&screen) == DialogKind::NotOwner);
+    assert!(!timer.get_problem().is_empty());
+    screen.until("the end", |_| timer.get_phase() == SelfTimerPhase::Idle);
+    screen.settle();
+    setup.camera.change(|camera| camera.owner = None);
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    photos(4);
+    assert!(dialog(&screen) == DialogKind::None);
+    assert!(!screen.0.global::<Unload>().get_open());
+    state(SelfTimerCamera::NotWound);
+    assert!(timer.get_problem().is_empty());
+
+    screen.settle();
+    screen.press(Key::Escape);
+    assert!(!timer.get_open());
+    // The keys work again.
+    screen.control(GALLERY);
+    assert_eq!(screen.0.get_current_section(), 2);
+}
+
+#[test]
+fn cancel_the_self_timer() {
+    let mut setup = setup();
+    setup.services.camera.clock = Arc::new(SystemClock::new().unwrap());
+    let screen = open(&setup);
+    open_self_timer(&screen);
+    let timer = screen.0.global::<SelfTimer>();
+    let phase = |wanted| screen.until("the phase", |_| timer.get_phase() == wanted);
+    setup.camera.take_log();
+    screen.press(Key::Return);
+    phase(SelfTimerPhase::Counting);
+    assert_eq!(timer.get_left(), 5);
+    screen.until("the next second", |_| timer.get_left() == 4);
+    // The same button cancels now.
+    screen.press(Key::Return);
+    phase(SelfTimerPhase::Idle);
+    assert!(timer.get_problem().is_empty());
+
+    screen.settle();
+    screen.press(Key::Return);
+    phase(SelfTimerPhase::Counting);
+    screen.press(Key::Escape);
+    assert!(!timer.get_open());
+    phase(SelfTimerPhase::Idle);
+    let log = setup.camera.take_log();
+    assert!(!log.iter().any(|line| line == "connect"), "{log:?}");
 }
 
 #[test]

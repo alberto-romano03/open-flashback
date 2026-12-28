@@ -1,10 +1,12 @@
-//! The roll library as folders on disk, exactly where and how the Flutter app
-//! keeps it:
+//! The roll library as folders on disk:
 //!
 //! ```text
-//! rolls/123456789_20260812/roll.json
-//!                          raw/  jpg/  dev/
+//! roll-2026-08-12-123456789/roll.json
+//!                           Original DNG/  Original JPEG/  Developed/
 //! ```
+//!
+//! The Flutter app and version 1.0.0 named it `123456789_20260812`, with the
+//! folders `raw`, `jpg` and `dev`. Rolls that have these names keep them.
 
 use std::collections::BTreeSet;
 use std::fs::{self, File};
@@ -72,6 +74,19 @@ impl FsRollStore {
             ids.extend(entry.file_name().to_str().and_then(RollId::new));
         }
         Ok(ids)
+    }
+
+    /// One of the folders of a roll. Older names are used where they exist, also
+    /// for new files, so that a kind of photo is never in two places.
+    fn photo_folder(&self, id: &RollId, folder: RollFolder) -> PathBuf {
+        let dir = self.roll_dir(id);
+        let (name, older) = folder_names(folder);
+        let (path, older) = (dir.join(name), dir.join(older));
+        if !path.is_dir() && older.is_dir() {
+            older
+        } else {
+            path
+        }
     }
 
     /// Where a developed photo waits until the whole roll is done.
@@ -156,7 +171,7 @@ impl RollStore for FsRollStore {
 
         let _turn = self.saving.lock().unwrap_or_else(PoisonError::into_inner);
         for folder in [RollFolder::Raw, RollFolder::Jpg, RollFolder::Dev] {
-            let folder = dir.join(folder_name(folder));
+            let folder = self.photo_folder(id, folder);
             fs::create_dir_all(&folder).map_err(|source| io_error(&folder, source))?;
         }
         let temp = dir.join(INDEX_TEMP);
@@ -176,7 +191,7 @@ impl RollStore for FsRollStore {
         if !is_plain_file_name(name) {
             return Err(StoreError::BadName(name.to_owned()));
         }
-        Ok(self.roll_dir(id).join(folder_name(folder)).join(name))
+        Ok(self.photo_folder(id, folder).join(name))
     }
 
     fn roll_dir(&self, id: &RollId) -> PathBuf {
@@ -256,7 +271,7 @@ impl RollStore for FsRollStore {
     }
 
     fn discard_staged(&self, id: &RollId) -> Result<(), StoreError> {
-        let folder = self.roll_dir(id).join(folder_name(RollFolder::Dev));
+        let folder = self.photo_folder(id, RollFolder::Dev);
         let entries = match fs::read_dir(&folder) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -290,11 +305,12 @@ impl RollStore for FsRollStore {
     }
 }
 
-fn folder_name(folder: RollFolder) -> &'static str {
+/// The name of a folder, and the one it had before.
+fn folder_names(folder: RollFolder) -> (&'static str, &'static str) {
     match folder {
-        RollFolder::Raw => "raw",
-        RollFolder::Jpg => "jpg",
-        RollFolder::Dev => "dev",
+        RollFolder::Raw => ("Original DNG", "raw"),
+        RollFolder::Jpg => ("Original JPEG", "jpg"),
+        RollFolder::Dev => ("Developed", "dev"),
     }
 }
 
@@ -428,11 +444,63 @@ mod tests {
         store.save(&id("a"), &roll).unwrap();
         assert_eq!(fs::read_to_string(dir.join(INDEX)).unwrap(), FLUTTER_ROLL);
         assert!(!dir.join(INDEX_TEMP).exists());
-        assert!(
-            ["raw", "jpg", "dev"]
-                .iter()
-                .all(|folder| dir.join(folder).is_dir())
-        );
+    }
+
+    const NEW_NAMES: [&str; 3] = ["Developed", "Original DNG", "Original JPEG"];
+    const OLD_NAMES: [&str; 3] = ["dev", "jpg", "raw"];
+
+    fn folders(dir: &Path) -> Vec<String> {
+        let entries = fs::read_dir(dir).unwrap().map(Result::unwrap);
+        let folders = entries.filter(|entry| entry.path().is_dir());
+        let mut names: Vec<_> = folders
+            .map(|entry| entry.file_name().into_string().unwrap())
+            .collect();
+        names.sort_unstable();
+        names
+    }
+
+    #[test]
+    fn older_rolls_keep_their_folders() {
+        let (_dir, store) = store();
+        let roll: Roll = serde_json::from_str(FLUTTER_ROLL).unwrap();
+        store.save(&id("new"), &roll).unwrap();
+        assert_eq!(folders(&store.roll_dir(&id("new"))), NEW_NAMES);
+
+        let dir = put(&store, "old", FLUTTER_ROLL);
+        for name in OLD_NAMES {
+            fs::create_dir(dir.join(name)).unwrap();
+        }
+        let old = id("old");
+        fs::write(dir.join("raw").join("1.dng"), "photo").unwrap();
+        store.save(&old, &roll).unwrap();
+        let mut download = store
+            .start_download(&old, RollFolder::Jpg, "1.jpg")
+            .unwrap();
+        download.write(b"photo").unwrap();
+        download.finish().unwrap();
+        store.stage_developed(&old, "1.jpg", b"photo").unwrap();
+        store.commit_developed(&old, &["1.jpg".to_owned()]).unwrap();
+        assert_eq!(folders(&dir), OLD_NAMES);
+        let recorded = dir.join("dev").join("1.jpg");
+        let recorded = recorded.to_str().unwrap();
+
+        // Whoever wants the new names can rename the folders by hand.
+        let files = [
+            (RollFolder::Raw, "1.dng"),
+            (RollFolder::Jpg, "1.jpg"),
+            (RollFolder::Dev, "1.jpg"),
+        ];
+        for (folder, file) in files {
+            let path = store.file_path(&old, folder, file).unwrap();
+            assert_eq!(store.read(&path).unwrap(), b"photo");
+            let (name, older) = folder_names(folder);
+            fs::rename(dir.join(older), dir.join(name)).unwrap();
+            let path = store.file_path(&old, folder, file).unwrap();
+            assert_eq!(store.read(&path).unwrap(), b"photo");
+        }
+        assert!(store.find_developed(&old, recorded).is_some());
+        store.save(&old, &roll).unwrap();
+        assert_eq!(folders(&dir), NEW_NAMES);
     }
 
     #[test]
@@ -498,7 +566,10 @@ mod tests {
     fn paths_stay_inside_the_roll() {
         let (_dir, store) = store();
         let path = store.file_path(&id("a"), RollFolder::Raw, "1.dng").unwrap();
-        assert_eq!(path, store.folder().join("a").join("raw").join("1.dng"));
+        assert_eq!(
+            path,
+            store.folder().join("a").join("Original DNG").join("1.dng")
+        );
         for bad in ["..", "../1.dng", r"..\1.dng", "C:1.dng", ""] {
             let result = store.file_path(&id("a"), RollFolder::Raw, bad);
             assert!(matches!(result, Err(StoreError::BadName(_))), "{bad}");

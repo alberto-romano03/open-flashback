@@ -1,6 +1,6 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Camera, Developing, DialogKind, Exporting, Library, Owner, Shell, Unload } from "../state.slint";
+import { Camera, Developing, DialogKind, Exporting, Library, Owner, Roll, SelfTimer, Shell, Unload } from "../state.slint";
 import { ButtonKind, PillButton } from "../widgets/button.slint";
 import { ProgressBar } from "../widgets/feedback.slint";
 import { Switch, TextField } from "../widgets/field.slint";
@@ -184,7 +184,7 @@ export component DevelopingDialog inherits ProgressDialog {
 }
 
 export component ExportingDialog inherits ProgressDialog {
-    work: @tr("Exporting…");
+    work: Roll.sharing ? @tr("Packing the zip file…") : @tr("Exporting…");
     count: @tr("{0}/{n} file" | "{0}/{n} files" % root.total, root.done);
     cancelling: Exporting.cancelling;
     done: Exporting.done;
@@ -240,11 +240,11 @@ export component NotOwnerDialog inherits Dialog {
     }
 
     Paragraph {
-        text: @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this PC.");
+        text: SelfTimer.open ? @tr("The camera has another owner, so it doesn't take photos for this PC.") : @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this PC.");
     }
 
     Paragraph {
-        text: @tr("To make OpenFlashback the owner, briefly press the reset button on the camera and repeat the transfer.");
+        text: SelfTimer.open ? @tr("To make OpenFlashback the owner, briefly press the reset button on the camera and start the countdown again.") : @tr("To make OpenFlashback the owner, briefly press the reset button on the camera and repeat the transfer.");
     }
 
     Paragraph {
@@ -260,7 +260,11 @@ export component NotOwnerDialog inherits Dialog {
         }
         accepted => {
             Shell.dialog = DialogKind.none;
-            Unload.start();
+            if (SelfTimer.open) {
+                SelfTimer.start();
+            } else {
+                Unload.start();
+            }
         }
     }
 }

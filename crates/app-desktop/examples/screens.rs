@@ -28,14 +28,15 @@ use flashback_core::library::start_waiting;
 use flashback_platform_windows::clock::SystemClock;
 use flashback_platform_windows::folder_picker::WindowsFolderPicker;
 use flashback_platform_windows::recycle_bin::RecycleBin;
+use flashback_platform_windows::share_sheet::WindowsShareSheet;
 use flashback_ports::camera::BluetoothError;
 use flashback_ports::clock::Clock as _;
 use flashback_ports::filters::FilterStore;
 use flashback_ports::image::{ImageCodec as _, Picture};
 use flashback_ports::library::RollStore as _;
 use flashback_ui::{
-    Camera, CameraSearch, Developing, DialogKind, Library, Picker, Preferences, Roll, Shell, Theme,
-    Unload, UnloadStep, Viewer, Wanted,
+    Camera, CameraSearch, Developing, DialogKind, Library, Picker, Preferences, Roll, SelfTimer,
+    SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload, UnloadStep, Viewer, Wanted,
 };
 use headless::Screen;
 use slint::platform::Key;
@@ -79,6 +80,44 @@ fn camera_pages(screen: &Screen, camera: &FakeCamera, save: Saver) -> Result<(),
     app.global::<Shell>().set_dialog(DialogKind::CameraInfo);
     everywhere("camera-info")?;
     app.global::<Shell>().set_dialog(DialogKind::None);
+
+    let timer = app.global::<SelfTimer>();
+    let state = |wanted| screen.until("the camera", |_| timer.get_state() == wanted);
+    app.global::<Camera>().invoke_self_timer(0);
+    everywhere("timer-ready")?;
+    camera.change(|camera| camera.wound = false);
+    state(SelfTimerCamera::NotWound);
+    everywhere("timer-not-wound")?;
+    camera.change(|camera| camera.wound = true);
+    state(SelfTimerCamera::Ready);
+    timer.invoke_start();
+    for (name, width, height) in [("phone", 360, 640), ("wide", 1280, 720)] {
+        screen.resize(width, height);
+        wait(screen, 1.2);
+        save(&format!("{name}-timer-counting"))?;
+    }
+    screen.until("the photo", |_| timer.get_phase() == SelfTimerPhase::Taken);
+    for (name, seconds) in [("flash", 0.1), ("taken", 1.5)] {
+        wait(screen, seconds);
+        save(&format!("wide-timer-{name}"))?;
+    }
+    screen.until("the end", |_| timer.get_phase() == SelfTimerPhase::Idle);
+    // Somebody else owns the camera.
+    camera.change(|camera| {
+        camera.wound = true;
+        camera.owner = Some([7; 16]);
+    });
+    state(SelfTimerCamera::Ready);
+    timer.set_picked(0);
+    timer.invoke_start();
+    screen.until("the refusal", |app| {
+        app.global::<Shell>().get_dialog() == DialogKind::NotOwner
+    });
+    everywhere("timer-not-owner")?;
+    app.global::<Shell>().set_dialog(DialogKind::None);
+    everywhere("timer-failed")?;
+    timer.invoke_close();
+    camera.change(|camera| camera.owner = None);
 
     let picture = Picture {
         width: 1200,
@@ -312,6 +351,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),
         exporter: Arc::new(FsExporter),
+        share_sheet: Arc::new(WindowsShareSheet::new(folder.join("shared"))),
         settings: Arc::new(FsSettings::new(folder.join("settings.json"))),
         notifier: Arc::new(FakeNotifier::default()),
         camera: CameraServices {
@@ -387,6 +427,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         screen.settle();
         screen.press(Key::RightArrow);
         save(&format!("{size}-roll"))?;
+        let roll = app.global::<Roll>();
+        roll.invoke_start_sharing();
+        for photo in [1, 2, 4] {
+            roll.invoke_pick(photo);
+        }
+        roll.set_zip(size == "wide");
+        for step in 1..=5 {
+            wait(&screen, 0.03);
+            save(&format!("{size}-morph{step}"))?;
+        }
+        screen.settle();
+        save(&format!("{size}-share"))?;
+        roll.invoke_stop_sharing();
+        screen.press(Key::End);
+        screen.settle();
+        save(&format!("{size}-roll-end"))?;
         app.global::<Roll>().invoke_choose_film();
         screen.settle();
         save(&format!("{size}-picker"))?;

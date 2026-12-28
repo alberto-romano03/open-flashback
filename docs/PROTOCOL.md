@@ -25,7 +25,7 @@ the data. Payloads under 20 bytes are ignored.
 | 8–11 | u32 | Film type id | Decoded but never shown |
 | 12–13 | u16 | Shots remaining | The app's "shot counter" |
 | 14 | u8 | Battery and charger | `& 0x7F` = percent (clamped to 100), `& 0x80` = charging |
-| 15 | u8 | Flags | `0x08` = shutter wound. [K]: `0x01` aging test, `0x02` mfg features, `0x04` OTA |
+| 15 | u8 | Flags | `0x08` = shutter wound. The first ONE35 reports it from firmware 0.2.13 on **[K]**. [K]: `0x01` aging test, `0x02` mfg features, `0x04` OTA |
 | 16–17 | u16 | Firmware major | |
 | 18 | u8 | Firmware minor | |
 | 19 | u8 | Firmware patch | |
@@ -57,6 +57,7 @@ Whether the payload sits in the advertisement or the scan response is **[?]**, s
 | `fb06` | write with response | Password as UTF-8, same format | Wi-Fi password |
 | `fb04` | write with response | `01` | Start connecting |
 | `fb02` | read | See section 4 | Wi-Fi status and camera IP |
+| `fb11` | write with response | `01` | Take a photo at once, see section 5 |
 
 ### Known but not used
 
@@ -66,9 +67,10 @@ Whether the payload sits in the advertisement or the scan response is **[?]**, s
 | `fb22` | UTF-8 basename | Delete one frame. Whether the extension is expected is **[?]**. |
 | `fb23` | 8-byte LE u64, seconds | Set clock. Whether local or UTC is **[?]**. |
 | `fbfe` | `01`, write without response | Turn off camera Bluetooth |
-| `fb03`, `fb10` | none | **[?]** |
+| `fb10` | `01` wound, `00` fired | Read or indicate. The app uses the same flag of the advertisement instead. |
+| `fb03` | none | **[?]** |
 
-[K] also lists `fb11`, `fb12`, `fb20`, `fb30`, `fb31`, `fbff`.
+[K] also lists `fb12`, `fb20`, `fb30`, `fb31`, `fbff`.
 
 ## 3. Owner token
 
@@ -143,6 +145,27 @@ disconnect Bluetooth  <- always last
 - AP mode suggests SSID `FlashbackCam`, password `flashbackcam`; both can be edited.
 - In AP mode the camera may not report its address in time. It is `192.168.4.1` there.
 - How long the camera stays on Wi-Fi while idle is **[?]**.
+
+### Self-timer
+
+This comes from the code of the official app, and it works with a real ONE35 V2.
+
+```
+count down without a connection, and watch the "wound" flag of the advertisement
+0.7 s before the end:
+connect (no pairing)
+ fb00  <- token
+ fb11  <- 01
+disconnect Bluetooth  <- also after an error
+```
+
+- The camera knows no delay. It takes the photo when `fb11` arrives, and the app does the waiting. Connecting starts 0.7 s early
+  because it takes a moment. If it takes longer, the photo is late by the difference. On a Windows PC,
+  connecting and firing took 1.74 to 1.79 s in four tries, so those photos came about a second after zero.
+- **ATT error `0x82`** as the answer to `fb11` means that the shutter is not wound.
+- After a photo the app ignores the "wound" flag for 2 seconds, because older advertisements may still arrive.
+- The ONE35 V2 can do it with every firmware, the first ONE35 from 0.2.13 on **[K]**.
+- Whether the flash fires, and what `fb11` does with other values, is **[?]**.
 
 ## 6. HTTP
 

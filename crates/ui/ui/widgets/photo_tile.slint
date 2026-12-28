@@ -43,6 +43,9 @@ export component PhotoTile inherits Rectangle {
         }
     }
 
+    // Below the frame, so that nothing hides which photo has the keyboard.
+    @children
+
     if root.highlighted: Rectangle {
         border-radius: root.radius;
         border-width: 3px;

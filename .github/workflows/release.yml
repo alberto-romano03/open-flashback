@@ -1,4 +1,4 @@
-# Builds the app when a tag like v0.1.0 is pushed, and prepares a release as a
+# Builds the app when a tag like v1.0.0 is pushed, and prepares a release as a
 # draft. Nobody sees it until it is published by hand.
 name: Release
 on:
@@ -18,7 +18,7 @@ jobs:
       - run: cargo test --workspace --locked
       - run: ./scripts/package.ps1
         shell: pwsh
-      - run: gh release create $env:GITHUB_REF_NAME --draft --prerelease --title "OpenFlashback $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md (Get-Item target/dist/*.zip)
+      - run: gh release create $env:GITHUB_REF_NAME --draft --title "OpenFlashback $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md (Get-Item target/dist/*.zip)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

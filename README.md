@@ -12,7 +12,7 @@ are used here only to say which camera the app works with.
 
 ## Status
 
-Version 0.1, an early release.
+Version 1.0.0, the first public version. Some parts have not been tried with a real camera yet:
 
 | | Tested with |
 |---|---|

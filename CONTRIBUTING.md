@@ -16,4 +16,13 @@ Everybody is welcome. Especially useful:
 - Add no photos of people, serial numbers, passwords or tokens. Logs contain the serial number of your camera; remove it before
   you post one.
 
+## Branches
+
+The project uses git flow:
+
+- `main` holds releases only. Each release has a tag such as `v0.1.0`.
+- `develop` holds the work for the next release. Start `feature/<name>` from it, and open your pull request against it.
+- `release/<version>` starts from `develop` and is merged into `main` and `develop`.
+- `hotfix/<version>` starts from `main` and is merged into `main` and `develop`.
+
 Your contribution is published under the [MIT licence](LICENSE) of this project.

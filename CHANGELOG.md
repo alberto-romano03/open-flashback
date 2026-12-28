@@ -1,6 +1,6 @@
 # Changes
 
-## 1.1.0 (not released yet)
+## 1.1.0 (2026-12-28)
 
 - Self-timer: the camera takes a photo after 3, 5 or 10 seconds
 - **Pick and Share** in an open roll: sends all photos or some of them to other apps with the share window of Windows, also as a

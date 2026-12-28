@@ -12,8 +12,7 @@ are used here only to say which camera the app works with.
 
 ## Status
 
-Version 1.0.0 is the first public version. Every function of it has been tested with a real ONE35 V2, and so has the newer
-self-timer.
+The current version is 1.1.0. Everything in it that uses the camera has been tested with a real ONE35 V2.
 
 | Camera | |
 |---|---|

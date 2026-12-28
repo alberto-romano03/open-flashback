@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 1.1.0 (not released yet)
 
 - Self-timer: the camera takes a photo after 3, 5 or 10 seconds
 - Clearer folder names in new rolls: `Original DNG`, `Original JPEG` and `Developed` instead of `raw`, `jpg` and `dev`. Version

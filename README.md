@@ -100,6 +100,17 @@ filters. [filters/README.md](filters/README.md) describes the file format, in ca
 | Settings, camera key, saved networks, thumbnails, logs | `%LOCALAPPDATA%\OpenFlashback` |
 | Filters | next to `OpenFlashback.exe` |
 
+Every roll has a folder of its own, named after the day of the transfer and the serial number of the camera, for example
+`roll-2026-08-12-123456789`. These three are inside:
+
+| Folder | Contents | Film look |
+|---|---|---|
+| `Original DNG` | The raw data of the sensor, for editing in a photo program | none |
+| `Original JPEG` | The photos as the camera made them. The Lab develops these | none |
+| `Developed` | The photos with the film you chose | yes |
+
+- Rolls from version 1.0.0 and before keep their names, such as `123456789_20260812`, and their folders `raw`, `jpg` and `dev`, in
+  the same order as above. To get the new names, close the app and rename them.
 - Choosing another photo folder affects new rolls only. Existing rolls stay where they are and remain visible in the app,
   including those in `Documents\rolls`, which earlier versions used.
 - Deleted rolls go to the Recycle Bin.

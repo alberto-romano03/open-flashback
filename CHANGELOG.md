@@ -3,6 +3,9 @@
 ## Not released yet
 
 - Self-timer: the camera takes a photo after 3, 5 or 10 seconds
+- Clearer folder names in new rolls: `Original DNG`, `Original JPEG` and `Developed` instead of `raw`, `jpg` and `dev`. Version
+  1.0.0 does not find the originals in the new ones
+- New rolls are saved in folders like `roll-2026-08-12-123456789` instead of `123456789_20260812`
 - Holding Enter or Space presses a button only once
 
 ## 1.0.0 (2026-12-28)

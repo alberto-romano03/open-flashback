@@ -138,7 +138,7 @@ fn developing_again_replaces_the_photos() {
         .unwrap();
     let (cine, untouched) = (fs::read(&first).unwrap(), "holiday notes.txt");
     fs::write(
-        setup.store.roll_dir(&id).join("dev").join(untouched),
+        setup.store.roll_dir(&id).join("Developed").join(untouched),
         "mine",
     )
     .unwrap();
@@ -456,7 +456,7 @@ fn exporting_a_roll() {
     };
     assert_eq!(notice(&events), exported(0));
     assert_eq!(files(&target), setup.developed_files(&id));
-    let developed = setup.store.roll_dir(&id).join("dev");
+    let developed = setup.store.roll_dir(&id).join("Developed");
     for name in setup.developed_files(&id) {
         assert_eq!(
             fs::read(target.join(&name)).unwrap(),
@@ -603,7 +603,7 @@ fn the_date_is_printed_only_if_wanted() {
         }));
         app.send(Command::Develop(id.clone(), Some(Film::Classic)));
         assert_eq!(outcome(&events), Outcome::Done(Film::Classic));
-        let path = setup.store.roll_dir(&id).join("dev").join("1.jpg");
+        let path = setup.store.roll_dir(&id).join("Developed").join("1.jpg");
         let photo = JpegCodec.decode(&fs::read(path).unwrap(), None).unwrap();
         let pixels = photo.rgb.chunks(3).enumerate();
         let red = pixels.filter(|(_, pixel)| pixel[0].saturating_sub(pixel[2]) > 90);

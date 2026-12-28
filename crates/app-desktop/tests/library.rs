@@ -6,7 +6,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use flashback_adapters::library_fs::FsRollStore;
-use flashback_core::library::{new_roll, record_download, rename, roll_id, sort_newest_first};
+use flashback_core::library::{
+    new_roll, older_roll_id, record_download, rename, roll_id, sort_newest_first,
+};
 use flashback_core::protocol::http::{CameraInfo, RollParams};
 use flashback_core::protocol::media::{MediaKind, RemoteFile, local_name};
 use flashback_ports::datetime::LocalDateTime;
@@ -68,7 +70,8 @@ fn a_copy_of_a_real_library_survives() {
     sort_newest_first(&mut listing.rolls);
 
     for (id, roll) in &listing.rolls {
-        assert_eq!(roll_id(&roll.serial, &roll.created_at).as_ref(), Some(id));
+        let names = [roll_id, older_roll_id].map(|name| name(&roll.serial, &roll.created_at));
+        assert!(names.iter().flatten().any(|name| name == id), "{id}");
         let index = root.join(id.as_str()).join("roll.json");
         let before = fs::read(&index).unwrap();
         store.save(id, roll).unwrap();

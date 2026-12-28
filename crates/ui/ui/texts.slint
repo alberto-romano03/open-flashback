@@ -18,6 +18,7 @@ export global Texts {
     public pure function exported(photos: int, folder: string) -> string { @tr("Exported {n} photo to {}" | "Exported {n} photos to {}" % photos, folder) }
     public pure function exported-with-originals(photos: int, folder: string) -> string { @tr("Exported {n} photo and its original (.zip) to {}" | "Exported {n} photos and their originals (.zip) to {}" % photos, folder) }
     public pure function export-cancelled() -> string { @tr("Export cancelled. Photos that were already copied stay.") }
+    public pure function sharing-cancelled() -> string { @tr("Nothing was shared.") }
     public pure function developed-with(film: string) -> string { @tr("Developed with {}", film) }
     public pure function developing-cancelled() -> string { @tr("Developing cancelled. Nothing was changed.") }
 
@@ -38,6 +39,7 @@ export global Texts {
     public pure function show-folder() -> string { @tr("The folder could not be opened") }
     public pure function choose-folder() -> string { @tr("This folder cannot be used") }
     public pure function export() -> string { @tr("Export failed") }
+    public pure function share() -> string { @tr("Sharing failed") }
     public pure function notify() -> string { @tr("Notifications do not work") }
     public pure function develop() -> string { @tr("Developing failed") }
 

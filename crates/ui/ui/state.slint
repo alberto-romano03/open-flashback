@@ -262,6 +262,20 @@ export global Roll {
     callback resized(width: length);
     callback show-photo(index: int);
     callback choose-film();
+
+    // Choosing photos for other apps.
+    in property <bool> sharing;
+    // One for every photo.
+    in property <[bool]> picked;
+    in property <int> picked-count;
+    // Photos that have a file.
+    in property <int> shareable;
+    in-out property <bool> zip;
+    callback start-sharing();
+    callback stop-sharing();
+    callback pick(index: int);
+    callback pick-all(wanted: bool);
+    callback share();
 }
 
 export global Picker {

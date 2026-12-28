@@ -163,7 +163,7 @@ fn the_film_picker_tells_which_filters_are_missing() {
     setup.services.filters = Arc::new(FsFilters::new(folder));
     let screen = open(&setup);
     open_roll(&screen);
-    screen.click(346.0, 82.0);
+    screen.click(120.0, 682.0);
     let picker = screen.0.global::<Picker>();
     let states = || {
         let first = picker.get_films().row_data(0).unwrap();
@@ -199,8 +199,8 @@ fn develop_again_with_another_film() {
     let id = developed(&setup, 1, 3);
     let screen = open(&setup);
     open_roll(&screen);
-    // The button for another film.
-    screen.click(346.0, 82.0);
+    // The button for another film, in the bar above the photos.
+    screen.click(120.0, 682.0);
     let picker = screen.0.global::<Picker>();
     assert!(picker.get_open());
     assert_eq!(
@@ -345,6 +345,69 @@ fn export_a_roll_with_the_keyboard() {
     let folder = chosen.join("SN123456789");
     assert!(folder.join("SN123456789_originals.zip").exists());
     assert!(!screen.0.get_busy());
+}
+
+#[test]
+fn pick_and_share_photos() {
+    let setup = setup();
+    let id = developed(&setup, 1, 5);
+    std::fs::remove_file(setup.jpg(&id, 4)).unwrap();
+    let screen = open(&setup);
+    open_roll(&screen);
+    let roll = screen.0.global::<Roll>();
+    let shared = || setup.share_sheet.shared.lock().unwrap().take();
+    let names = |files: Vec<std::path::PathBuf>| -> Vec<String> {
+        let name = |file: &std::path::PathBuf| file.file_name().unwrap().to_owned();
+        let names = files.iter().map(|file| name(file).into_string().unwrap());
+        names.collect()
+    };
+
+    // Everything is chosen at first, except for the photo without a file.
+    screen.click(320.0, 682.0);
+    assert!(roll.get_sharing());
+    assert_eq!((roll.get_picked_count(), roll.get_shareable()), (4, 4));
+    // A click on a photo leaves it out instead of opening it.
+    screen.click(80.0, 180.0);
+    assert_eq!(roll.get_picked_count(), 3);
+    assert!(!screen.0.global::<Viewer>().get_open());
+    // So does the keyboard. The photo that is missing cannot be chosen.
+    screen.press(Key::RightArrow);
+    screen.press(" ");
+    assert_eq!(roll.get_picked_count(), 2);
+    screen.press(Key::RightArrow);
+    screen.press(Key::RightArrow);
+    screen.press(" ");
+    assert_eq!(roll.get_picked_count(), 2);
+    screen.click(200.0, 682.0);
+    screen.until("the share window", |app| {
+        !app.global::<Roll>().get_sharing()
+    });
+    let (title, files) = shared().unwrap();
+    assert_eq!(title, "SN 123456789");
+    assert_eq!(names(files), ["3.JPG", "5.JPG"]);
+
+    // "Select none", then one photo as a zip file.
+    screen.click(320.0, 682.0);
+    screen.click(360.0, 82.0);
+    assert_eq!(roll.get_picked_count(), 0);
+    screen.click(200.0, 682.0);
+    assert!(roll.get_sharing() && shared().is_none(), "nothing to share");
+    screen.click(80.0, 180.0);
+    screen.click(385.0, 682.0);
+    assert!(roll.get_zip());
+    screen.click(200.0, 682.0);
+    screen.until("the zip file", |app| !app.global::<Roll>().get_sharing());
+    let (_, files) = shared().unwrap();
+    assert!(files[0].is_file());
+    assert_eq!(names(files), ["SN123456789.zip"]);
+    assert!(!screen.0.get_busy());
+
+    // Escape leaves the choice first, then the roll.
+    screen.click(320.0, 682.0);
+    screen.press(Key::Escape);
+    assert!(!roll.get_sharing() && roll.get_open());
+    screen.press(Key::Escape);
+    assert!(!roll.get_open());
 }
 
 #[test]

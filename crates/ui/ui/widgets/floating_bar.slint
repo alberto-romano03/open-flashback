@@ -1,0 +1,25 @@
+import { Theme } from "../theme.slint";
+
+// The bar at the bottom of a page that floats above its content. It looks like
+// the navigation and takes the same place.
+export component FloatingBar inherits Rectangle {
+    height: Theme.floating-height;
+    border-radius: self.height / 2;
+    background: Theme.bar;
+    border-width: 1px;
+    border-color: Theme.bar-border;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-blur: 22px;
+    drop-shadow-offset-y: 10px;
+    accessible-role: groupbox;
+
+    // Clicks beside a button must not reach the photos below.
+    TouchArea { }
+
+    HorizontalLayout {
+        padding: Theme.space-4;
+        spacing: Theme.space-4;
+
+        @children
+    }
+}

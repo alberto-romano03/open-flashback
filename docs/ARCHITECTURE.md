@@ -40,6 +40,7 @@ An arrow means "knows about". `core` knows nothing about Windows or the screen; 
 | `SettingsStore` | Theme, dark mode, waiting for a day, notifications, date on photos, photo folders | `adapters` |
 | `TokenSource` | Makes the random key that owns a camera | `adapters` |
 | `Trash`, `FolderPicker`, `Clock`, `Notifier` | Recycle Bin, folder window, time, notifications for later | `platform-windows` |
+| `ShareSheet` | The share window of the system. The interface opens it, because it belongs to the thread of the window | `platform-windows` |
 
 ## Threads
 

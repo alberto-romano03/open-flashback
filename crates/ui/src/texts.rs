@@ -37,6 +37,7 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
             }
         }
         Notice::ExportCancelled => t.invoke_export_cancelled(),
+        Notice::SharingCancelled => t.invoke_sharing_cancelled(),
         Notice::PhotoFolder(folder) => {
             t.invoke_photo_folder_changed(format!("{}", folder.display()))
         }
@@ -57,6 +58,7 @@ fn task(t: &Texts, task: Task) -> SharedString {
         Task::ShowFolder => t.invoke_show_folder(),
         Task::ChooseFolder => t.invoke_choose_folder(),
         Task::Export => t.invoke_export(),
+        Task::Share => t.invoke_share(),
         Task::Notify => t.invoke_notify(),
     }
 }

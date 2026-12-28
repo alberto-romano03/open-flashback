@@ -3,6 +3,9 @@
 ## 1.1.0 (not released yet)
 
 - Self-timer: the camera takes a photo after 3, 5 or 10 seconds
+- **Pick and Share** in an open roll: sends all photos or some of them to other apps with the share window of Windows, also as a
+  zip file
+- **Change film** is now in a bar that floats above the photos, within reach of a thumb
 - Clearer folder names in new rolls: `Original DNG`, `Original JPEG` and `Developed` instead of `raw`, `jpg` and `dev`. Version
   1.0.0 does not find the originals in the new ones
 - New rolls are saved in folders like `roll-2026-08-12-123456789` instead of `123456789_20260812`

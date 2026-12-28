@@ -1,6 +1,6 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Camera, Developing, DialogKind, Exporting, Library, Owner, SelfTimer, Shell, Unload } from "../state.slint";
+import { Camera, Developing, DialogKind, Exporting, Library, Owner, Roll, SelfTimer, Shell, Unload } from "../state.slint";
 import { ButtonKind, PillButton } from "../widgets/button.slint";
 import { ProgressBar } from "../widgets/feedback.slint";
 import { Switch, TextField } from "../widgets/field.slint";
@@ -184,7 +184,7 @@ export component DevelopingDialog inherits ProgressDialog {
 }
 
 export component ExportingDialog inherits ProgressDialog {
-    work: @tr("Exporting…");
+    work: Roll.sharing ? @tr("Packing the zip file…") : @tr("Exporting…");
     count: @tr("{0}/{n} file" | "{0}/{n} files" % root.total, root.done);
     cancelling: Exporting.cancelling;
     done: Exporting.done;

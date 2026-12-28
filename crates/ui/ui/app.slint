@@ -68,6 +68,8 @@ export component AppWindow inherits Window {
             Viewer.close();
         } else if (Picker.open) {
             Picker.close();
+        } else if (Roll.open && Roll.sharing) {
+            Roll.stop-sharing();
         } else if (Roll.open) {
             Roll.close();
         } else if (Unload.open && Unload.log-open) {
@@ -302,7 +304,7 @@ export component AppWindow inherits Window {
 
             MessageBar {
                 parent-width: body.width;
-                y: parent.height - self.height - (root.wide || Roll.open || Unload.open || SelfTimer.open ? Theme.space-24 : Theme.nav-clearance);
+                y: parent.height - self.height - (Roll.open && !Picker.open && !Viewer.open ? Theme.floating-clearance : root.wide || Roll.open || Unload.open || SelfTimer.open ? Theme.space-24 : Theme.nav-clearance);
             }
         }
 

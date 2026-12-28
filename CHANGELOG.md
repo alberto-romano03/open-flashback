@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.0 (not released yet)
+## 1.0.0 (not released yet)
 
 First version, for Windows and the Flashback ONE35 V2.
 

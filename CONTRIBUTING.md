@@ -20,7 +20,7 @@ Everybody is welcome. Especially useful:
 
 The project uses git flow:
 
-- `main` holds releases only. Each release has a tag such as `v0.1.0`.
+- `main` holds releases only. Each release has a tag such as `v1.0.0`.
 - `develop` holds the work for the next release. Start `feature/<name>` from it, and open your pull request against it.
 - `release/<version>` starts from `develop` and is merged into `main` and `develop`.
 - `hotfix/<version>` starts from `main` and is merged into `main` and `develop`.

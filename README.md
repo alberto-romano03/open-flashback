@@ -12,12 +12,12 @@ are used here only to say which camera the app works with.
 
 ## Status
 
-Version 1.0.0 is the first public version. Every function of it has been tested with a real ONE35 V2. The self-timer is newer and
-has not been tried with a camera yet.
+Version 1.0.0 is the first public version. Every function of it has been tested with a real ONE35 V2, and so has the newer
+self-timer.
 
 | Camera | |
 |---|---|
-| ONE35 V2 | Supported and tested, except the self-timer |
+| ONE35 V2 | Supported and tested |
 | The first ONE35 | Not tested |
 | ONE75 | Not supported yet |
 

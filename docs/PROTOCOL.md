@@ -148,7 +148,7 @@ disconnect Bluetooth  <- always last
 
 ### Self-timer
 
-This comes from the code of the official app. **It has not been tried with a real camera yet.**
+This comes from the code of the official app, and it works with a real ONE35 V2.
 
 ```
 count down without a connection, and watch the "wound" flag of the advertisement
@@ -160,7 +160,8 @@ disconnect Bluetooth  <- also after an error
 ```
 
 - The camera knows no delay. It takes the photo when `fb11` arrives, and the app does the waiting. Connecting starts 0.7 s early
-  because it takes a moment. If it takes longer, the photo is late by the difference.
+  because it takes a moment. If it takes longer, the photo is late by the difference. On a Windows PC,
+  connecting and firing took 1.74 to 1.79 s in four tries, so those photos came about a second after zero.
 - **ATT error `0x82`** as the answer to `fb11` means that the shutter is not wound.
 - After a photo the app ignores the "wound" flag for 2 seconds, because older advertisements may still arrive.
 - The ONE35 V2 can do it with every firmware, the first ONE35 from 0.2.13 on **[K]**.

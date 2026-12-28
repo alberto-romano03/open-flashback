@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- Self-timer: the camera takes a photo after 3, 5 or 10 seconds (not tried with a real camera yet)
+- Self-timer: the camera takes a photo after 3, 5 or 10 seconds
 - Holding Enter or Space presses a button only once
 
 ## 1.0.0 (2026-12-28)

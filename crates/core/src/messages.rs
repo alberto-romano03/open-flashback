@@ -49,6 +49,11 @@ pub enum Notice {
     SharingCancelled,
     /// New rolls go into this folder from now on.
     PhotoFolder(PathBuf),
+    /// The filters are read from this folder from now on.
+    FilterFolder(PathBuf),
+    /// The user has a new film with this name.
+    FilterAdded(String),
+    FilterGone,
     Failed(Task, Problem),
 }
 
@@ -65,6 +70,9 @@ pub enum Task {
     Delete,
     ShowFolder,
     ChooseFolder,
+    OpenFilter,
+    SaveFilter,
+    RemoveFilter,
     Export,
     Share,
     Notify,
@@ -122,6 +130,8 @@ pub enum Problem {
     /// The user has to add the filter of this film first.
     FilterMissing(Film),
     FilterUnusable(Film),
+    /// The chosen picture is no filter.
+    NotAFilter,
     /// Notifications are off in the system settings.
     NotificationsOff,
     /// A part of the app crashed.
@@ -229,8 +239,8 @@ impl From<&DevelopError> for Problem {
                 reason: source.to_string(),
             },
             DevelopError::Store(error) => error.into(),
-            DevelopError::Look(LookError::Missing(film)) => Self::FilterMissing(*film),
-            DevelopError::Look(LookError::Unusable(film)) => Self::FilterUnusable(*film),
+            DevelopError::Look(LookError::Missing(film)) => Self::FilterMissing(film.clone()),
+            DevelopError::Look(LookError::Unusable(film)) => Self::FilterUnusable(film.clone()),
             DevelopError::Look(error @ LookError::Unreadable { .. }) => {
                 Self::Other(error.to_string())
             }

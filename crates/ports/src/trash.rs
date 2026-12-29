@@ -12,6 +12,6 @@ pub enum TrashError {
 
 /// The system's Recycle Bin.
 pub trait Trash: Send + Sync {
-    /// Moves a folder and everything in it to the bin.
-    fn discard(&self, folder: &Path) -> Result<(), TrashError>;
+    /// Moves a file, or a folder and everything in it, to the bin.
+    fn discard(&self, path: &Path) -> Result<(), TrashError>;
 }

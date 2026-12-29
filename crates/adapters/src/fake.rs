@@ -7,6 +7,7 @@
 use std::collections::HashSet;
 use std::io::{self, BufRead as _, BufReader, Write as _};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
@@ -18,7 +19,7 @@ use flashback_ports::camera::{
 };
 use flashback_ports::clock::Clock;
 use flashback_ports::datetime::LocalDateTime;
-use flashback_ports::filters::FilterStore;
+use flashback_ports::filters::{FilterDetails, FilterStore, OwnFilter};
 use flashback_ports::networks::{NetworkStore, NetworkStoreError, SavedNetwork};
 use flashback_ports::notifier::{Notifier, NotifyError, Reminder};
 use flashback_ports::owner::{TokenError, TokenSource, TokenStore};
@@ -636,6 +637,32 @@ impl FilterStore for FakeFilters {
         let png = filter(look)?;
         made.push((word.to_owned(), png.clone()));
         Ok(Some(png))
+    }
+
+    fn own(&self, _: &[&str]) -> io::Result<Vec<OwnFilter>> {
+        Ok(Vec::new())
+    }
+
+    fn read(&self, file: &Path) -> io::Result<Vec<u8>> {
+        std::fs::read(file)
+    }
+
+    fn add(&self, _: &str, _: &[u8], _: &FilterDetails) -> io::Result<String> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn describe(&self, _: &OwnFilter, _: &FilterDetails) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn folder(&self) -> PathBuf {
+        PathBuf::new()
+    }
+
+    fn use_folder(&self, _: PathBuf) {}
+
+    fn create_folder(&self) -> io::Result<()> {
+        Ok(())
     }
 }
 

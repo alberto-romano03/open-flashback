@@ -1,5 +1,5 @@
 import { Look, Theme } from "../theme.slint";
-import { DialogKind, Owner, Preferences, Shell } from "../state.slint";
+import { DialogKind, FilterForm, Owner, Preferences, Reveal, Shell } from "../state.slint";
 import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
 import { Chip } from "../widgets/chip.slint";
 import { Switch } from "../widgets/field.slint";
@@ -162,6 +162,75 @@ component Section inherits VerticalLayout {
     }
 }
 
+// A folder that can be opened and changed.
+component FolderSection inherits Section {
+    in property <string> folder;
+    in property <string> note;
+    callback show();
+    callback choose();
+
+    HorizontalLayout {
+        spacing: Theme.space-16;
+
+        VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: @image-url("../../assets/icons/folder.svg");
+                width: 24px;
+                height: 24px;
+                colorize: Theme.text;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: Theme.space-4;
+
+            Text {
+                text: root.folder;
+                color: Theme.text;
+                font-size: Theme.size-body;
+                font-weight: 600;
+                // A path may have no spaces.
+                wrap: char-wrap;
+            }
+
+            Text {
+                text: root.note;
+                color: Theme.text-secondary;
+                font-size: Theme.size-label;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    HorizontalLayout {
+        PillButton {
+            text: @tr("Open");
+            kind: ButtonKind.outline;
+            clicked => {
+                root.show();
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+
+        PillButton {
+            text: @tr("Choose folder");
+            kind: ButtonKind.soft;
+            clicked => {
+                root.choose();
+            }
+        }
+    }
+
+    @children
+}
+
 component Heading inherits Text {
     color: Theme.text;
     font-family: Theme.font-display;
@@ -247,63 +316,37 @@ export component SettingsPage inherits Page {
                 }
             }
 
-            Section {
+            FolderSection {
                 title: @tr("PHOTO FOLDER");
+                folder: Preferences.photo-folder;
+                note: @tr("New photos are saved here. Rolls in other folders stay there and stay in the app.");
+                show => {
+                    Preferences.show-photo-folder();
+                }
+                choose => {
+                    Preferences.choose-photo-folder();
+                }
+            }
 
-                HorizontalLayout {
-                    spacing: Theme.space-16;
-
-                    VerticalLayout {
-                        alignment: center;
-
-                        Image {
-                            accessible-role: none;
-                            source: @image-url("../../assets/icons/folder.svg");
-                            width: 24px;
-                            height: 24px;
-                            colorize: Theme.text;
-                        }
-                    }
-
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        spacing: Theme.space-4;
-
-                        Text {
-                            text: Preferences.photo-folder;
-                            color: Theme.text;
-                            font-size: Theme.size-body;
-                            font-weight: 600;
-                            wrap: word-wrap;
-                        }
-
-                        Text {
-                            text: @tr("New photos are saved here. Rolls in other folders stay there and stay in the app.");
-                            color: Theme.text-secondary;
-                            font-size: Theme.size-label;
-                            wrap: word-wrap;
-                        }
-                    }
+            FolderSection {
+                title: @tr("FILTER FOLDER");
+                folder: Preferences.filter-folder;
+                note: @tr("Every filter in this folder is a film you can choose. You can add them while the app is open.");
+                show => {
+                    Preferences.show-filter-folder();
+                }
+                choose => {
+                    Preferences.choose-filter-folder();
                 }
 
                 HorizontalLayout {
                     PillButton {
-                        text: @tr("Open");
+                        horizontal-stretch: 1;
+                        text: @tr("Add new filter");
+                        icon: @image-url("../../assets/icons/plus.svg");
                         kind: ButtonKind.outline;
                         clicked => {
-                            Preferences.show-photo-folder();
-                        }
-                    }
-
-                    Rectangle {
-                        horizontal-stretch: 1;
-                    }
-
-                    PillButton {
-                        text: @tr("Choose folder");
-                        kind: ButtonKind.soft;
-                        clicked => {
-                            Preferences.choose-photo-folder();
+                            FilterForm.add();
                         }
                     }
                 }
@@ -413,13 +456,13 @@ export component SettingsPage inherits Page {
 
                 Line { }
 
-                Switch {
+                night := Switch {
                     text: @tr("Dark mode");
-                    note: @tr("There is also a button for it in the title bar.");
+                    note: @tr("Easier on the eyes in the evening.");
                     checked: Theme.night;
                     clicked => {
-                        Theme.night = !Theme.night;
-                        Theme.chosen();
+                        // The middle of the switch itself.
+                        Reveal.switch-night(night.absolute-position.x + night.width - 23px, night.absolute-position.y + night.height / 2);
                     }
                 }
             }

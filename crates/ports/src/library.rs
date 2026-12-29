@@ -34,6 +34,10 @@ pub struct Roll {
     pub developed: bool,
     /// Film used the last time the roll was developed.
     pub developed_film: Option<String>,
+    /// What that film was called, if its filter was the user's own. The filter
+    /// may be gone later.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub developed_film_label: Option<String>,
     /// Since when a roll of the film mode can be developed, in seconds since
     /// 1970. The Flutter app does not know this and ignores it.
     #[serde(

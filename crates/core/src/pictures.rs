@@ -15,7 +15,7 @@ use flashback_ports::library::{RollStore, StoreError};
 use flashback_ports::thumbnails::ThumbnailCache;
 
 use crate::app::Services;
-use crate::film::{Film, Look, LookError};
+use crate::film::{Film, Look, LookError, Trial};
 
 const WORKERS: usize = 3;
 /// More than fits on a screen. Older requests have scrolled out of view.
@@ -41,6 +41,8 @@ pub enum Source {
     },
     /// The scene, developed with a film.
     Sample(Film),
+    /// The scene with a filter that is not saved yet.
+    Trial(Trial),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -108,6 +110,8 @@ enum PictureError {
     Image(#[from] ImageError),
     #[error(transparent)]
     Look(#[from] LookError),
+    #[error("this picture is not a filter")]
+    NoFilter,
 }
 
 impl Pictures {
@@ -218,7 +222,7 @@ impl Worker {
     fn read(&self, source: &Source) -> Result<Cow<'static, [u8]>, PictureError> {
         Ok(match source {
             Source::Photo { path, .. } => self.store.read(path)?.into(),
-            Source::Sample(_) => SCENE.into(),
+            Source::Sample(_) | Source::Trial(_) => SCENE.into(),
         })
     }
 
@@ -230,8 +234,13 @@ impl Worker {
         at_least: (u32, u32),
     ) -> Result<Picture, PictureError> {
         let mut picture = self.codec.decode(jpeg, Some(at_least))?;
-        if let Source::Sample(film) = source {
-            Look::load(*film, &*self.filters)?.apply(&mut picture.rgb);
+        match source {
+            Source::Photo { .. } => {}
+            Source::Sample(film) => Look::load(film, &*self.filters)?.apply(&mut picture.rgb),
+            Source::Trial(trial) => {
+                let look = Look::of_trial(trial).ok_or(PictureError::NoFilter)?;
+                look.apply(&mut picture.rgb);
+            }
         }
         Ok(picture)
     }
@@ -239,7 +248,7 @@ impl Worker {
     fn square(&self, source: &Source, side: u32) -> Result<Picture, PictureError> {
         let picture = match source {
             Source::Photo { path, .. } => self.thumbnail(path, side)?,
-            Source::Sample(_) => self.decode(source, SCENE, (side, side))?,
+            Source::Sample(_) | Source::Trial(_) => self.decode(source, SCENE, (side, side))?,
         };
         let edge = f64::from(picture.width.min(picture.height));
         let centre = Area {

@@ -37,6 +37,7 @@ pub fn new_roll(info: &CameraInfo, params: &RollParams, created_at: LocalDateTim
         captured_media: params.captured_media,
         developed: false,
         developed_film: None,
+        developed_film_label: None,
         ready_at: None,
         frames: Vec::new(),
         extra: Map::new(),

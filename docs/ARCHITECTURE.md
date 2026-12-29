@@ -77,7 +77,7 @@ A photo has 12.8 megapixels: 37 MB once it is decoded.
 
 - **Developing** decodes, recolours and encodes a few rows at a time. The date is printed after the film colours; it is the date in the
   photo's own metadata, or else that of the roll.
-- **Film looks** are tables of 64 × 64 × 64 colours, read from the user's [filters](../filters/README.md). The sample look is worked out in the program. Red and green take the nearest entry, only blue is blended, so a result depends on
+- **Film looks** are tables of 64 × 64 × 64 colours, read from the user's [filters](FILTERS.md), which the engine lists again while the user chooses a film. For a filter with less than full strength, each pixel is mixed with the photo. The sample look is worked out in the program. Red and green take the nearest entry, only blue is blended, so a result depends on
   6 + 6 + 8 bits. All of them are worked out once per film (3 MB, about 10 ms); then each pixel is one lookup.
 - **Thumbnails** come from a decode at quarter size and are kept on disk, 200 MB at most.
 - **In memory**, pictures have a limit of 32 MB; the least recently used ones go first.
@@ -86,8 +86,9 @@ A photo has 12.8 megapixels: 37 MB once it is decoded.
 ## Interface
 
 [Slint](https://slint.dev) with its software renderer. It scrolled as smoothly as the GPU renderer in our test and used about a seventh of
-the memory (40 MB instead of 273 MB). It cannot rotate pictures, so the sun in the title bar is a few prepared drawings and the transfer
-animation is painted in `scene.rs`.
+the memory (40 MB instead of 273 MB). It cannot rotate pictures, so the sun in the title bar is a few prepared drawings. The animations of
+the transfer and the Lab are painted in `scene.rs` and `darkroom.rs`. For dark mode, `reveal.rs` lays a picture of the old window over
+the new one and cuts a growing hole into it.
 
 - Colours, sizes and durations are in one file, `ui/theme.slint`. A test checks the contrast of text in every theme, by day and by night.
 - Under 700 px the navigation is at the bottom, from 1100 px at the top.

@@ -40,7 +40,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     for film in Film::ALL {
         let start = Instant::now();
-        let look = Look::load(film, &filters)?;
+        let look = Look::load(&film, &filters)?;
         let ready = start.elapsed();
         let next = AtomicUsize::new(0);
         let develop = || -> Result<(), String> {
@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let size = JpegCodec.size(&jpeg).map_err(|error| error.to_string())?;
                 let stamp = JpegCodec
                     .taken(&jpeg)
-                    .map(|date| Stamp::new(&digits, film, &date, size));
+                    .map(|date| Stamp::new(&digits, &film, &date, size));
                 let developed = JpegCodec
                     .edit(&jpeg, &mut |row, rgb| {
                         look.apply(rgb);

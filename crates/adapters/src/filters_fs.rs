@@ -1,50 +1,257 @@
 //! Finds the filters in a folder where the user puts them.
 
-use std::fs;
-use std::io::{self, ErrorKind};
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::{self, ErrorKind, Write as _};
+use std::path::{Path, PathBuf};
+use std::sync::{PoisonError, RwLock};
 
-use flashback_ports::filters::FilterStore;
+use flashback_ports::filters::{FilterDetails, FilterStore, OwnFilter};
+use serde_json::{Map, Value};
 
 /// Real filters have less than 1 MB.
 const LARGEST: u64 = 16 * 1024 * 1024;
+const LARGEST_DETAILS: u64 = 256 * 1024;
 
 pub struct FsFilters {
-    folder: PathBuf,
+    folder: RwLock<PathBuf>,
+}
+
+/// A picture in the folder.
+struct Entry {
+    /// In small letters.
+    name: String,
+    /// Without `.png` and `.lut`.
+    id: String,
+    path: PathBuf,
+    details: Option<PathBuf>,
 }
 
 impl FsFilters {
     pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
+        Self {
+            folder: RwLock::new(folder),
+        }
+    }
+
+    /// Everything that may be a filter, sorted by name.
+    fn entries(&self) -> io::Result<Vec<Entry>> {
+        let files = match fs::read_dir(self.folder()) {
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            files => files?,
+        };
+        let (mut pictures, mut details) = (Vec::new(), HashMap::new());
+        for file in files {
+            let path = file?.path();
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let small = name.to_lowercase();
+            if small.starts_with('.') {
+                // Some systems keep notes of their own in such files.
+            } else if small.ends_with(".json") {
+                details.insert(small, path);
+            } else if ENDINGS.iter().any(|end| small.ends_with(end)) {
+                pictures.push((small, without_endings(&name).to_owned(), path));
+            }
+        }
+        // `gold 2.png` belongs after `gold.png`.
+        pictures.sort_by_cached_key(|(name, id, _)| (id.to_lowercase(), name.clone()));
+        let entries = pictures.into_iter().map(|(name, id, path)| {
+            let short = format!("{}.json", id.to_lowercase());
+            let long = Path::new(&name).with_extension("json");
+            let details = details
+                .get(&short)
+                .or_else(|| details.get(&*long.to_string_lossy()))
+                .cloned();
+            Entry {
+                name,
+                id,
+                path,
+                details,
+            }
+        });
+        Ok(entries.collect())
     }
 }
 
+const ENDINGS: [&str; 2] = [".png", ".lut"];
+
+/// `Gold.lut.png` is called `Gold`.
+fn without_endings(name: &str) -> &str {
+    let mut short = name;
+    while let Some((stem, end)) = short.rsplit_once('.')
+        && !stem.is_empty()
+        && ["png", "lut"]
+            .iter()
+            .any(|known| end.eq_ignore_ascii_case(known))
+    {
+        short = stem;
+    }
+    short
+}
+
+/// `gold.png` comes before all others, then the first one in the alphabet,
+/// such as `Flashback Gold.lut.png`.
+fn best<'a>(entries: &'a [Entry], word: &str) -> Option<&'a Entry> {
+    let exact = format!("{word}.png");
+    entries
+        .iter()
+        .filter(|entry| entry.details.is_none() && entry.name.contains(word))
+        .min_by_key(|entry| (entry.name != exact, &entry.name))
+}
+
+fn read(file: &Path, largest: u64) -> io::Result<Vec<u8>> {
+    if fs::metadata(file)?.len() > largest {
+        return Err(io::Error::from(ErrorKind::FileTooLarge));
+    }
+    fs::read(file)
+}
+
+/// The object in a file. People write these files too, so it may be anything.
+fn read_object(file: &Path) -> Option<Map<String, Value>> {
+    let bytes = read(file, LARGEST_DETAILS)
+        .inspect_err(|error| tracing::warn!(%error, "the details of a filter cannot be read"))
+        .ok()?;
+    // Some editors put this mark in front.
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+    serde_json::from_slice(bytes)
+        .inspect_err(|error| tracing::warn!(%error, "the details of a filter are damaged"))
+        .ok()
+}
+
+/// Every value that makes no sense is left out.
+fn read_details(file: &Path) -> FilterDetails {
+    let values = read_object(file).unwrap_or_default();
+    let text = |name: &str| {
+        let text = values.get(name).and_then(Value::as_str);
+        text.unwrap_or_default().trim().to_owned()
+    };
+    let strength = values.get("strength").and_then(Value::as_f64);
+    FilterDetails {
+        name: text("name"),
+        description: text("description"),
+        author: text("author"),
+        // `as` keeps the value between 0 and 255.
+        strength: strength.map_or(100, |value| (value.round() as u8).min(100)),
+        black_and_white: values.get("blackAndWhite") == Some(&Value::Bool(true)),
+    }
+}
+
+/// Keeps what else is in the file.
+fn write_details(file: &Path, details: &FilterDetails) -> io::Result<()> {
+    let mut values = if file.exists() {
+        read_object(file).unwrap_or_default()
+    } else {
+        Map::new()
+    };
+    for (name, value) in [
+        ("name", Value::from(details.name.as_str())),
+        ("description", details.description.as_str().into()),
+        ("author", details.author.as_str().into()),
+        ("strength", details.strength.into()),
+        ("blackAndWhite", details.black_and_white.into()),
+    ] {
+        values.insert(name.to_owned(), value);
+    }
+    let temp = file.with_extension("tmp");
+    fs::write(&temp, format!("{:#}\n", Value::Object(values)))?;
+    fs::rename(temp, file)
+}
+
 impl FilterStore for FsFilters {
-    /// `gold.png` comes before all others, then the first one in the alphabet,
-    /// such as `Flashback Gold.lut.png`.
     fn find(&self, word: &str) -> io::Result<Option<Vec<u8>>> {
-        let entries = match fs::read_dir(&self.folder) {
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            entries => entries?,
-        };
-        let exact = format!("{word}.png");
-        let mut found: Vec<_> = Vec::new();
-        for entry in entries {
-            let path = entry?.path();
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            let name = name.to_lowercase();
-            let ending = [".png", ".lut"].iter().any(|end| name.ends_with(end));
-            if ending && name.contains(word) {
-                found.push((name != exact, name, path));
+        let entries = self.entries()?;
+        best(&entries, word)
+            .map(|entry| read(&entry.path, LARGEST))
+            .transpose()
+    }
+
+    fn own(&self, words: &[&str]) -> io::Result<Vec<OwnFilter>> {
+        let entries = self.entries()?;
+        let taken: Vec<_> = words
+            .iter()
+            .filter_map(|word| best(&entries, word).map(|entry| &entry.path))
+            .collect();
+        let mut own: Vec<OwnFilter> = Vec::new();
+        for entry in &entries {
+            let same = |other: &OwnFilter| other.id.to_lowercase() == entry.id.to_lowercase();
+            if taken.contains(&&entry.path) || own.iter().any(same) {
+                continue;
             }
+            let modified = fs::metadata(&entry.path).and_then(|file| file.modified());
+            own.push(OwnFilter {
+                id: entry.id.clone(),
+                file: entry.path.clone(),
+                details_file: entry.details.clone(),
+                changed: modified.ok(),
+                details: entry
+                    .details
+                    .as_deref()
+                    .map(read_details)
+                    .unwrap_or_default(),
+            });
         }
-        let Some((_, _, path)) = found.into_iter().min() else {
-            return Ok(None);
+        Ok(own)
+    }
+
+    fn read(&self, file: &Path) -> io::Result<Vec<u8>> {
+        read(file, LARGEST)
+    }
+
+    fn add(&self, name: &str, picture: &[u8], details: &FilterDetails) -> io::Result<String> {
+        self.create_folder()?;
+        let (folder, entries) = (self.folder(), self.entries()?);
+        let mut number = 1;
+        let (id, details_file) = loop {
+            let id = match number {
+                1 => name.to_owned(),
+                _ => format!("{name} {number}"),
+            };
+            let details_file = folder.join(format!("{id}.json"));
+            let same = |entry: &Entry| entry.id.to_lowercase() == id.to_lowercase();
+            if !details_file.exists() && !entries.iter().any(same) {
+                break (id, details_file);
+            }
+            number += 1;
         };
-        if fs::metadata(&path)?.len() > LARGEST {
-            return Err(io::Error::from(ErrorKind::FileTooLarge));
+        // The details come first: without them the filter could be taken for
+        // that of a film.
+        write_details(&details_file, details)?;
+        let file = folder.join(format!("{id}.png"));
+        let written = File::create_new(&file).and_then(|mut file| {
+            file.write_all(picture)?;
+            file.sync_all()
+        });
+        if let Err(error) = written {
+            // Only what was made here: `create_new` leaves other files alone.
+            if error.kind() != ErrorKind::AlreadyExists {
+                let _ = fs::remove_file(&file);
+            }
+            let _ = fs::remove_file(&details_file);
+            return Err(error);
         }
-        fs::read(path).map(Some)
+        Ok(id)
+    }
+
+    fn describe(&self, filter: &OwnFilter, details: &FilterDetails) -> io::Result<()> {
+        // A file that is gone must not get details.
+        fs::metadata(&filter.file)?;
+        let file = filter.details_file.clone();
+        let file =
+            file.unwrap_or_else(|| filter.file.with_file_name(format!("{}.json", filter.id)));
+        write_details(&file, details)
+    }
+
+    fn folder(&self) -> PathBuf {
+        let folder = self.folder.read().unwrap_or_else(PoisonError::into_inner);
+        folder.clone()
+    }
+
+    fn use_folder(&self, folder: PathBuf) {
+        *self.folder.write().unwrap_or_else(PoisonError::into_inner) = folder;
+    }
+
+    fn create_folder(&self) -> io::Result<()> {
+        fs::create_dir_all(self.folder())
     }
 }
 
@@ -59,7 +266,7 @@ mod tests {
         assert_eq!(filters.find("gold").unwrap(), None, "no folder");
 
         let put = |name: &str| fs::write(folder.path().join("filters").join(name), name).unwrap();
-        fs::create_dir(folder.path().join("filters")).unwrap();
+        filters.create_folder().unwrap();
         for name in ["README.md", "gold.txt", "Flashback Gold.lut.PNG"] {
             put(name);
         }
@@ -75,5 +282,116 @@ mod tests {
         assert_eq!(found("gold").as_deref(), Some("another gold.png"));
         put("gold.png");
         assert_eq!(found("gold").as_deref(), Some("gold.png"));
+
+        let other = folder.path().join("a").join("b");
+        filters.use_folder(other.clone());
+        assert_eq!(found("gold"), None);
+        filters.create_folder().unwrap();
+        assert!(filters.folder() == other && other.is_dir());
+    }
+
+    fn ids(filters: &FsFilters) -> Vec<String> {
+        let own = filters.own(&["gold", "beta"]).unwrap();
+        own.into_iter().map(|filter| filter.id).collect()
+    }
+
+    #[test]
+    fn filters_of_no_film_are_the_users_own() {
+        let folder = tempfile::tempdir().unwrap();
+        let filters = FsFilters::new(folder.path().join("filters"));
+        assert_eq!(ids(&filters), [""; 0], "no folder");
+        filters.create_folder().unwrap();
+        let put = |name: &str, content: &str| {
+            fs::write(folder.path().join("filters").join(name), content).unwrap();
+        };
+        for name in [
+            "gold.png",
+            "Beta.lut.png",
+            "neutral.png",
+            "Città.LUT.png",
+            "a.txt",
+            ".b.png",
+        ] {
+            put(name, name);
+        }
+        assert_eq!(ids(&filters), ["Città", "neutral"]);
+        put("Gold Coast.png", "");
+        assert_eq!(
+            ids(&filters),
+            ["Città", "Gold Coast", "neutral"],
+            "Gold has another file"
+        );
+
+        // With details, a filter is never taken for that of a film.
+        put("Golden.lut.png", "");
+        put("golden.json", "{}");
+        put("gold.json", "no details");
+        assert_eq!(filters.find("gold").unwrap().unwrap(), b"");
+        assert_eq!(ids(&filters), ["Città", "gold", "Golden", "neutral"]);
+        let own = filters.own(&["gold"]).unwrap();
+        assert_eq!(
+            own[2].details,
+            FilterDetails::default(),
+            "damaged, but usable"
+        );
+    }
+
+    #[test]
+    fn details_written_by_hand_may_be_odd() {
+        let folder = tempfile::tempdir().unwrap();
+        let filters = FsFilters::new(folder.path().to_owned());
+        fs::write(folder.path().join("a.png"), "").unwrap();
+        let details = |text: &str| {
+            fs::write(folder.path().join("a.json"), text).unwrap();
+            filters.own(&[]).unwrap().remove(0).details
+        };
+        let found =
+            details("\u{feff}{\"name\": \" Sera \", \"strength\": 62.5, \"blackAndWhite\": true}");
+        assert_eq!(
+            (&*found.name, found.strength, found.black_and_white),
+            ("Sera", 63, true)
+        );
+        for (strength, used) in [("-5", 0), ("900", 100), ("\"much\"", 100), ("null", 100)] {
+            let found = details(&format!("{{\"strength\": {strength}}}"));
+            assert_eq!(found.strength, used, "{strength}");
+        }
+        assert_eq!(details("[1]"), FilterDetails::default());
+    }
+
+    #[test]
+    fn saves_new_filters_and_changes_their_details() {
+        let folder = tempfile::tempdir().unwrap();
+        let filters = FsFilters::new(folder.path().join("filters"));
+        let details = FilterDetails {
+            name: "Sera d'estate".to_owned(),
+            description: "Warm".to_owned(),
+            author: "Me".to_owned(),
+            strength: 80,
+            black_and_white: true,
+        };
+        assert_eq!(filters.add("Gold", b"one", &details).unwrap(), "Gold");
+        assert_eq!(filters.add("gold", b"two", &details).unwrap(), "gold 2");
+        assert_eq!(filters.find("gold").unwrap(), None);
+        let own = filters.own(&["gold"]).unwrap();
+        assert_eq!(own.len(), 2);
+        assert_eq!(own[1].details, details);
+        assert_eq!(filters.read(&own[1].file).unwrap(), b"two");
+
+        // What somebody else added stays.
+        let file = own[1].details_file.clone().unwrap();
+        fs::write(&file, r#"{"name":"Old","licence":"CC0"}"#).unwrap();
+        filters.describe(&own[1], &details).unwrap();
+        assert!(fs::read_to_string(&file).unwrap().contains("CC0"));
+        assert_eq!(filters.own(&["gold"]).unwrap()[1].details, details);
+
+        fs::remove_file(&own[0].file).unwrap();
+        assert!(filters.describe(&own[0], &details).is_err());
+
+        // A filter without details gets some.
+        fs::write(folder.path().join("filters").join("Plain.lut.png"), "").unwrap();
+        let plain = filters.own(&["gold"]).unwrap().pop().unwrap();
+        filters.describe(&plain, &details).unwrap();
+        let plain = filters.own(&["gold"]).unwrap().pop().unwrap();
+        assert_eq!((&*plain.id, plain.details), ("Plain", details));
     }
 }

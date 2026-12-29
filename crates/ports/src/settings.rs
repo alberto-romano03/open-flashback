@@ -17,6 +17,8 @@ pub struct Settings {
     /// Folders that the user chose for new rolls, the current one first. Empty
     /// as long as the app uses its own choice.
     pub photo_folders: Vec<PathBuf>,
+    /// Folder that the user chose for the filters.
+    pub filter_folder: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -29,6 +31,7 @@ impl Default for Settings {
             notify: false,
             date_stamp: false,
             photo_folders: Vec::new(),
+            filter_folder: None,
         }
     }
 }

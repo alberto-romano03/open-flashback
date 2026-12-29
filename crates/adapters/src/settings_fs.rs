@@ -39,6 +39,7 @@ impl SettingsStore for FsSettings {
                 .flatten()
                 .filter_map(|folder| folder.as_str().map(PathBuf::from))
                 .collect(),
+            filter_folder: values["filterFolder"].as_str().map(PathBuf::from),
         }
     }
 
@@ -54,6 +55,7 @@ impl SettingsStore for FsSettings {
             "notify": settings.notify,
             "dateStamp": settings.date_stamp,
             "photoFolders": settings.photo_folders,
+            "filterFolder": settings.filter_folder,
         });
         let temp = self.file.with_extension("tmp");
         fs::write(&temp, values.to_string()).map_err(failed)?;
@@ -78,6 +80,7 @@ mod tests {
             notify: false,
             date_stamp: true,
             photo_folders: vec![r"D:\Fotos".into(), "C:/Città".into()],
+            filter_folder: Some(r"D:\Filtri".into()),
         };
         store.save(&settings).unwrap();
         assert_eq!(store.load(), settings);

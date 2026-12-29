@@ -41,9 +41,6 @@ const PICTURE: &[u8] = include_bytes!("../notification.png");
 
 /// Uses another folder for the rolls, to try things without risk.
 const LIBRARY_VARIABLE: &str = "OPENFLASHBACK_LIBRARY";
-/// Where to look for the user's `filters` folder, if not next to the program.
-/// `cargo run` sets it, see `.cargo/config.toml`.
-const APP_FOLDER_VARIABLE: &str = "OPENFLASHBACK_FOLDER";
 
 fn main() -> ExitCode {
     let data = known_folders::local_app_data().map(|folder| folder.join("OpenFlashback"));
@@ -77,8 +74,6 @@ fn main() -> ExitCode {
 enum StartError {
     #[error(transparent)]
     Folder(#[from] KnownFolderError),
-    #[error("the folder of the app is unknown: {0}")]
-    AppFolder(std::io::Error),
     #[error("Windows has no valid date")]
     Clock,
     #[cfg(feature = "fake-camera")]
@@ -94,11 +89,10 @@ fn services(data: PathBuf) -> Result<Services, StartError> {
         None => FsRollStore::new(known_folders::pictures()?.join("OpenFlashback"))
             .with_older(known_folders::documents()?.join("rolls")),
     };
-    let app = app_folder().map_err(StartError::AppFolder)?;
     Ok(Services {
         store: Arc::new(library),
         codec: Arc::new(JpegCodec),
-        filters: filters(&app),
+        filters: filters()?,
         thumbnails: Arc::new(FsThumbnailCache::new(data.join("cache"))),
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),
@@ -115,21 +109,14 @@ fn services(data: PathBuf) -> Result<Services, StartError> {
     })
 }
 
-fn app_folder() -> std::io::Result<PathBuf> {
-    if let Some(folder) = env::var_os(APP_FOLDER_VARIABLE) {
-        return Ok(PathBuf::from(folder));
-    }
-    let mut path = env::current_exe()?;
-    path.pop();
-    Ok(path)
-}
-
-fn filters(app: &Path) -> Arc<dyn FilterStore> {
+/// The user adds them by hand, so they are where people look for files.
+fn filters() -> Result<Arc<dyn FilterStore>, StartError> {
     #[cfg(feature = "fake-camera")]
     if fake::wanted() {
-        return Arc::new(flashback_adapters::fake::FakeFilters);
+        return Ok(Arc::new(flashback_adapters::fake::FakeFilters));
     }
-    Arc::new(FsFilters::new(app.join("filters")))
+    let folder = known_folders::documents()?.join("OpenFlashback");
+    Ok(Arc::new(FsFilters::new(folder.join("filters"))))
 }
 
 /// Trying things without a camera must not change the user's own choices.

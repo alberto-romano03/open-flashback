@@ -125,26 +125,27 @@ fn double_clicking_the_title_bar_toggles_maximize() {
 }
 
 #[test]
-fn the_sunburst_turns_only_while_busy() {
+fn the_sunburst_turns_and_rests() {
     let window = open(440, 720);
-    // The settings have nothing else that moves.
-    window.set_current_section(3);
     let after_a_moment = || {
         std::thread::sleep(Duration::from_millis(60));
         slint::platform::update_timers_and_animations();
         window.window().take_snapshot().unwrap()
     };
-    let start = after_a_moment();
-    assert!(
-        after_a_moment().as_bytes() == start.as_bytes(),
-        "idle means no redraw"
-    );
+    after_a_moment();
+    // The settings have nothing else that moves.
+    window.set_current_section(3);
+    after_a_moment();
+    // It starts slowly, and looks the same after every twelfth of a turn.
+    let turns = || {
+        let start = after_a_moment();
+        (0..8).any(|_| after_a_moment().as_bytes() != start.as_bytes())
+    };
+    assert!(turns(), "another section makes it turn once");
+    std::thread::sleep(Duration::from_millis(1200));
+    assert!(!turns(), "idle means no redraw");
     window.global::<Developing>().set_running(true);
-    let start = after_a_moment();
-    assert!(
-        after_a_moment().as_bytes() != start.as_bytes(),
-        "busy means turning"
-    );
+    assert!(turns(), "busy means turning");
 }
 
 #[test]

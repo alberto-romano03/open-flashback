@@ -34,6 +34,11 @@ impl FolderPicker for TestFolders {
         Ok(self.0.is_dir().then(|| self.0.clone()))
     }
 
+    fn pick_filter(&self, _title: &str) -> Result<Option<PathBuf>, ShareError> {
+        let note = self.0.with_file_name("picked.txt");
+        Ok(fs::read_to_string(note).ok().map(PathBuf::from))
+    }
+
     /// Leaves a note instead of opening a window.
     fn show(&self, folder: &Path) -> Result<(), ShareError> {
         let note = self.0.with_file_name("shown.txt");
@@ -63,8 +68,13 @@ impl ShareSheet for TestShareSheet {
 struct TestTrash;
 
 impl Trash for TestTrash {
-    fn discard(&self, folder: &Path) -> Result<(), TrashError> {
-        fs::remove_dir_all(folder).map_err(|error| TrashError::Failed(error.to_string()))
+    fn discard(&self, path: &Path) -> Result<(), TrashError> {
+        let removed = if path.is_dir() {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        };
+        removed.map_err(|error| TrashError::Failed(error.to_string()))
     }
 }
 

@@ -1,0 +1,19 @@
+import { Reveal } from "../state.slint";
+
+// The old colours, until the circle of the new ones has covered them.
+export component OldColours inherits Image {
+    property <duration> now: animation-tick();
+
+    accessible-role: none;
+    source: Reveal.picture;
+    image-fit: fill;
+    changed now => {
+        Reveal.step();
+    }
+    changed width => {
+        Reveal.end();
+    }
+    changed height => {
+        Reveal.end();
+    }
+}

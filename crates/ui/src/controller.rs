@@ -17,13 +17,15 @@ use slint::{ComponentHandle, Model as _, ModelRc, SharedString, Timer, TimerMode
 
 use crate::album::Album;
 use crate::camera::CameraPages;
+use crate::darkroom::{self, Darkroom};
+use crate::filter_form::Form;
 use crate::rows::{CardRows, PhotoRows, as_int, tiles};
 use crate::sharing::Sharing;
 use crate::texts;
 use crate::viewer::PhotoViewer;
 use crate::{
-    AppWindow, Developing, Exporting, FilmCard, Library, Picker, Preferences, Roll, Shell, Texts,
-    Theme, Viewer,
+    AppWindow, Developing, Exporting, FilmCard, FilterForm, Library, Picker, Preferences, Roll,
+    Shell, Texts, Theme, Viewer,
 };
 
 /// Memory for small pictures: about two screens full of tiles.
@@ -100,6 +102,19 @@ pub fn connect(window: &AppWindow, services: &Services) {
             }
         }
     });
+    preferences.on_show_filter_folder({
+        let app = app.clone();
+        move || app.send(Command::ShowFilterFolder)
+    });
+    preferences.on_choose_filter_folder({
+        let (window, app) = (window.as_weak(), app.clone());
+        move || {
+            if let Some(window) = window.upgrade() {
+                let title = window.global::<Texts>().invoke_find_filters_in();
+                app.send(Command::ChooseFilterFolder(title.into()));
+            }
+        }
+    });
     let reminder = window.global::<Texts>().invoke_roll_ready();
     app.send(Command::SetReminderText(reminder.into()));
 
@@ -119,6 +134,10 @@ pub fn connect(window: &AppWindow, services: &Services) {
             }
         }
     });
+    let form = Form::connect(window, album.clone(), {
+        let app = app.clone();
+        move |command| app.send(command)
+    });
     let controller = Rc::new(Controller {
         window: window.as_weak(),
         app,
@@ -132,6 +151,10 @@ pub fn connect(window: &AppWindow, services: &Services) {
         album,
         version,
         open,
+        films: RefCell::new(Film::ALL.to_vec()),
+        card: Cell::new(0.0),
+        form,
+        darkroom: RefCell::default(),
         sharing,
         share_sheet: services.share_sheet.clone(),
         resize: Timer::default(),
@@ -170,6 +193,7 @@ fn settings_of(window: &AppWindow) -> Settings {
         date_stamp: preferences.get_date_stamp(),
         // The engine knows them, and keeps them.
         photo_folders: Vec::new(),
+        filter_folder: None,
     }
 }
 
@@ -188,6 +212,12 @@ struct Controller {
     /// Goes up when photo files were replaced.
     version: Rc<Cell<u32>>,
     open: Rc<RefCell<Option<RollDetails>>>,
+    /// All films to choose from.
+    films: RefCell<Vec<Film>>,
+    /// Side of a film in the picker.
+    card: Cell<f32>,
+    form: Rc<Form>,
+    darkroom: RefCell<Darkroom>,
     sharing: Rc<Sharing>,
     share_sheet: Arc<dyn ShareSheet>,
     resize: Timer,
@@ -250,6 +280,14 @@ impl Controller {
             this.app.send(Command::CancelExport);
             this.with(|window| window.global::<Exporting>().set_cancelling(true));
         }));
+        window.global::<Developing>().on_draw({
+            let this = Rc::downgrade(self);
+            move |width, height, round| {
+                if let Some(this) = this.upgrade() {
+                    this.draw_darkroom((width, height), round);
+                }
+            }
+        });
         window.global::<Developing>().on_cancel(self.call(|this| {
             this.app.send(Command::CancelDeveloping);
             this.with(|window| window.global::<Developing>().set_cancelling(true));
@@ -278,11 +316,32 @@ impl Controller {
         }));
         picker.on_resized({
             let this = self.clone();
-            move |card| this.load_samples(card)
+            move |card| {
+                this.card.set(card);
+                this.load_samples();
+            }
         });
+        picker.on_refresh(self.call(|this| this.app.send(Command::ListFilms)));
         picker.on_confirm({
             let this = self.clone();
             move |index| this.redevelop(usize::try_from(index).unwrap_or_default())
+        });
+        let form = window.global::<FilterForm>();
+        form.on_edit({
+            let this = self.clone();
+            move |index| {
+                if let Some(film) = this.film(index) {
+                    this.app.send(Command::EditFilter(film.key().to_owned()));
+                }
+            }
+        });
+        form.on_ask_to_remove({
+            let this = self.clone();
+            move |index| {
+                if let Some(film) = this.film(index) {
+                    this.form.ask_to_remove(film.key().to_owned(), film.label());
+                }
+            }
         });
     }
 
@@ -358,7 +417,9 @@ impl Controller {
                 developing.set_done(as_int(done));
                 developing.set_total(as_int(total));
                 if !developing.get_running() {
+                    *self.darkroom.borrow_mut() = Darkroom::default();
                     developing.set_cancelling(false);
+                    developing.set_ending(false);
                     developing.set_running(true);
                 }
             }),
@@ -395,6 +456,22 @@ impl Controller {
                 let folder = slint::format!("{}", folder.display());
                 window.global::<Preferences>().set_photo_folder(folder);
             }),
+            Event::FilterFolder(folder) => {
+                // The samples of the film looks may be different now.
+                self.version.set(self.version.get().wrapping_add(1));
+                self.album.clear();
+                self.gallery.reset();
+                self.with(|window| {
+                    let folder = slint::format!("{}", folder.display());
+                    window.global::<Preferences>().set_filter_folder(folder);
+                });
+            }
+            Event::Films(films) => self.show_films(films),
+            Event::Filter(draft) => self.form.open(draft),
+            Event::FilterSaved(key) => {
+                self.form.close();
+                self.select_film(&key);
+            }
             Event::Notice(notice) => self.notify(|texts| texts::notice(texts, &notice)),
         }
     }
@@ -450,6 +527,7 @@ impl Controller {
         self.with(|window| {
             let roll = window.global::<Roll>();
             roll.set_title((&details.title).into());
+            roll.set_film(details.developed_with.as_deref().unwrap_or_default().into());
             roll.set_count(as_int(details.photos.len()));
             self.photos.set(details.photos.clone());
             self.sharing.set_photos(&details.photos);
@@ -530,73 +608,150 @@ impl Controller {
         self.viewer.open(roll.title.clone(), paths, before);
     }
 
+    fn film(&self, index: i32) -> Option<Film> {
+        let index = usize::try_from(index).ok()?;
+        self.films.borrow().get(index).cloned()
+    }
+
     fn choose_film(&self) {
-        let film = self.open.borrow().as_ref().and_then(|roll| roll.film);
-        let current = Film::ALL
-            .iter()
-            .position(|other| Some(*other) == film)
-            .unwrap_or_default();
+        // There may be new files since the last time.
+        self.album.forget_films();
+        self.app.send(Command::ListFilms);
         self.with(|window| {
             let picker = window.global::<Picker>();
-            picker.set_current(as_int(current));
+            picker.set_current(0);
             picker.set_open(true);
+        });
+        let film = self
+            .open
+            .borrow()
+            .as_ref()
+            .and_then(|roll| roll.film.clone());
+        if let Some(film) = film {
+            self.select_film(film.key());
+        }
+    }
+
+    fn select_film(&self, key: &str) {
+        let place = self
+            .films
+            .borrow()
+            .iter()
+            .position(|film| film.key() == key);
+        if let Some(place) = place {
+            self.with(|window| window.global::<Picker>().set_current(as_int(place)));
+        }
+    }
+
+    /// Filters were added, changed or removed.
+    fn show_films(&self, films: Vec<Film>) {
+        self.with(|window| {
+            let picker = window.global::<Picker>();
+            let before = self.film(picker.get_current());
+            let last = as_int(films.len().saturating_sub(1));
+            self.films.replace(films);
+            if picker.get_open() {
+                self.load_samples();
+                // Without it, its neighbour.
+                picker.set_current(picker.get_current().min(last));
+                if let Some(film) = before {
+                    self.select_film(film.key());
+                }
+            }
         });
     }
 
-    fn load_samples(&self, card: f32) {
-        let shape = Shape::Square(self.pixels(card));
+    fn load_samples(&self) {
+        let shape = Shape::Square(self.pixels(self.card.get()));
+        let all = self.films.borrow();
         let samples = tiles(
             &self.album,
-            Film::ALL.into_iter().map(|film| {
-                (
-                    Some(Request {
-                        source: Source::Sample(film),
-                        shape,
-                    }),
-                    false,
-                )
+            all.iter().map(|film| {
+                let source = Source::Sample(film.clone());
+                (Some(Request { source, shape }), false)
             }),
         );
-        let films = Rc::new(VecModel::default());
-        for (index, film) in Film::ALL.into_iter().enumerate() {
+        let films = VecModel::default();
+        for (index, film) in all.iter().enumerate() {
+            let details = match film {
+                Film::Own(own) => Some(&own.filter().details),
+                _ => None,
+            };
             films.push(FilmCard {
                 label: film.label().into(),
-                built_in: film == Film::Sample,
+                built_in: *film == Film::Sample,
                 file: texts::filter_file(film),
+                own: details.is_some(),
+                description: details.map_or("", |details| &details.description).into(),
+                author: details.map_or("", |details| &details.author).into(),
                 samples: samples.clone(),
                 index: as_int(index),
             });
         }
-        self.with(|window| window.global::<Picker>().set_films(ModelRc::from(films)));
+        self.with(|window| window.global::<Picker>().set_films(ModelRc::new(films)));
     }
 
     fn redevelop(&self, index: usize) {
         self.with(|window| window.global::<Picker>().set_open(false));
-        let open = self.open.borrow();
-        if let (Some(roll), Some(film)) = (open.as_ref(), Film::ALL.get(index)) {
-            self.app
-                .send(Command::Develop(roll.id.clone(), Some(*film)));
+        let film = self.films.borrow().get(index).cloned();
+        if let (Some(roll), Some(film)) = (self.open.borrow().as_ref(), film) {
+            self.app.send(Command::Develop(roll.id.clone(), Some(film)));
         }
     }
 
-    fn developed(&self, id: RollId, outcome: Outcome) {
+    fn draw_darkroom(&self, (width, height): (f32, f32), round: f32) {
         self.with(|window| {
-            window.global::<Developing>().set_running(false);
+            let developing = window.global::<Developing>();
+            let act = if developing.get_ending() {
+                darkroom::Act::Ready
+            } else if developing.get_cancelling() {
+                darkroom::Act::Cancelling
+            } else {
+                darkroom::Act::Developing
+            };
+            let look = window.global::<Theme>().get_look();
+            let palette = darkroom::Palette {
+                accent: look.accent,
+                body: look.body,
+                strap: look.strap,
+            };
+            let progress = developing.get_done() as f32 / developing.get_total().max(1) as f32;
+            let scale = window.window().scale_factor();
+            let picture = self.darkroom.borrow_mut().draw(
+                (width * scale, height * scale),
+                round * scale,
+                act,
+                progress,
+                &palette,
+            );
+            if let Some(picture) = picture {
+                developing.set_picture(picture);
+            }
+        });
+    }
+
+    fn developed(&self, id: RollId, outcome: Outcome) {
+        let ready = matches!(outcome, Outcome::Done(_) | Outcome::DoneWithSample(_));
+        self.with(|window| {
+            let developing = window.global::<Developing>();
+            // Before the other, so that the animation goes on.
+            developing.set_ending(ready);
+            developing.set_running(false);
         });
         let open = self
             .open
             .borrow()
             .as_ref()
             .is_some_and(|roll| roll.id == id);
+        let sample = matches!(outcome, Outcome::DoneWithSample(_));
         match outcome {
             Outcome::Done(film) | Outcome::DoneWithSample(film) => {
                 self.version.set(self.version.get().wrapping_add(1));
                 self.album.clear();
                 self.gallery.reset();
-                let sample = outcome == Outcome::DoneWithSample(film);
                 if sample {
                     self.notify(|texts| {
-                        let file = texts::filter_file(film);
+                        let file = texts::filter_file(&film);
                         texts.invoke_developed_with_sample(film.label().into(), file)
                     });
                 } else if open {

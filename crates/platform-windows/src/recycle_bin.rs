@@ -19,23 +19,23 @@ use windows::core::HSTRING;
 pub struct RecycleBin;
 
 impl Trash for RecycleBin {
-    fn discard(&self, folder: &Path) -> Result<(), TrashError> {
+    fn discard(&self, path: &Path) -> Result<(), TrashError> {
         // The shell needs a thread set up in its own way, so it gets a new one.
-        thread::scope(|scope| scope.spawn(|| recycle(folder)).join())
+        thread::scope(|scope| scope.spawn(|| recycle(path)).join())
             .unwrap_or_else(|_| Err(TrashError::Failed("unexpected error".to_owned())))
     }
 }
 
 /// Must run on a thread that does not use COM yet.
 #[allow(unsafe_code)]
-fn recycle(folder: &Path) -> Result<(), TrashError> {
+fn recycle(path: &Path) -> Result<(), TrashError> {
     // SAFETY: COM is started first and stopped last on this thread, and every
     // COM object is gone before that, because `delete` owns them.
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)
             .ok()
             .map_err(failed)?;
-        let result = delete(folder);
+        let result = delete(path);
         CoUninitialize();
         result
     }
@@ -45,7 +45,7 @@ fn recycle(folder: &Path) -> Result<(), TrashError> {
 ///
 /// COM must be running on this thread.
 #[allow(unsafe_code)]
-unsafe fn delete(folder: &Path) -> Result<(), TrashError> {
+unsafe fn delete(path: &Path) -> Result<(), TrashError> {
     // SAFETY: the caller started COM, and all arguments outlive the calls.
     unsafe {
         let operation: IFileOperation =
@@ -63,7 +63,7 @@ unsafe fn delete(folder: &Path) -> Result<(), TrashError> {
             )
             .map_err(failed)?;
         let item: IShellItem =
-            SHCreateItemFromParsingName(&HSTRING::from(folder), None).map_err(failed)?;
+            SHCreateItemFromParsingName(&HSTRING::from(path), None).map_err(failed)?;
         operation.DeleteItem(&item, None).map_err(failed)?;
         operation.PerformOperations().map_err(failed)?;
         if operation

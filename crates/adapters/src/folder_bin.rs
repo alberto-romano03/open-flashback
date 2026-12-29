@@ -17,35 +17,59 @@ use flashback_ports::trash::{Trash, TrashError};
 const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 pub struct FolderBin {
-    folder: PathBuf,
+    /// Never empty.
+    folders: Vec<PathBuf>,
     clock: Arc<dyn Clock>,
 }
 
 impl FolderBin {
     /// `folder` must be on the same storage as what will be deleted.
     pub fn new(folder: PathBuf, clock: Arc<dyn Clock>) -> Self {
-        Self { folder, clock }
+        Self {
+            folders: vec![folder],
+            clock,
+        }
+    }
+
+    /// Uses another folder for what is beside it, which may be on another
+    /// storage.
+    #[must_use]
+    pub fn with_other(mut self, folder: PathBuf) -> Self {
+        self.folders.push(folder);
+        self
+    }
+
+    fn folder_for(&self, path: &Path) -> &Path {
+        let beside = |folder: &&PathBuf| folder.parent().is_some_and(|all| path.starts_with(all));
+        let folder = self.folders.iter().find(beside);
+        folder.unwrap_or(&self.folders[0])
     }
 
     /// Erases what was deleted more than 30 days before `now`. Leaves alone
     /// what this bin did not create.
     pub fn erase_old(&self, now: SystemTime) -> io::Result<()> {
-        let days = match fs::read_dir(&self.folder) {
-            Ok(days) => days,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => return Err(error),
-        };
-        for day in days {
-            let day = day?;
-            // Unlike `metadata` of a path, this does not follow links.
-            let about = day.metadata()?;
-            let age = now.duration_since(about.modified()?).unwrap_or_default();
-            if about.is_dir() && day.file_name().to_str().is_some_and(is_day) && age > KEPT {
-                fs::remove_dir_all(day.path())?;
-            }
-        }
-        Ok(())
+        self.folders
+            .iter()
+            .try_for_each(|folder| erase_old(folder, now))
     }
+}
+
+fn erase_old(folder: &Path, now: SystemTime) -> io::Result<()> {
+    let days = match fs::read_dir(folder) {
+        Ok(days) => days,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    for day in days {
+        let day = day?;
+        // Unlike `metadata` of a path, this does not follow links.
+        let about = day.metadata()?;
+        let age = now.duration_since(about.modified()?).unwrap_or_default();
+        if about.is_dir() && day.file_name().to_str().is_some_and(is_day) && age > KEPT {
+            fs::remove_dir_all(day.path())?;
+        }
+    }
+    Ok(())
 }
 
 /// True for names like `2026-08-12`.
@@ -68,7 +92,9 @@ impl Trash for FolderBin {
             .and_then(|name| name.to_str())
             .ok_or_else(|| TrashError::Failed("it has no name".to_owned()))?;
         let (year, month, day) = self.clock.local().date();
-        let folder = self.folder.join(format!("{year:04}-{month:02}-{day:02}"));
+        let folder = self
+            .folder_for(path)
+            .join(format!("{year:04}-{month:02}-{day:02}"));
         fs::create_dir_all(&folder).map_err(failed)?;
         let mut place = folder.join(name);
         let mut number = 2;
@@ -141,5 +167,22 @@ mod tests {
             .collect();
         left.sort();
         assert_eq!(left, ["2026-01-01", "Mine"], "not made by the bin");
+    }
+
+    #[test]
+    fn stays_on_the_same_storage() {
+        let temp = tempfile::tempdir().unwrap();
+        let [first, second] = ["first", "second"].map(|name| temp.path().join(name));
+        let bin = FolderBin::new(first.join("Deleted"), Arc::new(Noon));
+        let bin = bin.with_other(second.join("Deleted"));
+        for storage in [&first, &second] {
+            fs::create_dir_all(storage.join("roll")).unwrap();
+            bin.discard(&storage.join("roll")).unwrap();
+            assert!(storage.join("Deleted/2026-08-12/roll").exists());
+        }
+        let later = SystemTime::now() + 2 * KEPT;
+        bin.erase_old(later).unwrap();
+        assert!(!first.join("Deleted/2026-08-12").exists());
+        assert!(!second.join("Deleted/2026-08-12").exists());
     }
 }

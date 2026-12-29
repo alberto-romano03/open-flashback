@@ -15,7 +15,7 @@ use windows::Win32::System::Com::{
 use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
     FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog,
-    IFileOpenDialog, SIGDN_FILESYSPATH,
+    FileSaveDialog, IFileDialog, SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
 use windows::core::{HSTRING, w};
@@ -29,6 +29,10 @@ impl FolderPicker for WindowsFolderPicker {
 
     fn pick_filter(&self, title: &str) -> Result<Option<PathBuf>, ShareError> {
         pick(title, Wanted::Filter)
+    }
+
+    fn save_filter(&self, title: &str, name: &str) -> Result<Option<PathBuf>, ShareError> {
+        pick(title, Wanted::NewFilter(name))
     }
 
     fn show(&self, folder: &Path) -> Result<(), ShareError> {
@@ -45,15 +49,18 @@ impl FolderPicker for WindowsFolderPicker {
 }
 
 #[derive(Clone, Copy)]
-enum Wanted {
+enum Wanted<'a> {
     Folder,
     /// A picture with colours.
     Filter,
+    /// A place for one, with this name as the suggestion. Windows asks before
+    /// it replaces a file.
+    NewFilter(&'a str),
 }
 
 /// Must run on a thread of its own, because it starts COM there.
 #[allow(unsafe_code)]
-fn pick(title: &str, wanted: Wanted) -> Result<Option<PathBuf>, ShareError> {
+fn pick(title: &str, wanted: Wanted<'_>) -> Result<Option<PathBuf>, ShareError> {
     // SAFETY: COM is started first and stopped last on this thread, and
     // every COM object is gone before that, because `ask` owns them.
     let result = unsafe {
@@ -91,11 +98,15 @@ fn own_window() -> Option<HWND> {
 ///
 /// COM must be running on this thread.
 #[allow(unsafe_code)]
-unsafe fn ask(title: &str, wanted: Wanted) -> windows::core::Result<PathBuf> {
+unsafe fn ask(title: &str, wanted: Wanted<'_>) -> windows::core::Result<PathBuf> {
     // SAFETY: the caller started COM, and all arguments outlive the calls.
     // The path is copied before it is released, once.
     unsafe {
-        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL)?;
+        let kind = match wanted {
+            Wanted::Folder | Wanted::Filter => &FileOpenDialog,
+            Wanted::NewFilter(_) => &FileSaveDialog,
+        };
+        let dialog: IFileDialog = CoCreateInstance(kind, None, CLSCTX_ALL)?;
         let options = dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
         match wanted {
             Wanted::Folder => dialog.SetOptions(options | FOS_PICKFOLDERS)?,
@@ -105,6 +116,15 @@ unsafe fn ask(title: &str, wanted: Wanted) -> windows::core::Result<PathBuf> {
                     pszName: w!("PNG"),
                     pszSpec: w!("*.png;*.lut"),
                 }])?;
+            }
+            Wanted::NewFilter(name) => {
+                dialog.SetOptions(options)?;
+                dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
+                    pszName: w!("PNG"),
+                    pszSpec: w!("*.png"),
+                }])?;
+                dialog.SetDefaultExtension(w!("png"))?;
+                dialog.SetFileName(&HSTRING::from(name))?;
             }
         }
         dialog.SetTitle(&HSTRING::from(title))?;

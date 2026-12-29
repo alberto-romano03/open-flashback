@@ -54,6 +54,12 @@ pub enum Notice {
     /// The user has a new film with this name.
     FilterAdded(String),
     FilterGone,
+    /// A filter was written to this file.
+    FilterExported {
+        file: PathBuf,
+        /// It has effects, which are not part of the file.
+        without_effects: bool,
+    },
     Failed(Task, Problem),
 }
 
@@ -73,6 +79,7 @@ pub enum Task {
     OpenFilter,
     SaveFilter,
     RemoveFilter,
+    ExportFilter,
     Export,
     Share,
     Notify,
@@ -229,6 +236,16 @@ impl From<&FileError> for Problem {
     }
 }
 
+impl From<&LookError> for Problem {
+    fn from(error: &LookError) -> Self {
+        match error {
+            LookError::Missing(film) => Self::FilterMissing(film.clone()),
+            LookError::Unusable(film) => Self::FilterUnusable(film.clone()),
+            LookError::Unreadable { .. } => Self::Other(error.to_string()),
+        }
+    }
+}
+
 impl From<&DevelopError> for Problem {
     fn from(error: &DevelopError) -> Self {
         match error {
@@ -239,11 +256,7 @@ impl From<&DevelopError> for Problem {
                 reason: source.to_string(),
             },
             DevelopError::Store(error) => error.into(),
-            DevelopError::Look(LookError::Missing(film)) => Self::FilterMissing(film.clone()),
-            DevelopError::Look(LookError::Unusable(film)) => Self::FilterUnusable(film.clone()),
-            DevelopError::Look(error @ LookError::Unreadable { .. }) => {
-                Self::Other(error.to_string())
-            }
+            DevelopError::Look(error) => error.into(),
             DevelopError::Stamp(error) => Self::Other(error.to_string()),
             DevelopError::Cancelled | DevelopError::Crashed => Self::Stopped,
         }

@@ -31,6 +31,7 @@ Leave "Delete from camera after" switched off until you have checked that your p
 - Can delete the photos from the camera afterwards. If one photo did not arrive, none are deleted.
 - Develops rolls with one built-in look, and with six more films if you [add their filters](#film-filters).
 - Takes your own filters too: put a PNG into the filter folder, or use **Add new filter** in the app.
+- Makes new filters from your photos, with sliders for light and colour and effects such as grain, and exports them as PNG.
 - Changes the film of a roll at any time. The original files are never altered.
 - Can print the month and year on photos, and can make new rolls wait 24 hours before they can be developed.
 - Shows photos full screen with zoom, and exports a roll to a folder, with the originals in a zip file if you want them.
@@ -100,6 +101,9 @@ Every other filter in the folder becomes a film of its own, named after its file
 film and in the settings, copies a PNG into the folder and asks for a name, a description, the author, the strength and whether the
 photos should be black and white. The app keeps these details in a small `.json` file next to the picture, which you can also write
 yourself. [FILTERS.md](docs/FILTERS.md) describes both files.
+
+To make a filter yourself, choose **Create filter** in the Lab or below an open photo. Start from a film, move the sliders until you
+like the photo, then save the filter under a name of your own or export it as a PNG file.
 
 ## Files and privacy
 

@@ -65,7 +65,7 @@ export struct FilmCard {
     index: int,
 }
 
-export enum DialogKind { none, delete-roll, discard-roll, rename-roll, export-roll, not-owner, share-key, new-key, camera-info, about, edit-filter, remove-filter }
+export enum DialogKind { none, delete-roll, discard-roll, rename-roll, export-roll, not-owner, share-key, new-key, camera-info, about, edit-filter, remove-filter, discard-filter }
 
 export struct InfoField {
     label: string,
@@ -320,6 +320,8 @@ export global Picker {
 export global FilterForm {
     // It is there already, so only its details can change.
     in property <bool> editing;
+    // It comes from the editor, which has everything except its name.
+    in property <bool> made-here;
     // The name of the chosen file; empty before.
     in property <string> file;
     // What the filter does to the scene.
@@ -343,6 +345,66 @@ export global FilterForm {
     callback save();
 }
 
+// Photos to choose from, or the title above them.
+export struct PhotoRow {
+    heading: string,
+    note: string,
+    tiles: [Tile],
+    // -1 for the photo that comes with the app.
+    roll: int,
+    first: int,
+}
+
+// Makes a filter by changing the colours of a photo.
+export global Editor {
+    in property <bool> open;
+    in property <string> title;
+    in property <TileState> state;
+    // The photo with and without the filter.
+    in property <image> picture;
+    in property <image> original;
+
+    // The films to start from. The first one is none.
+    in property <[string]> start-names;
+    in property <[Tile]> start-samples;
+    in property <int> start;
+
+    // From -100 to 100: exposure, contrast, highlights, shadows, black point.
+    in property <[int]> light;
+    // Saturation, temperature, tint.
+    in property <[int]> colour;
+    // Bloom, fringes, vignette.
+    in property <[bool]> lens;
+    // Halation, grain.
+    in property <[bool]> film;
+    in-out property <bool> black-and-white;
+    // In percent.
+    in-out property <int> strength: 100;
+    // Something is not in its neutral place.
+    in property <bool> adjustable;
+
+    // The list of photos is on top.
+    in property <bool> choosing;
+    in property <bool> photos-loading;
+    in property <[PhotoRow]> photo-rows;
+    in property <length> tile-size: 100px;
+
+    // With a photo of the user's choice.
+    callback create();
+    callback resized(width: length, height: length);
+    callback adjusted();
+    callback pick-start(index: int);
+    callback reset();
+    callback save();
+    callback export();
+    // Goes back, and asks first if something would be lost.
+    callback leave();
+    callback close();
+    callback choose-photo();
+    callback chooser-resized(width: length);
+    callback pick-photo(roll: int, index: int);
+}
+
 export global Viewer {
     in property <bool> open;
     in property <string> title;
@@ -363,7 +425,11 @@ export global Viewer {
     in property <float> detail-width;
     in property <float> detail-height;
 
+    // There is an original, which a filter needs.
+    in property <bool> can-create-filter;
+
     callback close();
+    callback create-filter();
     callback resized(width: length, height: length);
     callback step(by: int);
     callback look-at(left: float, top: float, width: float, height: float);

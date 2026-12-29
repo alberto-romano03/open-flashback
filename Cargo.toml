@@ -103,6 +103,71 @@ trim-paths = "all"
 [profile.release.package.flashback-ui]
 opt-level = "s"
 
+# The same for libraries that neither draw nor change photos: window, screen
+# readers, icons, network and log.
+[profile.release.package.accesskit]
+opt-level = "s"
+
+[profile.release.package.accesskit_consumer]
+opt-level = "s"
+
+[profile.release.package.accesskit_windows]
+opt-level = "s"
+
+[profile.release.package.accesskit_winit]
+opt-level = "s"
+
+[profile.release.package.arboard]
+opt-level = "s"
+
+[profile.release.package.httparse]
+opt-level = "s"
+
+[profile.release.package.i-slint-backend-winit]
+opt-level = "s"
+
+[profile.release.package.kurbo]
+opt-level = "s"
+
+[profile.release.package.muda]
+opt-level = "s"
+
+[profile.release.package.pulldown-cmark]
+opt-level = "s"
+
+[profile.release.package.regex-automata]
+opt-level = "s"
+
+[profile.release.package.regex-syntax]
+opt-level = "s"
+
+[profile.release.package.resvg]
+opt-level = "s"
+
+[profile.release.package.roxmltree]
+opt-level = "s"
+
+[profile.release.package.simplecss]
+opt-level = "s"
+
+[profile.release.package.svgtypes]
+opt-level = "s"
+
+[profile.release.package.tracing-subscriber]
+opt-level = "s"
+
+[profile.release.package.ureq]
+opt-level = "s"
+
+[profile.release.package.ureq-proto]
+opt-level = "s"
+
+[profile.release.package.usvg]
+opt-level = "s"
+
+[profile.release.package.winit]
+opt-level = "s"
+
 # Nearly as fast as release, but quick to build again. For trying things out.
 [profile.quick]
 inherits = "release"

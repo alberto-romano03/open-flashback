@@ -1,6 +1,6 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Camera, Developing, DialogKind, Exporting, FilterForm, Library, Owner, Roll, SelfTimer, Shell, Unload } from "../state.slint";
+import { Camera, Developing, DialogKind, Editor, Exporting, FilterForm, Library, Owner, Roll, SelfTimer, Shell, Unload } from "../state.slint";
 import { ButtonKind, PillButton } from "../widgets/button.slint";
 import { ProgressBar } from "../widgets/feedback.slint";
 import { PercentSlider, Switch, TextField } from "../widgets/field.slint";
@@ -558,8 +558,9 @@ export component CameraInfoDialog inherits Dialog {
 // Takes the picture and the details of a filter. Taller than the other dialogs,
 // so its middle scrolls in a low window.
 export component FilterDialog inherits Rectangle {
-    property <string> title: FilterForm.editing ? @tr("Edit filter") : @tr("Add new filter");
-    property <bool> ready: FilterForm.file != "";
+    property <string> title: FilterForm.editing ? @tr("Edit filter") : FilterForm.made-here ? @tr("Save filter") : @tr("Add new filter");
+    property <bool> ready: FilterForm.file != "" || FilterForm.made-here;
+    property <bool> can-choose: !FilterForm.editing && !FilterForm.made-here;
     property <bool> was-ready;
 
     function save() {
@@ -575,6 +576,7 @@ export component FilterDialog inherits Rectangle {
         root.was-ready = root.ready;
         if (root.ready) {
             name.focus();
+            name.select-all();
         } else {
             choose.focus();
         }
@@ -589,7 +591,7 @@ export component FilterDialog inherits Rectangle {
 
     // In a low window, Tab must not lead to something that is out of sight.
     property <bool> at-start: name.has-focus || choose.has-focus;
-    property <bool> at-end: strength.has-focus || grey.has-focus;
+    property <bool> at-end;
     changed at-start => {
         if (root.at-start) {
             scroll.content-y = 0px;
@@ -652,7 +654,7 @@ export component FilterDialog inherits Rectangle {
                             spacing: Theme.space-8;
 
                             Text {
-                                text: root.ready ? FilterForm.file : @tr("A filter is a PNG picture of 512 × 512 pixels. The app copies it to your filter folder.");
+                                text: FilterForm.made-here ? @tr("Give it a name") : root.ready ? FilterForm.file : @tr("A filter is a PNG picture of 512 × 512 pixels. The app copies it to your filter folder.");
                                 color: root.ready ? Theme.text : Theme.text-secondary;
                                 font-size: root.ready ? Theme.size-body : Theme.size-label;
                                 font-weight: root.ready ? 600 : 400;
@@ -671,13 +673,13 @@ export component FilterDialog inherits Rectangle {
                                 alignment: start;
 
                                 choose := PillButton {
-                                    visible: !FilterForm.editing;
-                                    enabled: !FilterForm.editing;
+                                    visible: root.can-choose;
+                                    enabled: root.can-choose;
                                     text: @tr("Choose file");
                                     icon: @image-url("../../assets/icons/folder.svg");
                                     kind: root.ready ? ButtonKind.outline : ButtonKind.soft;
                                     in-dialog: true;
-                                    height: FilterForm.editing ? 0px : Theme.button-height;
+                                    height: root.can-choose ? Theme.button-height : 0px;
                                     clicked => {
                                         FilterForm.choose-file();
                                     }
@@ -688,7 +690,7 @@ export component FilterDialog inherits Rectangle {
 
                     name := TextField {
                         label: @tr("Filter name");
-                        placeholder: @tr("As the file is called");
+                        placeholder: FilterForm.made-here ? "" : @tr("As the file is called");
                         in-dialog: true;
                         text <=> FilterForm.filter-name;
                         accepted => {
@@ -716,22 +718,34 @@ export component FilterDialog inherits Rectangle {
                         }
                     }
 
-                    strength := PercentSlider {
-                        label: @tr("Strength");
-                        value <=> FilterForm.strength;
-                        moved => {
-                            FilterForm.adjusted();
-                        }
-                    }
+                    // The editor has these.
+                    if !FilterForm.made-here: VerticalLayout {
+                        spacing: Theme.space-12;
 
-                    grey := Switch {
-                        text: @tr("Black and white");
-                        note: @tr("Takes all colour out of the photos.");
-                        in-dialog: true;
-                        checked <=> FilterForm.black-and-white;
-                        clicked => {
-                            FilterForm.black-and-white = !FilterForm.black-and-white;
-                            FilterForm.adjusted();
+                        strength := PercentSlider {
+                            label: @tr("Strength");
+                            value: FilterForm.strength;
+                            moved(value) => {
+                                FilterForm.strength = value;
+                                FilterForm.adjusted();
+                            }
+                            changed has-focus => {
+                                root.at-end = strength.has-focus || grey.has-focus;
+                            }
+                        }
+
+                        grey := Switch {
+                            text: @tr("Black and white");
+                            note: @tr("Takes all colour out of the photos.");
+                            in-dialog: true;
+                            checked <=> FilterForm.black-and-white;
+                            clicked => {
+                                FilterForm.black-and-white = !FilterForm.black-and-white;
+                                FilterForm.adjusted();
+                            }
+                            changed has-focus => {
+                                root.at-end = strength.has-focus || grey.has-focus;
+                            }
                         }
                     }
                 }
@@ -775,6 +789,30 @@ export component RemoveFilterDialog inherits Dialog {
         accepted => {
             Shell.dialog = DialogKind.none;
             FilterForm.remove();
+        }
+    }
+}
+
+// Asks before the editor closes without saving.
+export component DiscardFilterDialog inherits Dialog {
+    title: @tr("Leave without saving?");
+    init => {
+        buttons.focus-cancel();
+    }
+
+    Paragraph {
+        text: @tr("What you changed on this filter will be lost.");
+    }
+
+    buttons := Buttons {
+        accept-text: @tr("Discard");
+        accept-kind: ButtonKind.final-destructive;
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            Shell.dialog = DialogKind.none;
+            Editor.close();
         }
     }
 }

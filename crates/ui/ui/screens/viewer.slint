@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
-import { TileState, Viewer } from "../state.slint";
-import { IconButton } from "../widgets/button.slint";
+import { Editor, Shell, TileState, Viewer } from "../state.slint";
+import { ButtonKind, IconButton, PillButton } from "../widgets/button.slint";
 import { Waiting } from "../widgets/feedback.slint";
 import { TopBar } from "../widgets/top_bar.slint";
 
@@ -17,6 +17,14 @@ export component PhotoViewer inherits Rectangle {
 
     init => {
         keys.focus();
+    }
+
+    // The editor or a dialog had the keys.
+    property <bool> on-top: !Editor.open && !Shell.modal;
+    changed on-top => {
+        if (root.on-top) {
+            keys.focus();
+        }
     }
 
     keys := FocusScope {
@@ -194,6 +202,17 @@ export component PhotoViewer inherits Rectangle {
                     label: @tr("Next photo");
                     clicked => {
                         Viewer.step(1);
+                    }
+                }
+
+                if Viewer.can-create-filter && area.zoom == 1: PillButton {
+                    y: parent.height - self.height - Theme.space-20;
+                    width: self.min-width;
+                    text: @tr("Create filter");
+                    icon: @image-url("../../assets/icons/aperture.svg");
+                    kind: ButtonKind.accent;
+                    clicked => {
+                        Viewer.create-filter();
                     }
                 }
             }

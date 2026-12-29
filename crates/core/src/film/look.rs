@@ -1,23 +1,22 @@
 //! Applies a film to the colours of a photo.
 //!
-//! Each film is a table of 64 × 64 × 64 colours, which the user provides as a
-//! picture. Red and green take the nearest entry, and blue mixes two of them
-//! (see `docs/ARCHITECTURE.md`, "Photos"). All of that depends only on the 6-bit
-//! red and green and the 8-bit blue, so the final colours are worked out once
-//! and developing a pixel is a single lookup.
+//! Each film is a [`Table`] of 64 × 64 × 64 colours, which the user provides as
+//! a picture. Blue mixes two entries. For the films of the camera, red and green
+//! take the nearest one (see `docs/ARCHITECTURE.md`, "Photos"). All of that
+//! depends only on the 6-bit red and green and the 8-bit blue, so the final
+//! colours are worked out once and developing a pixel is a single lookup. The
+//! user's own filters mix the entries for red and green too, because strong
+//! changes would show steps in a clear sky.
 
 use std::hash::{Hash, Hasher};
-use std::io::{self, Cursor, ErrorKind};
+use std::io::{self, ErrorKind};
 use std::sync::Arc;
 
-use flashback_ports::filters::{FilterDetails, FilterStore};
+use flashback_ports::filters::{Effects, FilterDetails, FilterStore};
 
 use super::Film;
+use super::table::{EDGE, Table};
 
-const EDGE: usize = 64;
-/// The tables are pictures of 8 × 8 tiles. Blue selects the tile.
-const TILES: usize = 8;
-const PICTURE: usize = TILES * EDGE;
 const COLOURS: usize = 256 * EDGE * EDGE;
 
 /// Why a film cannot be used.
@@ -37,6 +36,7 @@ pub struct Trial {
     picture: Arc<[u8]>,
     strength: u8,
     grey: bool,
+    effects: Effects,
 }
 
 impl Trial {
@@ -45,6 +45,7 @@ impl Trial {
             picture,
             strength: details.strength.min(100),
             grey: details.black_and_white,
+            effects: details.effects,
         }
     }
 
@@ -57,9 +58,15 @@ impl Trial {
         Arc::ptr_eq(&self.picture, &other.picture)
     }
 
-    fn parts(&self) -> (*const u8, usize, u8, bool) {
+    fn parts(&self) -> (*const u8, usize, u8, bool, Effects) {
         let picture = &self.picture;
-        (picture.as_ptr(), picture.len(), self.strength, self.grey)
+        (
+            picture.as_ptr(),
+            picture.len(),
+            self.strength,
+            self.grey,
+            self.effects,
+        )
     }
 }
 
@@ -81,66 +88,109 @@ impl Hash for Trial {
 
 /// A film that is ready to use. Takes 3 MB, so drop it after developing.
 pub struct Look {
-    /// The nearest entry for each 8-bit red or green.
-    nearest: [u8; 256],
+    /// The entry below each 8-bit red or green, and how close the next one is,
+    /// from 0 to 256.
+    places: [(u8, u16); 256],
     /// Final colours, indexed by blue, green entry, red entry.
-    colours: Box<[[u8; 3]; COLOURS]>,
+    colours: Box<[[u8; 3]]>,
+    /// Mix the entries for red and green.
+    smooth: bool,
     /// How much of the film to use, from 0 to 100.
     strength: u8,
     /// Whether what is left of the photo is grey, like the film.
     grey: bool,
+    effects: Effects,
+}
+
+/// The table of a film as it is in its file, or the one that comes with the app.
+fn open(film: &Film, filters: &dyn FilterStore) -> Result<Table, LookError> {
+    let unreadable = |source| LookError::Unreadable {
+        film: film.clone(),
+        source,
+    };
+    let unusable = || LookError::Unusable(film.clone());
+    if let Film::Own(own) = film {
+        return match filters.read(&own.filter().file) {
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                Err(LookError::Missing(film.clone()))
+            }
+            png => Table::decode(&png.map_err(unreadable)?).ok_or_else(unusable),
+        };
+    }
+    for word in film.filters() {
+        if let Some(png) = filters.find(word).map_err(unreadable)? {
+            return Table::decode(&png).ok_or_else(unusable);
+        }
+    }
+    match film {
+        Film::Sample => Ok(sample()),
+        _ => Err(LookError::Missing(film.clone())),
+    }
+}
+
+/// All colours of a film, as a photo gets them.
+pub fn colours_of(film: &Film, filters: &dyn FilterStore) -> Result<Table, LookError> {
+    let table = open(film, filters)?;
+    Ok(match film {
+        Film::Own(own) => finished(&table, &own.filter().details),
+        _ if film.is_grey() => table.map(|_, colour| grey(colour)),
+        _ if mixes_green(film, &table) => table.map(|_, colour| mix_green(colour)),
+        _ => table,
+    })
+}
+
+/// A table that needs no details any more, except for the effects.
+pub fn finished(table: &Table, details: &FilterDetails) -> Table {
+    if details.strength >= 100 && !details.black_and_white {
+        return table.clone();
+    }
+    let share = f32::from(details.strength.min(100)) / 100.0;
+    table.map(|photo, film| {
+        let (photo, film) = if details.black_and_white {
+            (grey(photo), grey(film))
+        } else {
+            (photo, film)
+        };
+        std::array::from_fn(|c| photo[c] + (film[c] - photo[c]) * share)
+    })
 }
 
 impl Look {
     /// Uses the first filter that there is for this film.
     pub fn load(film: &Film, filters: &dyn FilterStore) -> Result<Self, LookError> {
-        let unreadable = |source| LookError::Unreadable {
-            film: film.clone(),
-            source,
-        };
-        if let Film::Own(own) = film {
-            let filter = own.filter();
-            let png = match filters.read(&filter.file) {
-                Err(error) if error.kind() == ErrorKind::NotFound => {
-                    return Err(LookError::Missing(film.clone()));
-                }
-                png => png.map_err(unreadable)?,
-            };
-            return Self::of_trial(&Trial::new(png.into(), &filter.details))
-                .ok_or_else(|| LookError::Unusable(film.clone()));
-        }
-        for word in film.filters() {
-            if let Some(png) = filters.find(word).map_err(unreadable)? {
-                return decode(&png)
-                    .and_then(|picture| Self::new(film, &picture))
-                    .ok_or_else(|| LookError::Unusable(film.clone()));
-            }
-        }
-        match film {
-            Film::Sample => Self::new(film, &sample()).ok_or(LookError::Unusable(Film::Sample)),
-            _ => Err(LookError::Missing(film.clone())),
-        }
+        let table = open(film, filters)?;
+        Ok(match film {
+            Film::Own(own) => Self::of_table(&table, &own.filter().details),
+            _ => Self::new(film, &table),
+        })
     }
 
     /// `None` if the picture is no filter.
     pub fn of_trial(trial: &Trial) -> Option<Self> {
-        let mut look = Self::build(&decode(&trial.picture)?, trial.grey, false)?;
-        look.strength = trial.strength;
-        Some(look)
-    }
-
-    fn new(film: &Film, picture: &[[u8; 3]]) -> Option<Self> {
-        let mixes_green = *film == Film::Cine && !has_mixed_green(picture);
-        Self::build(picture, film.is_grey(), mixes_green)
-    }
-
-    fn build(picture: &[[u8; 3]], is_grey: bool, mixes_green: bool) -> Option<Self> {
-        let entry = |tile: usize, green: usize, red: usize| -> [f32; 3] {
-            let x = tile % TILES * EDGE + red;
-            let y = tile / TILES * EDGE + green;
-            picture[y * PICTURE + x].map(f32::from)
+        let details = FilterDetails {
+            strength: trial.strength,
+            black_and_white: trial.grey,
+            effects: trial.effects,
+            ..FilterDetails::default()
         };
+        Some(Self::of_table(&Table::decode(&trial.picture)?, &details))
+    }
 
+    /// The look of a user's own filter.
+    pub fn of_table(table: &Table, details: &FilterDetails) -> Self {
+        Self {
+            smooth: true,
+            strength: details.strength.min(100),
+            effects: details.effects,
+            ..Self::build(table, details.black_and_white, false)
+        }
+    }
+
+    fn new(film: &Film, table: &Table) -> Self {
+        Self::build(table, film.is_grey(), mixes_green(film, table))
+    }
+
+    fn build(table: &Table, is_grey: bool, mixes_green: bool) -> Self {
         let mut colours = Vec::with_capacity(COLOURS);
         for blue in 0..=255u8 {
             let position = position(blue);
@@ -149,7 +199,8 @@ impl Look {
             let share = position.fract();
             for green in 0..EDGE {
                 for red in 0..EDGE {
-                    let (low, high) = (entry(below, green, red), entry(above, green, red));
+                    let low = table.entry([red, green, below]);
+                    let high = table.entry([red, green, above]);
                     let mixed = [0, 1, 2].map(|c| low[c] + (high[c] - low[c]) * share);
                     let finished = if is_grey {
                         grey(mixed)
@@ -163,46 +214,69 @@ impl Look {
                 }
             }
         }
-        Some(Self {
-            nearest: std::array::from_fn(|value| (position(value as u8) + 0.5) as u8),
-            colours: colours.try_into().ok()?,
+        Self {
+            places: std::array::from_fn(|value| {
+                let position = position(value as u8);
+                let below = (position as u8).min(EDGE as u8 - 2);
+                (below, ((position - f32::from(below)) * 256.0 + 0.5) as u16)
+            }),
+            colours: colours.into(),
+            smooth: false,
             strength: 100,
             grey: is_grey,
-        })
+            effects: Effects::default(),
+        }
     }
 
-    /// Develops pixels in place. `rgb` holds three bytes per pixel.
+    pub fn effects(&self) -> Effects {
+        self.effects
+    }
+
+    pub fn is_grey(&self) -> bool {
+        self.grey
+    }
+
+    /// Gives pixels the colours of the film. `rgb` holds three bytes for each.
     pub fn apply(&self, rgb: &mut [u8]) {
-        if self.strength < 100 {
-            return self.apply_in_part(rgb);
+        if self.smooth {
+            return self.apply_smoothly(rgb);
         }
+        // The nearest entry for each value.
+        let nearest = self
+            .places
+            .map(|(below, share)| usize::from(below) + usize::from(share >= 128));
         for pixel in rgb.as_chunks_mut::<3>().0 {
             let [red, green, blue] = pixel.map(usize::from);
-            let red = usize::from(self.nearest[red]);
-            let green = usize::from(self.nearest[green]);
-            // The remainder never changes the index; it only shows the
-            // compiler that no bounds check is needed.
-            *pixel = self.colours[((blue * EDGE + green) * EDGE + red) % COLOURS];
+            let (red, green) = (nearest[red], nearest[green]);
+            *pixel = self.colours[(blue * EDGE + green) * EDGE + red];
         }
     }
 
-    /// Mixes the film with the photo itself, which keeps all its shades.
-    fn apply_in_part(&self, rgb: &mut [u8]) {
+    /// Mixes neighbouring entries, and the film with the photo itself.
+    fn apply_smoothly(&self, rgb: &mut [u8]) {
         let strength = u32::from(self.strength);
         for pixel in rgb.as_chunks_mut::<3>().0 {
             let [red, green, blue] = pixel.map(usize::from);
-            let (red, green) = (self.nearest[red], self.nearest[green]);
-            let entry = (blue * EDGE + usize::from(green)) * EDGE + usize::from(red);
-            let film = self.colours[entry % COLOURS];
+            let ((red, right), (green, down)) = (self.places[red], self.places[green]);
+            let (right, down) = (u32::from(right), u32::from(down));
+            let first = (blue * EDGE + usize::from(green)) * EDGE + usize::from(red);
+            let entry = |further: usize| self.colours[first + further];
+            let corners = [entry(0), entry(1), entry(EDGE), entry(EDGE + 1)];
             let photo = if self.grey {
                 grey(pixel.map(f32::from)).map(|value| (value + 0.5) as u8)
             } else {
                 *pixel
             };
-            for ((pixel, film), photo) in pixel.iter_mut().zip(film).zip(photo) {
-                let mixed = u32::from(film) * strength + u32::from(photo) * (100 - strength);
+            for (c, value) in pixel.iter_mut().enumerate() {
+                let [a, b, below_a, below_b] = corners.map(|colour| u32::from(colour[c]));
+                let above = a * (256 - right) + b * right;
+                let below = below_a * (256 - right) + below_b * right;
+                // Times 65536.
+                let film = above * (256 - down) + below * down;
+                let mixed = u64::from(film) * u64::from(strength)
+                    + (u64::from(photo[c]) << 16) * u64::from(100 - strength);
                 // Never more than 255.
-                *pixel = ((mixed + 50) / 100) as u8;
+                *value = ((mixed + (50 << 16)) / (100 << 16)) as u8;
             }
         }
     }
@@ -214,7 +288,7 @@ fn position(value: u8) -> f32 {
 }
 
 /// Mono has no colour, also with a filter in colour. Grey stays as it is.
-fn grey([red, green, blue]: [f32; 3]) -> [f32; 3] {
+pub(super) fn grey([red, green, blue]: [f32; 3]) -> [f32; 3] {
     [0.2126 * red + 0.7152 * green + 0.0722 * blue; 3]
 }
 
@@ -223,63 +297,27 @@ fn mix_green([red, green, blue]: [f32; 3]) -> [f32; 3] {
     [red, 0.2 * green + 0.8 * blue, blue]
 }
 
-/// Whether [`mix_green`] is already part of a filter. After it, green and blue
-/// are never further apart than a fifth of the range.
-fn has_mixed_green(picture: &[[u8; 3]]) -> bool {
-    picture
-        .iter()
-        .all(|[_, green, blue]| green.abs_diff(*blue) <= 52)
+/// Whether [`mix_green`] is needed and not yet part of the filter. After it,
+/// green and blue are never further apart than a fifth of the range.
+fn mixes_green(film: &Film, table: &Table) -> bool {
+    let mixed = |[_, green, blue]: &[u8; 3]| green.abs_diff(*blue) <= 52;
+    *film == Film::Cine && !table.colours().iter().all(mixed)
 }
 
 /// The filter that comes with the app: a bit more contrast, teal shadows and
 /// warm lights. It was made up for this app and has no model.
-fn sample() -> Vec<[u8; 3]> {
+fn sample() -> Table {
     const SHADOWS: [f32; 3] = [0.04, 0.11, 0.13];
     const LIGHTS: [f32; 3] = [1.0, 0.94, 0.82];
     const TINT: f32 = 0.28;
-    let colour = |x: usize, y: usize| {
-        let entry = [x % EDGE, y % EDGE, y / EDGE * TILES + x / EDGE];
-        let rgb = entry.map(|value| {
-            let value = value as f32 / (EDGE - 1) as f32;
-            0.6 * value + 0.4 * value * value * (3.0 - 2.0 * value)
-        });
+    Table::new(|colour| {
+        let rgb = colour.map(|value| 0.6 * value + 0.4 * value * value * (3.0 - 2.0 * value));
         let [brightness, ..] = grey(rgb);
         std::array::from_fn(|c| {
             let tone = SHADOWS[c] + (LIGHTS[c] - SHADOWS[c]) * brightness;
-            ((rgb[c] + (tone - rgb[c]) * TINT) * 255.0 + 0.5) as u8
+            rgb[c] + (tone - rgb[c]) * TINT
         })
-    };
-    (0..PICTURE)
-        .flat_map(|y| (0..PICTURE).map(move |x| colour(x, y)))
-        .collect()
-}
-
-fn decode(png: &[u8]) -> Option<Vec<[u8; 3]>> {
-    let mut decoder = png::Decoder::new(Cursor::new(png));
-    decoder.set_transformations(png::Transformations::normalize_to_color8());
-    let mut reader = decoder.read_info().ok()?;
-    let info = reader.info();
-    if (info.width as usize, info.height as usize) != (PICTURE, PICTURE) {
-        return None;
-    }
-    let mut bytes = vec![0; reader.output_buffer_size()?];
-    let colours = reader.next_frame(&mut bytes).ok()?.color_type;
-    let pixels: Vec<_> = match colours {
-        png::ColorType::Rgb => bytes.as_chunks::<3>().0.to_vec(),
-        png::ColorType::Rgba => {
-            let pixels = bytes.as_chunks::<4>().0.iter();
-            pixels
-                .map(|[red, green, blue, _]| [*red, *green, *blue])
-                .collect()
-        }
-        png::ColorType::Grayscale => bytes.iter().map(|grey| [*grey; 3]).collect(),
-        png::ColorType::GrayscaleAlpha => {
-            let pixels = bytes.as_chunks::<2>().0.iter();
-            pixels.map(|[grey, _]| [*grey; 3]).collect()
-        }
-        png::ColorType::Indexed => return None,
-    };
-    (pixels.len() == PICTURE * PICTURE).then_some(pixels)
+    })
 }
 
 #[cfg(test)]
@@ -289,6 +327,9 @@ mod tests {
     use flashback_ports::filters::OwnFilter;
 
     use super::*;
+
+    const TILES: usize = 8;
+    const PICTURE: usize = TILES * EDGE;
 
     struct Folder(Vec<(&'static str, Vec<u8>)>);
 
@@ -312,6 +353,14 @@ mod tests {
         }
 
         fn describe(&self, _: &OwnFilter, _: &FilterDetails) -> io::Result<()> {
+            Err(ErrorKind::Unsupported.into())
+        }
+
+        fn replace(&self, _: &OwnFilter, _: &[u8], _: &FilterDetails) -> io::Result<()> {
+            Err(ErrorKind::Unsupported.into())
+        }
+
+        fn write(&self, _: &Path, _: &[u8]) -> io::Result<()> {
             Err(ErrorKind::Unsupported.into())
         }
 
@@ -360,7 +409,7 @@ mod tests {
     fn reads_every_entry_from_its_place() {
         // Times four, and colours swapped so that a mix-up shows.
         let png = filter(|[red, green, blue]| [blue * 4, red * 4, green * 4]);
-        let look = Look::new(&Film::Classic, &decode(&png).unwrap()).unwrap();
+        let look = Look::new(&Film::Classic, &Table::decode(&png).unwrap());
         assert_eq!(developed(&look, [0, 0, 0]), [0, 0, 0]);
         assert_eq!(developed(&look, [255, 255, 255]), [252, 252, 252]);
         // Entries 10, 20 and 40 of 63.
@@ -415,9 +464,8 @@ mod tests {
         ] {
             let look = Look::new(
                 &Film::Gold,
-                &decode(&encode(kind, PICTURE as u32, &bytes)).unwrap(),
-            )
-            .unwrap();
+                &Table::decode(&encode(kind, PICTURE as u32, &bytes)).unwrap(),
+            );
             assert_eq!(developed(&look, [1, 2, 3]), [9, 9, 9], "{kind:?}");
         }
     }
@@ -426,9 +474,7 @@ mod tests {
     fn leftover_bytes_are_left_alone() {
         let mut bytes = [255; 5];
         let png = filter(|_| [0; 3]);
-        Look::new(&Film::Mono, &decode(&png).unwrap())
-            .unwrap()
-            .apply(&mut bytes);
+        Look::new(&Film::Mono, &Table::decode(&png).unwrap()).apply(&mut bytes);
         assert_eq!(bytes, [0, 0, 0, 255, 255]);
     }
 
@@ -476,6 +522,42 @@ mod tests {
         for strength in [0, 40, 100] {
             let [red, green, blue] = develop(strength, true, [250, 20, 90]);
             assert!(red == green && green == blue, "{strength}");
+        }
+    }
+
+    #[test]
+    fn own_filters_keep_every_shade() {
+        let neutral = Folder(vec![("warm", Table::neutral().encode().unwrap())]);
+        let look = Look::load(&own(100, false), &neutral).unwrap();
+        for shade in 0..=255u8 {
+            let pixel = [shade, 255 - shade, shade / 2];
+            let developed = developed(&look, pixel);
+            let apart = pixel.iter().zip(developed).map(|(a, b)| a.abs_diff(b));
+            assert!(apart.max().unwrap() <= 1, "{pixel:?} {developed:?}");
+        }
+    }
+
+    /// An exported table does the same as the filter with its details.
+    #[test]
+    fn a_finished_table_needs_no_details() {
+        let folder = Folder(vec![(
+            "warm",
+            Table::new(|[red, green, blue]| [red.sqrt(), green, blue * blue])
+                .encode()
+                .unwrap(),
+        )]);
+        for (strength, black_and_white) in [(100, false), (40, false), (100, true), (70, true)] {
+            let film = own(strength, black_and_white);
+            let look = Look::load(&film, &folder).unwrap();
+            let table = colours_of(&film, &folder).unwrap();
+            let finished = Look::of_table(&table, &FilterDetails::default());
+            for pixel in [[0; 3], [255; 3], [200, 90, 30], [20, 130, 240]] {
+                let (a, b) = (developed(&look, pixel), developed(&finished, pixel));
+                assert!(
+                    a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 2),
+                    "{a:?} {b:?}"
+                );
+            }
         }
     }
 

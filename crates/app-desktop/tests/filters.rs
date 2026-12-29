@@ -16,9 +16,10 @@ use std::time::Duration;
 use flashback_adapters::fake::FakeFilters;
 use flashback_adapters::filters_fs::FsFilters;
 use flashback_core::app::{App, Command, Event, FilterDraft, Outcome, RollDetails};
-use flashback_core::film::Film;
+use flashback_core::film::{Film, Look, Table};
 use flashback_core::messages::{Notice, Problem, Task};
-use flashback_ports::filters::FilterStore as _;
+use flashback_core::studio::{Studio, Subject, Wish};
+use flashback_ports::filters::{Adjustments, Effects, FilterDetails, FilterStore as _, Recipe};
 use flashback_ports::library::{RollFolder, RollStore as _};
 use setup::{Setup, setup};
 
@@ -307,4 +308,196 @@ fn other_pictures_are_refused() {
     let Notice::Failed(Task::OpenFilter, Problem::Other(_)) = run.notice() else {
         panic!("a missing file cannot be opened");
     };
+}
+
+fn made(from: Option<&str>, exposure: i8) -> FilterDetails {
+    FilterDetails {
+        name: "Mine".to_owned(),
+        recipe: Some(Recipe {
+            from: from.map(str::to_owned),
+            adjustments: Adjustments {
+                exposure,
+                ..Adjustments::default()
+            },
+        }),
+        ..FilterDetails::default()
+    }
+}
+
+#[test]
+fn a_filter_made_here_can_be_adjusted_again() {
+    let run = start(&["gold.png"]);
+    let make = |film: Option<&str>, details: &FilterDetails| {
+        run.app.send(Command::MakeFilter {
+            film: film.map(str::to_owned),
+            details: details.clone(),
+        });
+        run.draft()
+    };
+    let first = make(None, &made(Some("flashbackgold"), 30));
+    run.app.send(Command::SaveFilter(first.clone()));
+    let film = run.film("Mine");
+    assert!(run.folder.join("Mine.png").exists());
+
+    run.app.send(Command::EditFilter(film.key().to_owned()));
+    let details = run.wait(|event| match event {
+        Event::Recipe { film, details } => {
+            assert_eq!(film, "own:Mine");
+            Some(details)
+        }
+        _ => None,
+    });
+    assert_eq!(details, made(Some("flashbackgold"), 30));
+
+    // Other colours replace the picture, in the same file.
+    let second = make(Some(film.key()), &made(None, -30));
+    assert_ne!(first.picture, second.picture);
+    run.app.send(Command::SaveFilter(second.clone()));
+    run.wait(|event| matches!(event, Event::FilterSaved(_)).then_some(()));
+    let file = fs::read(run.folder.join("Mine.png")).unwrap();
+    assert_eq!(file, *second.picture);
+    assert_eq!(fs::read_dir(&run.folder).unwrap().count(), 3);
+
+    // Somebody puts another picture there. The recipe would undo that.
+    fs::write(run.folder.join("Mine.png"), png()).unwrap();
+    run.app.send(Command::EditFilter(film.key().to_owned()));
+    let draft = run.draft();
+    assert_eq!(*draft.picture, *png());
+
+    // Its film is gone.
+    run.app.send(Command::MakeFilter {
+        film: None,
+        details: made(Some("own:nobody"), 0),
+    });
+    assert_eq!(
+        run.wait(|event| match event {
+            Event::Notice(notice) => Some(notice),
+            _ => None,
+        }),
+        Notice::FilterGone
+    );
+}
+
+#[test]
+fn an_exported_filter_needs_no_details() {
+    let run = start(&[]);
+    let exports = run.setup.folder.path().join("exports");
+    fs::create_dir(&exports).unwrap();
+    let details = FilterDetails {
+        strength: 50,
+        black_and_white: true,
+        effects: Effects {
+            grain: true,
+            ..Effects::default()
+        },
+        ..made(None, 100)
+    };
+    run.app.send(Command::ExportFilter {
+        details: details.clone(),
+        title: String::new(),
+    });
+    let file = exports.join("Mine.png");
+    let exported = Notice::FilterExported {
+        file: file.clone(),
+        without_effects: true,
+    };
+    assert_eq!(run.notice(), exported);
+    let table = Table::decode(&fs::read(file).unwrap()).unwrap();
+    let look = Look::of_table(&table, &FilterDetails::default());
+    let mut pixels = [128, 128, 128, 250, 20, 20];
+    look.apply(&mut pixels);
+    assert!(pixels[0] > 145 && pixels[0] < 215, "{pixels:?}");
+    assert!(pixels[3] == pixels[4] && pixels[4] == pixels[5]);
+}
+
+#[test]
+fn only_developed_photos_can_become_a_filter() {
+    let run = start(&["gold.png"]);
+    let (waiting, done) = (run.setup.add_roll(1, 1), run.setup.add_roll(2, 3));
+    fs::remove_file(run.setup.jpg(&done, 2)).unwrap();
+    run.app
+        .send(Command::Develop(done.clone(), Some(Film::Gold)));
+    run.outcome();
+    run.app.send(Command::ListOriginals);
+    let rolls = run.wait(|event| match event {
+        Event::Originals(rolls) => Some(rolls),
+        _ => None,
+    });
+    assert_eq!(rolls.len(), 1, "not {waiting}");
+    assert_eq!(rolls[0].film, Some(Film::Gold));
+    let photos = [1, 3].map(|number| run.setup.jpg(&done, number));
+    assert_eq!(rolls[0].photos, photos, "the camera's own");
+}
+
+/// What the editor shows is what developing makes.
+#[test]
+fn the_preview_looks_like_the_developed_photo() {
+    let run = start(&["gold.png"]);
+    let id = run.setup.add_roll(1, 1);
+    let details = FilterDetails {
+        strength: 80,
+        effects: Effects {
+            bloom: true,
+            aberration: true,
+            vignette: true,
+            halation: true,
+            grain: true,
+        },
+        ..made(Some("flashbackgold"), 40)
+    };
+    run.app.send(Command::MakeFilter {
+        film: None,
+        details: details.clone(),
+    });
+    run.app.send(Command::SaveFilter(run.draft()));
+    let film = run.film("Mine");
+    run.app.send(Command::Develop(id.clone(), Some(film)));
+    assert!(matches!(run.outcome(), Outcome::Done(_)));
+    let services = &run.setup.services;
+    let store = &run.setup.store;
+    let file = store.file_path(&id, RollFolder::Dev, "1.jpg").unwrap();
+    let developed = services
+        .codec
+        .decode(&fs::read(file).unwrap(), None)
+        .unwrap();
+
+    let (sender, previews) = mpsc::channel();
+    let studio = Studio::start(services, move |_, preview| {
+        let _ = sender.send(preview);
+    });
+    let mut wish = Wish {
+        subject: Subject::File(run.setup.jpg(&id, 1)),
+        space: (developed.width, developed.height),
+        film: Some(Film::Gold),
+        details,
+    };
+    studio.show(wish.clone());
+    let wait = || previews.recv_timeout(Duration::from_secs(20)).unwrap();
+    let preview = wait().unwrap();
+    assert!(preview.photo.is_some());
+    let apart = |a: &[u8], b: &[u8]| {
+        let sum: u32 = a
+            .iter()
+            .zip(b)
+            .map(|(a, b)| u32::from(a.abs_diff(*b)))
+            .sum();
+        f64::from(sum) / a.len() as f64
+    };
+    let difference = apart(&preview.developed.rgb, &developed.rgb);
+    assert!(difference < 4.0, "{difference}");
+    let untouched = apart(&preview.photo.unwrap().rgb, &developed.rgb);
+    assert!(untouched > 3.0 * difference, "{untouched} {difference}");
+
+    // Only the colours are new.
+    wish.details.strength = 0;
+    studio.show(wish.clone());
+    assert!(wait().unwrap().photo.is_none());
+    wish.subject = Subject::Scene;
+    wish.space = (300, 300);
+    studio.show(wish.clone());
+    let preview = wait().unwrap().developed;
+    assert_eq!((preview.width, preview.height), (300, 225));
+    wish.film = Some(Film::Beta);
+    studio.show(wish);
+    assert!(wait().is_err(), "there is no filter for Beta");
 }

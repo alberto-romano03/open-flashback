@@ -6,7 +6,9 @@ use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
-use flashback_ports::filters::{FilterDetails, FilterStore, OwnFilter};
+use flashback_ports::filters::{
+    Adjustments, Effects, FilterDetails, FilterStore, OwnFilter, Recipe,
+};
 use serde_json::{Map, Value};
 
 /// Real filters have less than 1 MB.
@@ -133,7 +135,70 @@ fn read_details(file: &Path) -> FilterDetails {
         // `as` keeps the value between 0 and 255.
         strength: strength.map_or(100, |value| (value.round() as u8).min(100)),
         black_and_white: values.get("blackAndWhite") == Some(&Value::Bool(true)),
+        effects: values.get("effects").map(read_effects).unwrap_or_default(),
+        recipe: values
+            .get("recipe")
+            .and_then(Value::as_object)
+            .map(read_recipe),
     }
+}
+
+/// The names of all effects, in the order in which the app shows them.
+fn effects(effects: &mut Effects) -> [(&'static str, &mut bool); 5] {
+    [
+        ("bloom", &mut effects.bloom),
+        ("aberration", &mut effects.aberration),
+        ("vignette", &mut effects.vignette),
+        ("halation", &mut effects.halation),
+        ("grain", &mut effects.grain),
+    ]
+}
+
+fn read_effects(value: &Value) -> Effects {
+    let names = value.as_array().map(Vec::as_slice).unwrap_or_default();
+    let mut found = Effects::default();
+    for (name, on) in effects(&mut found) {
+        *on = names.iter().any(|value| value == name);
+    }
+    found
+}
+
+fn adjustments(values: &mut Adjustments) -> [(&'static str, &mut i8); 8] {
+    [
+        ("exposure", &mut values.exposure),
+        ("contrast", &mut values.contrast),
+        ("highlights", &mut values.highlights),
+        ("shadows", &mut values.shadows),
+        ("blackPoint", &mut values.black_point),
+        ("saturation", &mut values.saturation),
+        ("temperature", &mut values.temperature),
+        ("tint", &mut values.tint),
+    ]
+}
+
+fn read_recipe(values: &Map<String, Value>) -> Recipe {
+    let mut found = Adjustments::default();
+    for (name, amount) in adjustments(&mut found) {
+        let value = values.get(name).and_then(Value::as_f64).unwrap_or_default();
+        // `as` keeps the value between -128 and 127.
+        *amount = (value.round() as i8).clamp(-100, 100);
+    }
+    Recipe {
+        from: values
+            .get("from")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        adjustments: found,
+    }
+}
+
+fn recipe(recipe: &Recipe) -> Value {
+    let mut values = Map::new();
+    values.insert("from".to_owned(), recipe.from.as_deref().into());
+    for (name, amount) in adjustments(&mut recipe.adjustments.clone()) {
+        values.insert(name.to_owned(), (*amount).into());
+    }
+    Value::Object(values)
 }
 
 /// Keeps what else is in the file.
@@ -151,6 +216,20 @@ fn write_details(file: &Path, details: &FilterDetails) -> io::Result<()> {
         ("blackAndWhite", details.black_and_white.into()),
     ] {
         values.insert(name.to_owned(), value);
+    }
+    // Most filters have none of these.
+    let names: Vec<_> = effects(&mut details.effects.clone())
+        .into_iter()
+        .filter(|(_, on)| **on)
+        .map(|(name, _)| Value::from(name))
+        .collect();
+    if names.is_empty() {
+        values.remove("effects");
+    } else {
+        values.insert("effects".to_owned(), names.into());
+    }
+    if let Some(made) = &details.recipe {
+        values.insert("recipe".to_owned(), recipe(made));
     }
     let temp = file.with_extension("tmp");
     fs::write(&temp, format!("{:#}\n", Value::Object(values)))?;
@@ -239,6 +318,32 @@ impl FilterStore for FsFilters {
         let file =
             file.unwrap_or_else(|| filter.file.with_file_name(format!("{}.json", filter.id)));
         write_details(&file, details)
+    }
+
+    fn replace(
+        &self,
+        filter: &OwnFilter,
+        picture: &[u8],
+        details: &FilterDetails,
+    ) -> io::Result<()> {
+        self.describe(filter, details)?;
+        self.write(&filter.file, picture)
+    }
+
+    fn write(&self, file: &Path, picture: &[u8]) -> io::Result<()> {
+        // Nobody finds half a filter if something goes wrong.
+        let mut temp = file.as_os_str().to_owned();
+        temp.push(".tmp");
+        let temp = PathBuf::from(temp);
+        let written = File::create(&temp).and_then(|mut file| {
+            file.write_all(picture)?;
+            file.sync_all()
+        });
+        let written = written.and_then(|()| fs::rename(&temp, file));
+        if written.is_err() {
+            let _ = fs::remove_file(&temp);
+        }
+        written
     }
 
     fn folder(&self) -> PathBuf {
@@ -356,6 +461,13 @@ mod tests {
             assert_eq!(found.strength, used, "{strength}");
         }
         assert_eq!(details("[1]"), FilterDetails::default());
+        let found = details(
+            r#"{"effects": ["grain", "sparkles", 3], "recipe": {"exposure": 900, "tint": "x"}}"#,
+        );
+        assert!(found.effects.grain && !found.effects.bloom);
+        let recipe = found.recipe.unwrap();
+        assert_eq!((recipe.from, recipe.adjustments.exposure), (None, 100));
+        assert_eq!(recipe.adjustments.tint, 0);
     }
 
     #[test]
@@ -368,6 +480,18 @@ mod tests {
             author: "Me".to_owned(),
             strength: 80,
             black_and_white: true,
+            effects: Effects {
+                grain: true,
+                ..Effects::default()
+            },
+            recipe: Some(Recipe {
+                from: Some("flashbackgold".to_owned()),
+                adjustments: Adjustments {
+                    exposure: -100,
+                    tint: 7,
+                    ..Adjustments::default()
+                },
+            }),
         };
         assert_eq!(filters.add("Gold", b"one", &details).unwrap(), "Gold");
         assert_eq!(filters.add("gold", b"two", &details).unwrap(), "gold 2");
@@ -383,6 +507,15 @@ mod tests {
         filters.describe(&own[1], &details).unwrap();
         assert!(fs::read_to_string(&file).unwrap().contains("CC0"));
         assert_eq!(filters.own(&["gold"]).unwrap()[1].details, details);
+
+        // Editing it again changes the picture too, and leaves nothing behind.
+        filters
+            .replace(&own[1], b"three", &FilterDetails::default())
+            .unwrap();
+        let again = filters.own(&["gold"]).unwrap().remove(1);
+        assert_eq!(filters.read(&again.file).unwrap(), b"three");
+        assert_eq!(again.details.effects, Effects::default());
+        assert_eq!(fs::read_dir(filters.folder()).unwrap().count(), 4);
 
         fs::remove_file(&own[0].file).unwrap();
         assert!(filters.describe(&own[0], &details).is_err());

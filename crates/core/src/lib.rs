@@ -14,5 +14,6 @@ pub mod messages;
 pub mod pictures;
 pub mod protocol;
 pub mod self_timer;
+pub mod studio;
 pub mod token;
 pub mod transfer;

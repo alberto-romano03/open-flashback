@@ -14,13 +14,20 @@ use crate::{AppWindow, TileState, Viewer};
 /// Three photos that fill a large window.
 const ALBUM_LIMIT: usize = 48 * 1024 * 1024;
 
+/// A photo to look at.
+pub(crate) struct Shown {
+    pub(crate) path: PathBuf,
+    /// The camera's own JPEG.
+    pub(crate) original: Option<PathBuf>,
+}
+
 pub(crate) struct PhotoViewer {
     window: Weak<AppWindow>,
     pictures: Rc<Pictures>,
     album: Rc<Album>,
     version: Rc<Cell<u32>>,
     title: RefCell<String>,
-    photos: RefCell<Vec<PathBuf>>,
+    photos: RefCell<Vec<Shown>>,
     index: Cell<usize>,
     /// The space for the photo in screen pixels.
     area: Cell<(u32, u32)>,
@@ -54,7 +61,7 @@ impl PhotoViewer {
         }
     }
 
-    pub(crate) fn open(self: &Rc<Self>, title: String, photos: Vec<PathBuf>, index: usize) {
+    pub(crate) fn open(self: &Rc<Self>, title: String, photos: Vec<Shown>, index: usize) {
         self.title.replace(title);
         self.photos.replace(photos);
         // The size is reported as soon as the viewer is on screen.
@@ -93,6 +100,7 @@ impl PhotoViewer {
         self.with(|viewer| {
             viewer.set_title(self.title.borrow().as_str().into());
             viewer.set_details(format!("{} / {count}", index + 1).into());
+            viewer.set_can_create_filter(self.original().is_some());
             viewer.set_has_previous(index > 0);
             viewer.set_has_next(index + 1 < count);
             viewer.set_picture(Image::default());
@@ -100,6 +108,12 @@ impl PhotoViewer {
             viewer.set_photo_number(viewer.get_photo_number().wrapping_add(1));
         });
         self.load();
+    }
+
+    /// The camera's own JPEG of the photo on screen.
+    pub(crate) fn original(&self) -> Option<PathBuf> {
+        let photos = self.photos.borrow();
+        photos.get(self.index.get())?.original.clone()
     }
 
     /// Loads the photo and its neighbours in the current size.
@@ -129,7 +143,7 @@ impl PhotoViewer {
 
     fn request(&self, index: usize) -> Option<Request> {
         let (width, height) = self.area.get();
-        let path = self.photos.borrow().get(index)?.clone();
+        let path = self.photos.borrow().get(index)?.path.clone();
         (width > 0 && height > 0).then(|| Request {
             source: Source::Photo {
                 path,
@@ -152,8 +166,9 @@ impl PhotoViewer {
 
     /// The user looks at a part of the photo, given in fractions.
     pub(crate) fn look_at(&self, [left, top, width, height]: [f32; 4]) {
-        let Some(path) = self.photos.borrow().get(self.index.get()).cloned() else {
-            return;
+        let path = match self.photos.borrow().get(self.index.get()) {
+            Some(photo) => photo.path.clone(),
+            None => return,
         };
         let (area_width, area_height) = self.area.get();
         let Some(window) = self.window.upgrade() else {
@@ -189,7 +204,7 @@ impl PhotoViewer {
 
     pub(crate) fn deliver_zoom(&self, zoom: &Zoom, picture: &Picture) {
         let photos = self.photos.borrow();
-        if photos.get(self.index.get()) != Some(&zoom.path) {
+        if photos.get(self.index.get()).map(|photo| &photo.path) != Some(&zoom.path) {
             return;
         }
         self.with(|viewer| {

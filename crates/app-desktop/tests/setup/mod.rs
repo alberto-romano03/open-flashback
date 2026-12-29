@@ -39,6 +39,10 @@ impl FolderPicker for TestFolders {
         Ok(fs::read_to_string(note).ok().map(PathBuf::from))
     }
 
+    fn save_filter(&self, _title: &str, name: &str) -> Result<Option<PathBuf>, ShareError> {
+        Ok(self.0.is_dir().then(|| self.0.join(name)))
+    }
+
     /// Leaves a note instead of opening a window.
     fn show(&self, folder: &Path) -> Result<(), ShareError> {
         let note = self.0.with_file_name("shown.txt");

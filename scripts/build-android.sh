@@ -13,6 +13,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 GRADLE=9.6.0
 GRADLE_SHA256=bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01
 BUILD_TOOLS=36.1.0
+PLATFORM=android-36
 LIBRARY=lib/arm64-v8a/libopenflashback_android.so
 
 say() { printf '\n== %s\n' "$*"; }
@@ -24,6 +25,10 @@ done
 command -v cargo-ndk >/dev/null || die 'cargo-ndk is missing'
 tools=$ANDROID_HOME/build-tools/$BUILD_TOOLS
 [ -d "$tools" ] || die "the build tools $BUILD_TOOLS are missing"
+# Slint compiles a little Java. It would look for the platform in
+# ANDROID_PLATFORM, but cargo-ndk puts the oldest supported version there.
+export ANDROID_JAR=$ANDROID_HOME/platforms/$PLATFORM/android.jar ANDROID_BUILD_TOOLS_VERSION=$BUILD_TOOLS
+[ -f "$ANDROID_JAR" ] || die "the platform $PLATFORM is missing"
 
 export GRADLE_USER_HOME=${GRADLE_USER_HOME:-$HOME/.gradle}
 gradle=$GRADLE_USER_HOME/openflashback/gradle-$GRADLE/bin/gradle
@@ -44,7 +49,7 @@ rm -rf "$output/lib" "$output/gradle"
 mkdir -p "$output/lib"
 
 say 'Rust'
-export CARGO_NDK_PLATFORM=26 ANDROID_PLATFORM=android-36 CARGO_INCREMENTAL=0
+export CARGO_NDK_PLATFORM=26 CARGO_INCREMENTAL=0
 cargo ndk -t arm64-v8a -o "$output/lib" build --release --locked -p app-android
 
 say 'APK'

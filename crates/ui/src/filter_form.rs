@@ -10,7 +10,7 @@ use flashback_core::ports::filters::FilterDetails;
 use slint::{ComponentHandle as _, SharedString, Weak};
 
 use crate::album::Album;
-use crate::{AppWindow, DialogKind, FilterForm, Shell, Texts, Tile, TileState};
+use crate::{AppWindow, DialogKind, Editor, FilterForm, Shell, Texts, Tile, TileState};
 
 /// Side of the preview, as in `dialogs.slint`.
 const PREVIEW: f32 = 112.0;
@@ -96,11 +96,16 @@ impl Form {
         self.with(|window| {
             let shell = window.global::<Shell>();
             let is_open = shell.get_dialog() == DialogKind::EditFilter;
-            // The user closed the dialog before the answer came.
-            if !is_open && draft.film.is_none() {
+            let is_wanted = if is_made_here(&draft) {
+                window.global::<Editor>().get_open()
+            } else {
+                is_open || draft.film.is_some()
+            };
+            // The user closed the dialog or the editor before the answer came.
+            if !is_wanted {
                 return;
             }
-            if draft.film.is_none() {
+            if draft.film.is_none() && !is_made_here(&draft) {
                 // Another file for the same form.
                 let form = window.global::<FilterForm>();
                 let typed = form.get_filter_name();
@@ -142,6 +147,7 @@ impl Form {
                 None => ("", false, FilterDetails::default()),
             };
             form.set_editing(editing);
+            form.set_made_here(draft.as_ref().is_some_and(is_made_here));
             form.set_filter_name(details.name.as_str().into());
             form.set_description(details.description.into());
             form.set_author(details.author.into());
@@ -176,6 +182,7 @@ impl Form {
                 author: form.get_author().into(),
                 strength: percent(form.get_strength()),
                 black_and_white: form.get_black_and_white(),
+                ..draft.details
             },
             ..draft
         })
@@ -233,6 +240,11 @@ impl Form {
             });
         });
     }
+}
+
+/// Whether it comes from the editor and not from a file.
+fn is_made_here(draft: &FilterDraft) -> bool {
+    draft.file_name.is_empty()
 }
 
 fn percent(value: i32) -> u8 {

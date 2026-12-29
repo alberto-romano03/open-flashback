@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { FilmCard, FilterForm, Picker, Shell, TileState } from "../state.slint";
+import { Editor, FilmCard, FilterForm, Picker, Shell, TileState } from "../state.slint";
 import { ButtonKind, IconButton, PillButton } from "../widgets/button.slint";
 import { PhotoTile } from "../widgets/photo_tile.slint";
 import { Texts } from "../texts.slint";
@@ -34,8 +34,8 @@ export component FilmPicker inherits Rectangle {
         Picker.resized(self.card);
     }
 
-    // A dialog had the keys.
-    property <bool> on-top: !Shell.modal;
+    // A dialog or the editor had the keys.
+    property <bool> on-top: !Shell.modal && !Editor.open;
     changed on-top => {
         if (root.on-top) {
             keys.focus();

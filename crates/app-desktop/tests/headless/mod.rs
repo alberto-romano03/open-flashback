@@ -77,7 +77,8 @@ impl Screen {
             }
             assert!(
                 start.elapsed() < Duration::from_secs(20),
-                "still waiting for: {what}"
+                "still waiting for: {what}. The app says: {:?}",
+                self.0.global::<flashback_ui::Shell>().get_message()
             );
             thread::sleep(Duration::from_millis(5));
         }

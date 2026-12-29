@@ -6,6 +6,10 @@
   settings open this folder and can choose another. Move the filters you have there
 - Your own filters: every PNG filter in the folder is a film you can choose. **Add new filter** gives it a name, a description, an
   author and a strength, or makes it black and white
+- A filter editor: **Create filter** in the Lab or below an open photo. It has sliders for light and colour, lens and film effects, and
+  shows the result while you move them. Save the filter as a film of your own, or export its colours as a PNG file
+- The films are shown on a real photo instead of a drawing
+- A message no longer disappears at once if it comes just when the one before ends
 - An open roll shows the film it was developed with
 - While a roll is developed, a film comes out of its cassette and its pictures appear
 - Dark mode spreads in a circle from its switch, which is only in the settings now

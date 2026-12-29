@@ -46,6 +46,17 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
         }
         Notice::FilterAdded(name) => t.invoke_filter_added(name.into()),
         Notice::FilterGone => t.invoke_filter_gone(),
+        Notice::FilterExported {
+            file,
+            without_effects,
+        } => {
+            let file = format!("{}", file.display());
+            if *without_effects {
+                t.invoke_filter_exported_without_effects(file)
+            } else {
+                t.invoke_filter_exported(file)
+            }
+        }
         Notice::Failed(failed, reason) => t.invoke_because(task(t, *failed), problem(t, reason)),
     }
 }
@@ -65,6 +76,7 @@ fn task(t: &Texts, task: Task) -> SharedString {
         Task::OpenFilter => t.invoke_open_filter(),
         Task::SaveFilter => t.invoke_save_filter(),
         Task::RemoveFilter => t.invoke_remove_filter(),
+        Task::ExportFilter => t.invoke_export_filter(),
         Task::Export => t.invoke_export(),
         Task::Share => t.invoke_share(),
         Task::Notify => t.invoke_notify(),

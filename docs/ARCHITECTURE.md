@@ -79,6 +79,11 @@ A photo has 12.8 megapixels: 37 MB once it is decoded.
   photo's own metadata, or else that of the roll.
 - **Film looks** are tables of 64 × 64 × 64 colours, read from the user's [filters](FILTERS.md), which the engine lists again while the user chooses a film. For a filter with less than full strength, each pixel is mixed with the photo. The sample look is worked out in the program. Red and green take the nearest entry, only blue is blended, so a result depends on
   6 + 6 + 8 bits. All of them are worked out once per film (3 MB, about 10 ms); then each pixel is one lookup.
+- **Filters of the user** also blend red and green, because strong changes would show steps in a clear sky. The editor works its sliders
+  into the table: light and colour are one curve per channel, then saturation. Its preview lives in a thread of its own (`studio.rs`)
+  only while the editor is open, keeps the photo in the size of the window, and skips all positions of a slider except the last.
+- **Lens and film effects** see a few rows at a time like everything else. Light that spreads comes from a blurred copy of 384 pixels.
+  Only fringes need the whole decoded photo, one per worker. All sizes are fractions of the photo, so the preview looks like the result.
 - **Thumbnails** come from a decode at quarter size and are kept on disk, 200 MB at most.
 - **In memory**, pictures have a limit of 32 MB; the least recently used ones go first.
 - **The viewer** loads full resolution only for zooming, one photo at a time.

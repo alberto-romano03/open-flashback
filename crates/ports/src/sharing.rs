@@ -13,6 +13,9 @@ pub trait FolderPicker: Send + Sync {
     /// Asks for the picture of a filter in the same way.
     fn pick_filter(&self, title: &str) -> Result<Option<PathBuf>, ShareError>;
 
+    /// Asks where to save a filter. `name` is the suggestion, with its ending.
+    fn save_filter(&self, title: &str, name: &str) -> Result<Option<PathBuf>, ShareError>;
+
     /// Shows a folder in the file manager.
     fn show(&self, folder: &Path) -> Result<(), ShareError>;
 }

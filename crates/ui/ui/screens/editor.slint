@@ -1,0 +1,571 @@
+import { ListView, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { Editor, Shell, TileState } from "../state.slint";
+import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
+import { Waiting } from "../widgets/feedback.slint";
+import { PercentSlider, Switch, ValueSlider } from "../widgets/field.slint";
+import { KeyScroller } from "../widgets/list.slint";
+import { Section } from "../widgets/page.slint";
+import { PhotoTile } from "../widgets/photo_tile.slint";
+import { TopBar } from "../widgets/top_bar.slint";
+
+// Where the keyboard went, so that the panel scrolls there.
+global Reach {
+    in-out property <length> top;
+    in-out property <length> bottom;
+    in-out property <int> number;
+
+    public function to(top: length, height: length) {
+        self.top = top;
+        self.bottom = top + height;
+        self.number += 1;
+    }
+}
+
+// From -100 to 100, and 0 changes nothing.
+component Adjustment inherits ValueSlider {
+    minimum: -100;
+    maximum: 100;
+    moved => {
+        Editor.adjusted();
+    }
+    changed has-focus => {
+        if (self.has-focus) {
+            Reach.to(self.absolute-position.y, self.height);
+        }
+    }
+}
+
+// An effect that is on or off.
+component EffectChip inherits Pressable {
+    in property <string> text;
+    in-out property <bool> checked;
+
+    label: root.text;
+    accessible-role: AccessibleRole.switch;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    height: 40px;
+    horizontal-stretch: 1;
+    min-width: content.min-width;
+    border-radius: self.height / 2;
+    background: root.checked ? Theme.soft : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : transparent;
+    border-width: root.has-focus ? Theme.focus-ring : 1px;
+    border-color: root.has-focus ? Theme.text : root.checked ? Theme.soft : Theme.outline;
+    animate background { duration: Theme.quick; }
+    clicked => {
+        root.checked = !root.checked;
+        Editor.adjusted();
+    }
+    changed has-focus => {
+        if (self.has-focus) {
+            Reach.to(self.absolute-position.y, self.height);
+        }
+    }
+
+    content := HorizontalLayout {
+        padding-left: Theme.space-12;
+        padding-right: Theme.space-12;
+        spacing: Theme.space-4;
+        alignment: center;
+
+        if root.checked: VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: @image-url("../../assets/icons/check.svg");
+                width: 16px;
+                height: 16px;
+                colorize: Theme.text;
+            }
+        }
+
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.size-body;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// A film to start from.
+component StartTile inherits Pressable {
+    in property <string> text;
+    in property <int> index;
+    property <bool> selected: Editor.start == root.index;
+
+    label: root.text;
+    accessible-role: AccessibleRole.radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    clicked => {
+        Editor.pick-start(root.index);
+    }
+    changed has-focus => {
+        if (self.has-focus) {
+            Reach.to(self.absolute-position.y, self.height);
+        }
+    }
+
+    PhotoTile {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.width;
+        tile: Editor.start-samples[root.index];
+        highlighted: root.selected;
+
+        if root.has-focus: Rectangle {
+            border-radius: Theme.radius-tile;
+            border-width: 5px;
+            border-color: Theme.text;
+        }
+    }
+
+    Text {
+        x: 0;
+        y: parent.height - self.height;
+        width: parent.width;
+        text: root.text;
+        color: root.selected ? Theme.text : Theme.text-secondary;
+        font-size: Theme.size-label;
+        font-weight: root.selected ? 600 : 400;
+        horizontal-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+// The photo, with and without the filter.
+component Stage inherits Rectangle {
+    // Stays on, unlike holding the photo.
+    property <bool> comparing;
+    property <bool> shows-original: root.comparing || hold.pressed;
+    property <image> picture: self.shows-original ? Editor.original : Editor.picture;
+
+    init => {
+        Editor.resized(space.width, space.height);
+    }
+
+    space := Rectangle {
+        x: Theme.page-margin;
+        y: 0;
+        width: max(1px, parent.width - 2 * Theme.page-margin);
+        height: max(1px, parent.height - Theme.space-16);
+        changed width => {
+            Editor.resized(self.width, self.height);
+        }
+        changed height => {
+            Editor.resized(self.width, self.height);
+        }
+
+        frame := Rectangle {
+            width: min(parent.width, root.picture.width * 1phx);
+            height: min(parent.height, root.picture.height * 1phx);
+            border-radius: Theme.radius-tile;
+            clip: true;
+
+            Image {
+                accessible-role: image;
+                accessible-label: root.shows-original ? @tr("The photo without the filter") : @tr("The photo with the filter");
+                width: root.picture.width * 1phx;
+                height: root.picture.height * 1phx;
+                image-fit: fill;
+                source: root.picture;
+            }
+        }
+
+        hold := TouchArea { }
+
+        if Editor.state == TileState.loading: Waiting { }
+
+        if Editor.state == TileState.missing: Text {
+            text: @tr("This photo cannot be read.");
+            color: Theme.text-secondary;
+        }
+
+        HorizontalLayout {
+            x: 0;
+            y: parent.height - self.height - Theme.space-12;
+            width: parent.width;
+            height: 36px;
+            spacing: Theme.space-8;
+            alignment: center;
+
+            PillButton {
+                text: @tr("Change photo");
+                icon: @image-url("../../assets/icons/gallery.svg");
+                kind: ButtonKind.photo;
+                height: 36px;
+                clicked => {
+                    Editor.choose-photo();
+                }
+            }
+
+            PillButton {
+                text: @tr("Original");
+                kind: root.comparing ? ButtonKind.accent : ButtonKind.photo;
+                height: 36px;
+                enabled: Editor.state == TileState.ready;
+                accessible-role: AccessibleRole.switch;
+                accessible-checkable: true;
+                accessible-checked: root.comparing;
+                clicked => {
+                    root.comparing = !root.comparing;
+                }
+            }
+        }
+    }
+}
+
+component Panel inherits Rectangle {
+    property <int> reached: Reach.number;
+    changed reached => {
+        let top = Reach.top - scroll.absolute-position.y;
+        let bottom = Reach.bottom - scroll.absolute-position.y;
+        if (top < Theme.space-12) {
+            scroll.content-y = min(0px, scroll.content-y - top + Theme.space-12);
+        } else if (bottom > scroll.height - Theme.space-12) {
+            scroll.content-y -= bottom - scroll.height + Theme.space-12;
+        }
+    }
+
+    scroll := ScrollView {
+        width: 100%;
+        height: 100%;
+        content-width: self.width;
+        content-height: form.preferred-height;
+
+        form := VerticalLayout {
+            width: scroll.width;
+            padding-left: Theme.page-margin;
+            padding-right: Theme.page-margin;
+            padding-top: Theme.space-4;
+            padding-bottom: Theme.space-24;
+            spacing: Theme.space-24;
+
+            Section {
+                title: @tr("START FROM");
+
+                films := Rectangle {
+                    property <length> gap: Theme.space-8;
+                    property <int> columns: max(1, floor((self.width + self.gap) / (60px + self.gap)));
+                    property <length> side: (self.width - (self.columns - 1) * self.gap) / self.columns;
+                    property <length> pitch: self.side + 24px + self.gap;
+
+                    height: ceil(Editor.start-names.length / self.columns) * self.pitch - self.gap;
+                    accessible-role: groupbox;
+                    accessible-label: @tr("The film to start from");
+
+                    for name[index] in Editor.start-names: StartTile {
+                        x: mod(index, films.columns) * (films.side + films.gap);
+                        y: floor(index / films.columns) * films.pitch;
+                        width: films.side;
+                        height: films.side + 20px;
+                        text: name;
+                        index: index;
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("LIGHT");
+
+                Adjustment {
+                    label: @tr("Exposure");
+                    value <=> Editor.exposure;
+                }
+
+                Adjustment {
+                    label: @tr("Contrast");
+                    value <=> Editor.contrast;
+                }
+
+                Adjustment {
+                    label: @tr("Highlights");
+                    value <=> Editor.highlights;
+                }
+
+                Adjustment {
+                    label: @tr("Shadows");
+                    value <=> Editor.shadows;
+                }
+
+                Adjustment {
+                    label: @tr("Black point");
+                    value <=> Editor.black-point;
+                }
+            }
+
+            Section {
+                title: @tr("COLOUR");
+
+                Adjustment {
+                    label: @tr("Saturation");
+                    value <=> Editor.saturation;
+                }
+
+                Adjustment {
+                    label: @tr("Temperature");
+                    value <=> Editor.temperature;
+                }
+
+                Adjustment {
+                    label: @tr("Tint");
+                    value <=> Editor.tint;
+                }
+
+                Switch {
+                    text: @tr("Black and white");
+                    note: @tr("Takes all colour out of the photos.");
+                    checked <=> Editor.black-and-white;
+                    clicked => {
+                        self.checked = !self.checked;
+                        Editor.adjusted();
+                    }
+                    changed has-focus => {
+                        if (self.has-focus) {
+                            Reach.to(self.absolute-position.y, self.height);
+                        }
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("LENS");
+
+                HorizontalLayout {
+                    spacing: Theme.space-8;
+
+                    EffectChip {
+                        text: @tr("Bloom");
+                        checked <=> Editor.bloom;
+                    }
+
+                    EffectChip {
+                        text: @tr("Fringes");
+                        checked <=> Editor.aberration;
+                    }
+
+                    EffectChip {
+                        text: @tr("Vignette");
+                        checked <=> Editor.vignette;
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("FILM");
+
+                HorizontalLayout {
+                    spacing: Theme.space-8;
+
+                    EffectChip {
+                        text: @tr("Halation");
+                        checked <=> Editor.halation;
+                    }
+
+                    EffectChip {
+                        text: @tr("Grain");
+                        checked <=> Editor.grain;
+                    }
+                }
+            }
+
+            Section {
+                title: @tr("WHOLE FILTER");
+
+                PercentSlider {
+                    label: @tr("Strength");
+                    value <=> Editor.strength;
+                    moved => {
+                        Editor.adjusted();
+                    }
+                    changed has-focus => {
+                        if (self.has-focus) {
+                            Reach.to(self.absolute-position.y, self.height);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: start;
+
+                    PillButton {
+                        text: @tr("Reset all");
+                        icon: @image-url("../../assets/icons/rotate-cw.svg");
+                        kind: ButtonKind.outline;
+                        enabled: Editor.adjustable;
+                        clicked => {
+                            Editor.reset();
+                        }
+                        changed has-focus => {
+                            if (self.has-focus) {
+                                Reach.to(self.absolute-position.y, self.height);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Chooses the photo to look at while making a filter.
+component PhotoChooser inherits Rectangle {
+    background: Theme.background;
+    accessible-role: main;
+    accessible-label: @tr("Choose a photo");
+    init => {
+        Editor.chooser-resized(rows.width);
+        rows.focus();
+    }
+
+    VerticalLayout {
+        TopBar {
+            title: @tr("Choose a photo");
+            back => {
+                Editor.leave();
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            if Editor.photos-loading: Waiting { }
+
+            rows := KeyScroller {
+                x: Theme.page-margin;
+                width: parent.width - 2 * Theme.page-margin + Theme.scroll-bar;
+                page: list.visible-height;
+                content: list.content-height;
+                position <=> list.content-y;
+                changed width => {
+                    Editor.chooser-resized(self.width);
+                }
+
+                list := ListView {
+                    for row in Editor.photo-rows: Rectangle {
+                        height: row.heading != "" ? words.preferred-height : Editor.tile-size + Theme.space-8;
+
+                        words := VerticalLayout {
+                            x: 0;
+                            y: 0;
+                            width: rows.width - Theme.scroll-bar;
+                            padding-top: Theme.space-12;
+                            padding-bottom: Theme.space-8;
+                            spacing: Theme.space-4;
+                            visible: row.heading != "";
+
+                            Text {
+                                text: row.heading;
+                                color: Theme.text;
+                                font-size: Theme.size-body;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+
+                            if row.note != "": Text {
+                                text: row.note;
+                                color: Theme.text-secondary;
+                                font-size: Theme.size-label;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        for tile[index] in row.tiles: Pressable {
+                            x: index * (Editor.tile-size + Theme.space-8);
+                            y: 0;
+                            width: Editor.tile-size;
+                            height: Editor.tile-size;
+                            label: row.roll < 0 ? @tr("Sample photo") : @tr("Photo {}", row.first + index + 1);
+                            clicked => {
+                                Editor.pick-photo(row.roll, row.first + index);
+                            }
+
+                            PhotoTile {
+                                tile: tile;
+                                highlighted: parent.has-focus || parent.hovered;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Makes a filter by changing the colours of a photo.
+export component FilterEditor inherits Rectangle {
+    property <bool> wide: self.width >= 820px;
+    property <length> below: self.height - Theme.top-bar-height;
+
+    background: Theme.background;
+    accessible-role: main;
+    accessible-label: Editor.title;
+    init => {
+        keys.focus();
+    }
+
+    // A dialog had the keys, or the photos.
+    property <bool> on-top: Editor.open && !Shell.modal && !Editor.choosing;
+    changed on-top => {
+        if (root.on-top) {
+            keys.focus();
+        }
+    }
+
+    keys := FocusScope {
+        visible: !Editor.choosing;
+        focus-on-tab-navigation: false;
+
+        TopBar {
+            x: 0;
+            y: 0;
+            width: root.width;
+            title: Editor.title;
+            back => {
+                Editor.leave();
+            }
+
+            HorizontalLayout {
+                spacing: Theme.space-8;
+
+                PillButton {
+                    text: @tr("Export");
+                    label: @tr("Export as a PNG file");
+                    kind: ButtonKind.outline;
+                    clicked => {
+                        Editor.export();
+                    }
+                }
+
+                PillButton {
+                    text: @tr("Save");
+                    clicked => {
+                        Editor.save();
+                    }
+                }
+            }
+        }
+
+        stage := Stage {
+            x: 0;
+            y: Theme.top-bar-height;
+            width: root.wide ? root.width - 380px : root.width;
+            height: root.wide ? root.below : root.below * 0.42;
+        }
+
+        Panel {
+            x: root.wide ? stage.width : 0px;
+            y: root.wide ? stage.y : stage.y + stage.height;
+            width: root.wide ? 380px : root.width;
+            height: root.wide ? root.below : root.below - stage.height;
+        }
+    }
+
+    if Editor.choosing: PhotoChooser { }
+}

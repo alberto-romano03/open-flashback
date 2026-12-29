@@ -655,6 +655,14 @@ impl FilterStore for FakeFilters {
         Err(io::ErrorKind::Unsupported.into())
     }
 
+    fn replace(&self, _: &OwnFilter, _: &[u8], _: &FilterDetails) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+
+    fn write(&self, file: &Path, picture: &[u8]) -> io::Result<()> {
+        std::fs::write(file, picture)
+    }
+
     fn folder(&self) -> PathBuf {
         PathBuf::new()
     }

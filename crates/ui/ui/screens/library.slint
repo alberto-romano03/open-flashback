@@ -1,6 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { CardRow, Library } from "../state.slint";
+import { CardRow, Editor, Library } from "../state.slint";
 import { ButtonKind, PillButton } from "../widgets/button.slint";
 import { Waiting } from "../widgets/feedback.slint";
 import { KeyScroller } from "../widgets/list.slint";
@@ -104,6 +104,11 @@ export component LabPage inherits Page {
     callback go-to-camera();
 
     title: @tr("Lab");
+    action: @tr("Create filter");
+    action-icon: @image-url("../../assets/icons/aperture.svg");
+    act => {
+        Editor.create();
+    }
 
     if Library.lab-count > 0: Cards {
         rows: Library.lab;

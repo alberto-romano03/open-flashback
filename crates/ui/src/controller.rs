@@ -10,19 +10,22 @@ use std::time::Duration;
 use flashback_core::app::{App, Command, Event, Outcome, RollDetails, RollSummary, Services};
 use flashback_core::film::Film;
 use flashback_core::pictures::{Pictures, Ready, Request, Shape, Source};
+use flashback_core::ports::filters::FilterDetails;
 use flashback_core::ports::library::RollId;
 use flashback_core::ports::settings::Settings;
 use flashback_core::ports::sharing::ShareSheet;
+use flashback_core::studio::{Preview, Studio, StudioError, Subject, Wish};
 use slint::{ComponentHandle, Model as _, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
 use crate::album::Album;
 use crate::camera::CameraPages;
 use crate::darkroom::{self, Darkroom};
+use crate::editor::FilterEditor;
 use crate::filter_form::Form;
 use crate::rows::{CardRows, PhotoRows, as_int, tiles};
 use crate::sharing::Sharing;
 use crate::texts;
-use crate::viewer::PhotoViewer;
+use crate::viewer::{PhotoViewer, Shown};
 use crate::{
     AppWindow, Developing, Exporting, FilmCard, FilterForm, Library, Picker, Preferences, Roll,
     Shell, Texts, Theme, Viewer,
@@ -41,6 +44,8 @@ const RESIZE_PAUSE: Duration = Duration::from_millis(120);
 enum News {
     App(Event),
     Picture(Ready),
+    /// What the filter in the editor does, and the number of the editor.
+    Preview(u32, Box<Wish>, Result<Preview, StudioError>),
 }
 
 /// Lets a window show and change the library. Everything stops when the window
@@ -75,8 +80,9 @@ pub fn connect(window: &AppWindow, services: &Services) {
         let send = send.clone();
         move |event| send(News::App(event))
     }));
-    let pictures = Rc::new(Pictures::start(services, move |ready| {
-        send(News::Picture(ready))
+    let pictures = Rc::new(Pictures::start(services, {
+        let send = send.clone();
+        move |ready| send(News::Picture(ready))
     }));
 
     let save = {
@@ -138,6 +144,23 @@ pub fn connect(window: &AppWindow, services: &Services) {
         let app = app.clone();
         move |command| app.send(command)
     });
+    let editor = FilterEditor::connect(
+        window,
+        album.clone(),
+        {
+            let app = app.clone();
+            move |command| app.send(command)
+        },
+        {
+            let services = services.clone();
+            move |number| {
+                let send = send.clone();
+                Studio::start(&services, move |wish, preview| {
+                    send(News::Preview(number, Box::new(wish), preview));
+                })
+            }
+        },
+    );
     let controller = Rc::new(Controller {
         window: window.as_weak(),
         app,
@@ -154,6 +177,7 @@ pub fn connect(window: &AppWindow, services: &Services) {
         films: RefCell::new(Film::ALL.to_vec()),
         card: Cell::new(0.0),
         form,
+        editor,
         darkroom: RefCell::default(),
         sharing,
         share_sheet: services.share_sheet.clone(),
@@ -217,6 +241,7 @@ struct Controller {
     /// Side of a film in the picker.
     card: Cell<f32>,
     form: Rc<Form>,
+    editor: Rc<FilterEditor>,
     darkroom: RefCell<Darkroom>,
     sharing: Rc<Sharing>,
     share_sheet: Arc<dyn ShareSheet>,
@@ -348,6 +373,15 @@ impl Controller {
     fn connect_viewer(self: &Rc<Self>, window: &AppWindow) {
         let viewer = window.global::<Viewer>();
         viewer.on_close(self.call(|this| this.viewer.close()));
+        viewer.on_create_filter(self.call(|this| {
+            if let Some(original) = this.viewer.original() {
+                let open = this.open.borrow();
+                let film = open.as_ref().and_then(|roll| roll.film.clone());
+                let subject = Some(Subject::File(original));
+                this.editor
+                    .open(None, subject, film, FilterDetails::default());
+            }
+        }));
         viewer.on_zoom_ended(self.call(|this| this.viewer.zoom_ended()));
         viewer.on_step({
             let this = self.clone();
@@ -387,6 +421,9 @@ impl Controller {
         while let Ok(news) = self.news.try_recv() {
             match news {
                 News::App(event) => self.show(event),
+                News::Preview(number, wish, preview) => {
+                    self.editor.deliver(number, &wish, preview);
+                }
                 News::Picture(Ready::Zoom(zoom, picture)) => {
                     self.viewer.deliver_zoom(&zoom, &picture);
                 }
@@ -468,8 +505,21 @@ impl Controller {
             }
             Event::Films(films) => self.show_films(films),
             Event::Filter(draft) => self.form.open(draft),
+            Event::Recipe { film, details } => self.adjust_filter(film, details),
+            Event::Originals(rolls) => self.editor.set_originals(rolls),
+            Event::Starts(films) => self.editor.set_starts(films),
             Event::FilterSaved(key) => {
                 self.form.close();
+                self.editor.close();
+                // Its colours may be new, although its name is not.
+                self.album.forget_films();
+                if self
+                    .window
+                    .upgrade()
+                    .is_some_and(|window| window.global::<Picker>().get_open())
+                {
+                    self.load_samples();
+                }
                 self.select_film(&key);
             }
             Event::Notice(notice) => self.notify(|texts| texts::notice(texts, &notice)),
@@ -600,12 +650,28 @@ impl Controller {
             .take(index)
             .filter(|photo| photo.path.is_some())
             .count();
-        let paths = roll
-            .photos
-            .iter()
-            .filter_map(|photo| photo.path.clone())
-            .collect();
-        self.viewer.open(roll.title.clone(), paths, before);
+        let photos = roll.photos.iter().filter_map(|photo| {
+            Some(Shown {
+                path: photo.path.clone()?,
+                original: photo.original.clone(),
+            })
+        });
+        self.viewer
+            .open(roll.title.clone(), photos.collect(), before);
+    }
+
+    /// Opens a filter that was made in the app, with a photo of the open roll.
+    fn adjust_filter(&self, key: String, details: FilterDetails) {
+        let open = self.open.borrow();
+        let photos = open.iter().flat_map(|roll| &roll.photos);
+        let original = photos.filter_map(|photo| photo.original.clone()).next();
+        let subject = original.map_or(Subject::Scene, Subject::File);
+        let from = details.recipe.as_ref().and_then(|recipe| {
+            let films = self.films.borrow();
+            let from = recipe.from.as_deref()?;
+            films.iter().find(|film| film.key() == from).cloned()
+        });
+        self.editor.open(Some(key), Some(subject), from, details);
     }
 
     fn film(&self, index: i32) -> Option<Film> {

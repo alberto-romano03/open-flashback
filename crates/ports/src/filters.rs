@@ -15,6 +15,44 @@ pub struct FilterDetails {
     /// How much of the filter to use, from 0 to 100.
     pub strength: u8,
     pub black_and_white: bool,
+    pub effects: Effects,
+    /// How the filter was made, if it was made in the app.
+    pub recipe: Option<Recipe>,
+}
+
+/// What a table of colours cannot do, because it depends on where a pixel is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Effects {
+    /// Bright parts shine into their surroundings.
+    pub bloom: bool,
+    /// The edges of the photo have fringes of colour.
+    pub aberration: bool,
+    /// The corners are darker.
+    pub vignette: bool,
+    /// Bright parts have a red rim.
+    pub halation: bool,
+    pub grain: bool,
+}
+
+/// A film and what was changed about its colours.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct Recipe {
+    /// The key of the film; `None` for the colours of the camera.
+    pub from: Option<String>,
+    pub adjustments: Adjustments,
+}
+
+/// Changes of the colours, from -100 to 100. 0 changes nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Adjustments {
+    pub exposure: i8,
+    pub contrast: i8,
+    pub highlights: i8,
+    pub shadows: i8,
+    pub black_point: i8,
+    pub saturation: i8,
+    pub temperature: i8,
+    pub tint: i8,
 }
 
 impl Default for FilterDetails {
@@ -25,6 +63,8 @@ impl Default for FilterDetails {
             author: String::new(),
             strength: 100,
             black_and_white: false,
+            effects: Effects::default(),
+            recipe: None,
         }
     }
 }
@@ -60,6 +100,17 @@ pub trait FilterStore: Send + Sync {
 
     /// Changes the details of a filter that is there.
     fn describe(&self, filter: &OwnFilter, details: &FilterDetails) -> io::Result<()>;
+
+    /// Changes the picture of a filter too.
+    fn replace(
+        &self,
+        filter: &OwnFilter,
+        picture: &[u8],
+        details: &FilterDetails,
+    ) -> io::Result<()>;
+
+    /// Writes a filter to any file, also over an old one.
+    fn write(&self, file: &Path, picture: &[u8]) -> io::Result<()>;
 
     /// Where the user puts the filters. It may not exist yet.
     fn folder(&self) -> PathBuf;

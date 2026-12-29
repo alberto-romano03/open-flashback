@@ -14,9 +14,9 @@ use flashback_ports::filters::FilterStore as _;
 use flashback_ports::library::{RollFolder, RollStore as _};
 use flashback_ports::settings::Settings;
 use flashback_ui::{
-    Camera, CameraSearch, Developing, DialogKind, Exporting, FilterForm, Library, Owner, Picker,
-    Preferences, Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState, Unload,
-    UnloadStep, Viewer, Wanted,
+    Camera, CameraSearch, Developing, DialogKind, Editor, Exporting, FilterForm, Library, Owner,
+    Picker, Preferences, Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState,
+    Unload, UnloadStep, Viewer, Wanted,
 };
 use slint::platform::Key;
 use slint::{ComponentHandle as _, Model as _};
@@ -1264,4 +1264,218 @@ fn the_key_can_be_shared_and_replaced() {
     screen.until("a new key", |_| {
         stored().is_some_and(|key| key != *b"key-of-this-test")
     });
+}
+
+/// A filter folder like that of the user, instead of the fake filters.
+fn real_filters(setup: &mut Setup) -> std::path::PathBuf {
+    let folder = setup.folder.path().join("filters");
+    std::fs::create_dir(&folder).unwrap();
+    let gold = FakeFilters.find("gold").unwrap().unwrap();
+    std::fs::write(folder.join("gold.png"), gold).unwrap();
+    setup.services.filters = Arc::new(FsFilters::new(folder.clone()));
+    folder
+}
+
+fn picture(image: &slint::Image) -> Vec<u8> {
+    image.to_rgb8().unwrap().as_bytes().to_vec()
+}
+
+fn preview(screen: &Screen) -> Vec<u8> {
+    let editor = screen.0.global::<Editor>();
+    screen.until("the preview", |_| editor.get_state() == TileState::Ready);
+    screen.settle();
+    picture(&editor.get_picture())
+}
+
+#[test]
+fn make_a_filter_from_the_lab() {
+    let mut setup = setup();
+    let folder = real_filters(&mut setup);
+    developed(&setup, 1, 4);
+    let screen = open(&setup);
+    let editor = screen.0.global::<Editor>();
+    screen.control(LAB);
+    screen.settle();
+    // The button beside the title.
+    screen.click(360.0, 83.0);
+    assert!(editor.get_open() && editor.get_choosing());
+    screen.until("the photos", |_| !editor.get_photos_loading());
+    // The roll with its two rows, and the photo that comes with the app.
+    assert_eq!(editor.get_photo_rows().row_count(), 5);
+    // Without a photo there is nothing to do here.
+    screen.press(Key::Escape);
+    assert!(!editor.get_open());
+
+    screen.click(360.0, 83.0);
+    screen.until("the photos", |_| !editor.get_photos_loading());
+    screen.settle();
+    screen.click(80.0, 220.0);
+    assert!(!editor.get_choosing());
+    let before = preview(&screen);
+    screen.until("the films", |_| editor.get_start_names().row_count() == 3);
+    let names: Vec<_> = editor.get_start_names().iter().collect();
+    assert_eq!(names, ["No film", "Gold", "Sample"], "only what is there");
+    assert_eq!(editor.get_start(), 1, "like the photo in the gallery");
+
+    // The first slider. It starts in the middle.
+    editor.set_exposure(40);
+    editor.invoke_adjusted();
+    screen.until("the brighter preview", |_| {
+        picture(&editor.get_picture()) != before
+    });
+    assert!(editor.get_adjustable());
+    screen.press(Key::Escape);
+    assert_eq!(dialog(&screen), DialogKind::DiscardFilter);
+    screen.press(Key::Escape);
+    assert!(editor.get_open(), "nothing is lost");
+
+    // Save asks only for the name.
+    screen.click(385.0, 82.0);
+    screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
+    let form = screen.0.global::<FilterForm>();
+    assert!(form.get_made_here());
+    assert_eq!(form.get_filter_name(), "My filter");
+    screen.write("Evening");
+    screen.press(Key::Return);
+    screen.until("the end", |_| !editor.get_open());
+    assert_eq!(message(&screen), "Evening is among your films now.");
+    let details = std::fs::read_to_string(folder.join("Evening.json")).unwrap();
+    assert!(details.contains("\"exposure\": 40"), "{details}");
+}
+
+#[test]
+fn make_a_filter_from_an_open_photo_and_change_it() {
+    let mut setup = setup();
+    real_filters(&mut setup);
+    let id = developed(&setup, 1, 2);
+    let screen = open(&setup);
+    let editor = screen.0.global::<Editor>();
+    let viewer = screen.0.global::<Viewer>();
+    let picker = screen.0.global::<Picker>();
+    open_roll(&screen);
+    screen.0.global::<Roll>().invoke_show_photo(0);
+    screen.until("the photo", |_| viewer.get_state() == TileState::Ready);
+    assert!(viewer.get_can_create_filter());
+    // The button below the photo.
+    screen.click(220.0, 678.0);
+    assert!(editor.get_open() && !editor.get_choosing());
+    let start = preview(&screen);
+    let size = editor.get_picture().size();
+    assert_eq!(size, editor.get_original().size());
+
+    // Nothing was changed, so it closes at once, and the keys work in the viewer.
+    screen.press(Key::Escape);
+    assert!(!editor.get_open() && viewer.get_open());
+    screen.press(Key::RightArrow);
+    assert_eq!(viewer.get_details(), "2 / 2");
+    viewer.invoke_create_filter();
+    preview(&screen);
+
+    // With the keyboard: from the back button to Export, Save, the two buttons
+    // on the photo, the three films, and the first slider.
+    for _ in 0..9 {
+        screen.press(Key::Tab);
+    }
+    screen.press(Key::LeftArrow);
+    assert_eq!(editor.get_exposure(), -5);
+    screen.press(Key::Home);
+    assert_eq!(editor.get_exposure(), -100);
+    screen.press(Key::Delete);
+    assert_eq!(editor.get_exposure(), 0);
+    editor.set_saturation(-100);
+    editor.set_grain(true);
+    editor.invoke_adjusted();
+    screen.until("the new preview", |_| {
+        picture(&editor.get_picture()) != start
+    });
+    editor.invoke_save();
+    screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
+    screen.press(Key::Return);
+    screen.until("the end", |_| !editor.get_open());
+    screen.press(Key::Escape);
+    assert!(!viewer.get_open());
+
+    // It develops the roll, and its pencil leads back to the sliders.
+    screen.0.global::<Roll>().invoke_choose_film();
+    screen.until("the films", |_| picker.get_films().row_count() == 8);
+    screen.0.global::<FilterForm>().invoke_edit(7);
+    screen.until("the editor", |_| editor.get_open());
+    assert_eq!(editor.get_title(), "My filter");
+    assert_eq!(editor.get_saturation(), -100);
+    assert!(editor.get_grain() && !editor.get_bloom());
+    assert_eq!(editor.get_start(), 1);
+    preview(&screen);
+    let sample = || {
+        let card = picker.get_films().row_data(7).unwrap();
+        card.samples.row_data(7).unwrap()
+    };
+    screen.until("the sample", |_| sample().state == TileState::Ready);
+    let old = picture(&sample().picture);
+    editor.set_exposure(80);
+    editor.invoke_save();
+    screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
+    let form = screen.0.global::<FilterForm>();
+    assert!(form.get_editing() && form.get_made_here());
+    form.invoke_save();
+    screen.until("the end", |_| !editor.get_open());
+    screen.until("the new sample", |_| {
+        sample().state == TileState::Ready && picture(&sample().picture) != old
+    });
+    screen.press(Key::End);
+    screen.press(Key::Return);
+    screen.until("the result", |_| {
+        message(&screen) == "Developed with My filter"
+    });
+    assert_eq!(
+        setup.roll(&id).developed_film.as_deref(),
+        Some("own:My filter")
+    );
+}
+
+#[test]
+fn the_editor_works_in_a_phone() {
+    let mut setup = setup();
+    real_filters(&mut setup);
+    let screen = Screen::open(&setup.services, 360, 600, 1.0);
+    let editor = screen.0.global::<Editor>();
+    editor.invoke_create();
+    screen.until("the photos", |_| !editor.get_photos_loading());
+    screen.settle();
+    // Only the sample photo is there.
+    assert_eq!(editor.get_photo_rows().row_count(), 2);
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    let before = preview(&screen);
+    screen.until("the films", |_| editor.get_start_names().row_count() == 3);
+    // To the last button, which is far below the edge.
+    editor.set_tint(30);
+    editor.invoke_adjusted();
+    screen.until("the new preview", |_| {
+        picture(&editor.get_picture()) != before
+    });
+    for _ in 0..24 {
+        screen.press(Key::Tab);
+    }
+    screen.settle();
+    screen.press(Key::Return);
+    assert_eq!(editor.get_tint(), 0, "everything is reset");
+}
+
+/// The time of the old message ends in the moment when a new one comes.
+#[test]
+fn a_message_does_not_disappear_with_the_one_before() {
+    let screen = open(&setup());
+    let shell = screen.0.global::<Shell>();
+    let say = |text: &str| {
+        shell.set_message(text.into());
+        shell.set_message_number(shell.get_message_number() + 1);
+    };
+    say("First");
+    screen.draw();
+    std::thread::sleep(std::time::Duration::from_millis(4100));
+    say("Second");
+    screen.draw();
+    screen.draw();
+    assert_eq!(message(&screen), "Second");
+    screen.until("the end", |_| message(&screen).is_empty());
 }

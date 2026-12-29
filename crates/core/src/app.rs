@@ -17,7 +17,7 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 
-use flashback_ports::filters::FilterStore;
+use flashback_ports::filters::{FilterDetails, FilterStore};
 use flashback_ports::image::ImageCodec;
 use flashback_ports::library::{Frame, Roll, RollFolder, RollId, RollStore, StoreError};
 use flashback_ports::notifier::Notifier;
@@ -38,7 +38,7 @@ use crate::transfer::{Order, Update};
 use camera::{CameraMessage, CameraState};
 pub use camera::{CameraServices, Nearby, TransferOutcome};
 use export::{ExportJob, ExportMessage};
-pub use films::FilterDraft;
+pub use films::{FilterDraft, Originals};
 use waiting::Waiting;
 
 /// Everything the engine needs from the outside.
@@ -108,6 +108,24 @@ pub enum Command {
     /// Opens the user's own filter with this [key](Film::key). Answered in the
     /// same way.
     EditFilter(String),
+    /// The photos from which a filter can be made. Answered with
+    /// [`Event::Originals`].
+    ListOriginals,
+    /// The films that a new filter can start from. Answered with
+    /// [`Event::Starts`].
+    ListStarts,
+    /// Makes a filter out of its recipe. Answered with [`Event::Filter`].
+    MakeFilter {
+        /// The key of the film that is changed; `None` for a new one.
+        film: Option<String>,
+        details: FilterDetails,
+    },
+    /// Makes a filter and saves it where the user wants, without its details.
+    ExportFilter {
+        details: FilterDetails,
+        /// The title of the window that asks for the file.
+        title: String,
+    },
     /// Answered with [`Event::FilterSaved`] if it worked.
     SaveFilter(FilterDraft),
     /// Moves the filter to the Recycle Bin. Developed photos stay as they are.
@@ -185,6 +203,15 @@ pub enum Event {
     Films(Vec<Film>),
     /// A filter that can be changed and saved now.
     Filter(FilterDraft),
+    /// A filter that was made in the app. Its colours can be changed again.
+    Recipe {
+        /// The key of the film.
+        film: String,
+        details: FilterDetails,
+    },
+    Originals(Vec<Originals>),
+    /// The films whose filters can be used.
+    Starts(Vec<Film>),
     /// The key of the film. If it is new, it was in [`Event::Films`] before.
     FilterSaved(String),
     Notice(Notice),
@@ -238,6 +265,8 @@ pub struct RollDetails {
 pub struct Photo {
     /// The best version there is; `None` if no file is left.
     pub path: Option<PathBuf>,
+    /// The camera's own JPEG, if it is still there.
+    pub original: Option<PathBuf>,
     /// The raw negative was downloaded too.
     pub raw: bool,
 }
@@ -261,6 +290,7 @@ enum Message {
     PhotoFolder(folder::Answer),
     FilterFolder(folder::Answer),
     Filter(folder::Answer),
+    FilterFile(folder::Answer, films::Finished),
     Quit,
 }
 
@@ -371,6 +401,7 @@ impl Engine {
                 Message::PhotoFolder(chosen) => self.take_photo_folder(chosen),
                 Message::FilterFolder(chosen) => self.take_filter_folder(chosen),
                 Message::Filter(chosen) => self.take_filter(chosen),
+                Message::FilterFile(chosen, filter) => self.write_filter(chosen, &filter),
                 Message::Quit => break,
             }
         }
@@ -418,6 +449,10 @@ impl Engine {
             Command::ListFilms => self.list_films(),
             Command::ChooseFilter(title) => self.choose_filter(title),
             Command::EditFilter(key) => self.edit_filter(&key),
+            Command::ListOriginals => self.list_originals(),
+            Command::ListStarts => self.list_starts(),
+            Command::MakeFilter { film, details } => self.make_filter(film, details),
+            Command::ExportFilter { details, title } => self.export_filter(&details, title),
             Command::SaveFilter(draft) => self.save_filter(draft),
             Command::RemoveFilter(key) => self.remove_filter(&key),
             Command::SaveSettings(mut settings) => {
@@ -512,11 +547,16 @@ impl Engine {
                 let name = local_name(&frame.jpg_name)?;
                 store
                     .find_developed(id, &developed_name(&name))
-                    .or_else(|| {
-                        let original = store.file_path(id, RollFolder::Jpg, &name).ok()?;
-                        store.exists(&original).then_some(original)
-                    })
+                    .or_else(|| self.original(id, frame))
             })
+    }
+
+    /// The camera's own JPG.
+    fn original(&self, id: &RollId, frame: &Frame) -> Option<PathBuf> {
+        let name = local_name(&frame.jpg_name)?;
+        let store = &self.services.store;
+        let original = store.file_path(id, RollFolder::Jpg, &name).ok()?;
+        store.exists(&original).then_some(original)
     }
 
     /// The photos of a roll as the user sees them.
@@ -524,6 +564,7 @@ impl Engine {
         let film = shown_film(roll);
         let photo = |frame: &Frame| Photo {
             path: self.best_file(id, frame, film.as_deref()),
+            original: self.original(id, frame),
             raw: frame.dng_downloaded,
         };
         roll.frames.iter().map(photo).collect()

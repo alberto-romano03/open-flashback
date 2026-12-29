@@ -1,8 +1,9 @@
 import { Theme } from "../theme.slint";
 import { Shell } from "../state.slint";
 
-// `band` is for the main button of a bar, `bar` for the others.
-export enum ButtonKind { accent, band, bar, soft, outline, destructive, final-destructive, plain }
+// `band` is for the main button of a bar, `bar` for the others. `photo` is for
+// what lies on a photo.
+export enum ButtonKind { accent, band, bar, photo, soft, outline, destructive, final-destructive, plain }
 
 // Keyboard and pointer behaviour shared by everything that can be pressed.
 export component Pressable inherits Rectangle {
@@ -63,8 +64,8 @@ export component PillButton inherits Pressable {
     // For a button that turns into another one.
     in property <float> content-opacity: 1;
 
-    property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.band ? Theme.band : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
-    property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.band ? Theme.on-band : root.kind == ButtonKind.bar ? Theme.on-bar : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
+    property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.band ? Theme.band : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.photo ? Theme.badge : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
+    property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.band ? Theme.on-band : root.kind == ButtonKind.bar ? Theme.on-bar : root.kind == ButtonKind.photo ? Theme.on-dark : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
     property <bool> outlined: root.kind == ButtonKind.outline || root.kind == ButtonKind.destructive;
 
     label: root.text;
@@ -73,7 +74,7 @@ export component PillButton inherits Pressable {
     border-radius: self.height / 2;
     background: root.pressed ? (root.kind == ButtonKind.destructive ? Theme.destructive.with-alpha(0.28) : root.kind == ButtonKind.bar ? Theme.bar-pressed : root.fill.alpha == 0 ? Theme.pressed : root.fill.darker(12%)) : root.hovered ? (root.kind == ButtonKind.destructive ? Theme.destructive.with-alpha(0.14) : root.kind == ButtonKind.bar ? Theme.bar-hover : root.fill.alpha == 0 ? Theme.hover : root.fill.darker(5%)) : root.fill;
     border-width: root.has-focus ? Theme.focus-ring : root.outlined ? 1px : 0px;
-    border-color: root.has-focus ? (root.kind == ButtonKind.band || root.kind == ButtonKind.bar ? root.ink : Theme.text) : root.kind == ButtonKind.destructive ? Theme.destructive : Theme.outline;
+    border-color: root.has-focus ? (root.kind == ButtonKind.band || root.kind == ButtonKind.bar || root.kind == ButtonKind.photo ? root.ink : Theme.text) : root.kind == ButtonKind.destructive ? Theme.destructive : Theme.outline;
     opacity: root.enabled ? 1 : 0.45;
     animate background { duration: Theme.quick; }
 

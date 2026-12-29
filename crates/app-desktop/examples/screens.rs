@@ -35,9 +35,9 @@ use flashback_ports::filters::FilterStore;
 use flashback_ports::image::{ImageCodec as _, Picture};
 use flashback_ports::library::RollStore as _;
 use flashback_ui::{
-    AppWindow, Camera, CameraSearch, Developing, DialogKind, FilterForm, Library, Picker,
-    Preferences, Reveal, Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload,
-    UnloadStep, Viewer, Wanted,
+    AppWindow, Camera, CameraSearch, Developing, DialogKind, Editor, FilterForm, Library, Picker,
+    Preferences, Reveal, Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Theme, TileState,
+    Unload, UnloadStep, Viewer, Wanted,
 };
 use headless::Screen;
 use slint::platform::Key;
@@ -413,6 +413,83 @@ fn own_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Makes a filter out of a photo of the gallery and out of the sample photo.
+fn filter_editor(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let editor = app.global::<Editor>();
+    let ready = || {
+        screen.until("the preview", |_| editor.get_state() == TileState::Ready);
+        wait(screen, 0.6);
+    };
+    for (size, width, height) in [
+        ("phone", 360, 640),
+        ("narrow", 440, 720),
+        ("medium", 900, 720),
+        ("wide", 1280, 720),
+    ] {
+        screen.resize(width, height);
+        for (night, light) in [(false, "light"), (true, "dark")] {
+            app.global::<Theme>().set_night(night);
+            app.set_current_section(1);
+            screen.settle();
+            save(&format!("{size}-{light}-lab"))?;
+            editor.invoke_create();
+            screen.until("the photos", |_| !editor.get_photos_loading());
+            wait(screen, 1.0);
+            save(&format!("{size}-{light}-photos"))?;
+            editor.invoke_pick_photo(-1, 0);
+            ready();
+            save(&format!("{size}-{light}-editor"))?;
+            editor.set_exposure(20);
+            editor.set_contrast(35);
+            editor.set_shadows(40);
+            editor.set_temperature(45);
+            editor.set_halation(true);
+            editor.set_vignette(true);
+            editor.invoke_adjusted();
+            wait(screen, 0.8);
+            save(&format!("{size}-{light}-adjusted"))?;
+            for _ in 0..20 {
+                screen.scroll(width as f32 - 60.0, height as f32 - 100.0, -120.0);
+            }
+            wait(screen, 0.5);
+            save(&format!("{size}-{light}-end"))?;
+            editor.invoke_leave();
+            screen.settle();
+            save(&format!("{size}-{light}-discard"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            editor.invoke_save();
+            screen.until("the dialog", |app| {
+                app.global::<Shell>().get_dialog() == DialogKind::EditFilter
+            });
+            wait(screen, 0.6);
+            save(&format!("{size}-{light}-name"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            editor.invoke_close();
+        }
+    }
+    app.global::<Theme>().set_night(false);
+    app.set_current_section(2);
+    screen.settle();
+    let rows = app.global::<Library>().get_gallery();
+    let card = rows.row_data(0).and_then(|row| row.cards.row_data(0));
+    let card = card.ok_or("the library needs a developed roll")?;
+    app.global::<Library>().invoke_open(card.id);
+    screen.until("the roll", |app| app.global::<Roll>().get_open());
+    for (size, width, height) in [("phone", 360, 640), ("wide", 1280, 720)] {
+        screen.resize(width, height);
+        app.global::<Roll>().invoke_show_photo(1);
+        wait(screen, 1.0);
+        save(&format!("{size}-viewer"))?;
+        app.global::<Viewer>().invoke_create_filter();
+        ready();
+        save(&format!("{size}-from-viewer"))?;
+        editor.invoke_close();
+        app.global::<Viewer>().invoke_close();
+    }
+    Ok(())
+}
+
 /// Before the user adds the filters.
 fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
     let app = &screen.0;
@@ -454,7 +531,7 @@ fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
-    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|motion|themes|settings|pages|no-filters|own-filters]";
+    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|motion|themes|settings|pages|no-filters|own-filters|editor]";
     let library = PathBuf::from(arguments.next().ok_or(usage)?);
     let folder = PathBuf::from(arguments.next().ok_or(usage)?);
     let scale: f32 = arguments.next().map_or(Ok(1.0), |scale| scale.parse())?;
@@ -539,6 +616,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if part.as_deref() == Some("own-filters") {
         return own_filters(&screen, &save);
+    }
+    if part.as_deref() == Some("editor") {
+        return filter_editor(&screen, &save);
     }
     if !wanted("pages") {
         return Ok(());

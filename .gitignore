@@ -1,5 +1,8 @@
 # Builds
 /target/
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
 *.pdb
 
 # Logs, settings and secrets of the app

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- crates/ui/assets/images/logo.svg. Launchers cut off everything outside the
+     middle two thirds, so the logo is drawn into those. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="384"
+    android:viewportHeight="384">
+    <group
+        android:translateX="64"
+        android:translateY="64">
+        <!-- The strap goes on to the edges. -->
+        <path
+            android:fillColor="#3b7b80"
+            android:pathData="M28.52 -64L134.52 -64L227.48 320L121.48 320z" />
+        <path
+            android:fillColor="#f5b845"
+            android:pathData="M128 44L145.39 63.09L170 55.25L175.52 80.48L200.75 86L192.91 110.61L212 128L192.91 145.39L200.75 170L175.52 175.52L170 200.75L145.39 192.91L128 212L110.61 192.91L86 200.75L80.48 175.52L55.25 170L63.09 145.39L44 128L63.09 110.61L55.25 86L80.48 80.48L86 55.25L110.61 63.09z" />
+    </group>
+</vector>

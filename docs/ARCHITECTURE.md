@@ -8,8 +8,11 @@ crates/
   core/              all rules: protocol, transfer, library, films, engine
   adapters/          works everywhere: files, JPEG, HTTP, zip, simulated camera
   platform-windows/  Bluetooth, Wi-Fi, encryption, folders, Recycle Bin
+  platform-android/  so far only the clock
   ui/                pages, themes, texts
-  app-desktop/       puts everything together
+  app-desktop/       puts everything together for Windows
+  app-android/       puts everything together for Android
+android/             what turns `app-android` into an app: manifest, icon, Gradle
 ```
 
 ```mermaid
@@ -26,7 +29,8 @@ flowchart LR
 ```
 
 An arrow means "knows about". `core` knows nothing about Windows or the screen; it asks for what it needs through `ports`. A test checks that no crate breaks this rule.
-`core`, `ports` and `adapters` are also compiled for Android by every check.
+`core`, `ports`, `adapters` and `platform-android` are also compiled for Android by every check. `app-android` takes the place of
+`app-desktop` in the picture above, and `platform-android` that of `platform-windows`. See [ANDROID.md](ANDROID.md).
 
 | Interface | For | Implemented in |
 |---|---|---|

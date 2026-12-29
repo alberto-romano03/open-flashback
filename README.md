@@ -153,11 +153,13 @@ Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep yo
 |---|---|
 | `./scripts/check.ps1` | Formatting, linter, tests and Android check |
 | `./scripts/package.ps1` | Release zip in `target/dist` |
+| `./scripts/build-android.sh` | Android app for tests, on Linux |
 | `./scripts/texts.ps1` | Collects the texts for translators |
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Android, unfinished](docs/ANDROID.md)
 - [Camera protocol](docs/PROTOCOL.md)
 - [Test plan for a real camera](docs/HARDWARE_TEST.md)
 - [Translating](docs/TRANSLATING.md)

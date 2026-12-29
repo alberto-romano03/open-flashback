@@ -20,6 +20,7 @@ flashback-core.workspace = true
 flashback-platform-android.workspace = true
 flashback-ports.workspace = true
 flashback-ui.workspace = true
+jni.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

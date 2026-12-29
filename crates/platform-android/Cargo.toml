@@ -12,4 +12,5 @@ workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
 flashback-ports.workspace = true
+jni.workspace = true
 libc.workspace = true

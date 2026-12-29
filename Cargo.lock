@@ -251,6 +251,7 @@ dependencies = [
  "flashback-platform-android",
  "flashback-ports",
  "flashback-ui",
+ "jni 0.22.5",
  "thiserror 2.0.24",
  "tracing",
  "tracing-subscriber",
@@ -1376,6 +1377,7 @@ name = "flashback-platform-android"
 version = "1.2.0"
 dependencies = [
  "flashback-ports",
+ "jni 0.22.5",
  "libc",
 ]
 

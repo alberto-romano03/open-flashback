@@ -15,7 +15,11 @@ android {
     namespace = "app.openflashback"
     compileSdk = 36
     buildToolsVersion = "36.1.0"
-    ndkPath = System.getenv("ANDROID_NDK_HOME")
+    System.getenv("ANDROID_NDK_HOME")?.let { folder ->
+        ndkPath = folder
+        ndkVersion = Regex("Pkg.Revision *= *(.+)")
+            .find(file("$folder/source.properties").readText())!!.groupValues[1].trim()
+    }
 
     defaultConfig {
         applicationId = "app.openflashback"

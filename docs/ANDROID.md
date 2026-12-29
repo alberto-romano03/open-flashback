@@ -4,13 +4,20 @@ Unfinished. There is no release, and the app cannot use a real camera yet.
 
 | Part | State |
 |---|---|
-| Pages, themes, developing, filter editor | Built, not tested on a phone |
-| Transfer and self-timer | With a simulated camera only |
+| Pages, themes, developing, filter editor | Work |
+| Transfer and self-timer | Work with a simulated camera, not tested with a real one |
 | Bluetooth, Wi-Fi, notifications, sharing, choosing a folder | Missing |
-| Photos and settings | In the private storage of the app. They disappear when it is uninstalled |
+| Photos | In `Documents/OpenFlashback` on Android 11 and later, in the private storage of the app before |
+| Settings | In the private storage of the app. They disappear when it is uninstalled |
 
 It is made for Android 8 (API 26) and later on 64-bit phones (`arm64-v8a`). The library that draws the pages, Skia, comes ready-made
 only for these.
+
+Tested on one phone:
+
+| Phone | Android | Result | First start | Memory |
+|---|---|---|---|---|
+| Samsung Galaxy A32 (SM-A325F) | 13 | Everything above works | 3.8 s, of which about 1.4 s for the simulated camera | 175 MB at the start, 485 MB after using every page, of which 290 MB are graphics |
 
 ## Building
 
@@ -30,7 +37,10 @@ contents. Install it with `adb install -r <file>`. It is called `app.openflashba
 
 ## Differences from Windows
 
-- The system has no Recycle Bin. Deleted rolls and filters move to the folder `Deleted` beside the rolls, and the app erases them
-  after 30 days.
-- The Back button of the phone closes what is open, then returns to the first page, then leaves the app.
+- The system has no Recycle Bin. Deleted rolls and filters move to the folder `Deleted` beside the rolls, which the gallery app does
+  not show. The app erases them after 30 days.
+- The Back button of the phone closes what is open, then returns to the first page, then leaves the app. The app stays open in the
+  background, so a transfer goes on.
+- Photos in `Documents/OpenFlashback` stay when the app is uninstalled. Android does not let the app see them after it is installed
+  again, because they belong to the first installation.
 - Two fingers zoom in an open photo.

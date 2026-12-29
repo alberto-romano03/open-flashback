@@ -1,4 +1,4 @@
-# Runs the same checks as CI, side by side. Usage: ./scripts/check.ps1
+# Runs all checks of GitHub on this PC, side by side. Usage: ./scripts/check.ps1
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 # Terminals opened before Rust was installed do not know cargo yet.

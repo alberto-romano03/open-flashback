@@ -1,31 +1,53 @@
+# Quick checks for every push to develop and every pull request. Started by hand
+# (Actions > CI > Run workflow) it checks everything, like a release does.
 name: CI
 on:
   push:
+    branches: [develop]
+    paths-ignore: &texts ["**.md", "docs/**", "LICENSE"]
   pull_request:
+    paths-ignore: *texts
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      all-tests:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+# A newer push makes the older one pointless.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  windows:
+  lint:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update
       - run: cargo fmt --all --check
+      # Keeps the compiled libraries, which rarely change. Pinned, because it is not from GitHub.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy --workspace --all-targets --features app-desktop/fake-camera --locked -- -D warnings
-      - run: cargo test --workspace --locked
 
-  # The portable crates must build for phones without any extra tools.
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update
-      - run: rustup target add aarch64-linux-android
-      - run: cargo check -p flashback-ports -p flashback-core -p flashback-adapters --target aarch64-linux-android --locked
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The slow tests use the complete app like a person does.
+      - run: cargo test --workspace --locked ${{ github.event_name != 'workflow_dispatch' && !inputs.all-tests && '-- --skip screen::' || '' }}
+
+  # Otherwise it runs on its own, when the portable crates change.
+  android:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/android.yml

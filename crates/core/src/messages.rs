@@ -49,6 +49,8 @@ pub enum Notice {
     SharingCancelled,
     /// New rolls go into this folder from now on.
     PhotoFolder(PathBuf),
+    /// The filters are read from this folder from now on.
+    FilterFolder(PathBuf),
     Failed(Task, Problem),
 }
 

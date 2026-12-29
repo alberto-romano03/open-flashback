@@ -3,6 +3,7 @@ import { Look, Theme } from "theme.slint";
 import { Texts } from "texts.slint";
 import { TitleBar } from "widgets/title_bar.slint";
 import { NavBar } from "widgets/nav_bar.slint";
+import { OldColours } from "widgets/reveal.slint";
 import { Splash } from "widgets/splash.slint";
 import { MessageBar } from "widgets/feedback.slint";
 import { CameraPage } from "screens/camera.slint";
@@ -18,11 +19,11 @@ import { SettingsPage } from "screens/settings.slint";
 import { UnloadPage } from "screens/unload.slint";
 import { PhotoViewer } from "screens/viewer.slint";
 import {
-    Camera, CameraCard, CameraSearch, CardRow, Exporting, Developing, DialogKind, FilmCard, InfoField, Library, Owner, Picker, Preferences, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile,
+    Camera, CameraCard, CameraSearch, CardRow, Exporting, Developing, DialogKind, FilmCard, InfoField, Library, Owner, Picker, Preferences, Reveal, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile,
     TileRow, TileState, Date, Unload, UnloadStep, Viewer, Wanted
 } from "state.slint";
 
-export { Texts, Date, Exporting, Look, Theme, Wanted, Owner, Camera, CameraCard, CameraSearch, InfoField, Unload, UnloadStep, CardRow, Developing, DialogKind, FilmCard, Library, Picker, Preferences, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile, TileRow, TileState, Viewer }
+export { Texts, Date, Exporting, Look, Theme, Wanted, Owner, Camera, CameraCard, CameraSearch, InfoField, Unload, UnloadStep, CardRow, Developing, DialogKind, FilmCard, Library, Picker, Preferences, Reveal, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile, TileRow, TileState, Viewer }
 
 export component AppWindow inherits Window {
     // Something is happening that takes a while.
@@ -62,6 +63,8 @@ export component AppWindow inherits Window {
             Shell.dialog = DialogKind.none;
         } else if (Developing.running) {
             Developing.cancel();
+        } else if (Developing.ending) {
+            Developing.ending = false;
         } else if (Exporting.running) {
             Exporting.cancel();
         } else if (Viewer.open) {
@@ -94,6 +97,9 @@ export component AppWindow inherits Window {
         if (!Shell.navigating) {
             shortcuts.focus();
         }
+        // The way the chip of the navigation goes.
+        title-bar.spin(root.current-section > root.shown-section ? 1 : -1);
+        root.shown-section = root.current-section;
         Library.refresh();
     }
     changed looking => {
@@ -102,6 +108,30 @@ export component AppWindow inherits Window {
     property <bool> night: Theme.night;
     changed night => {
         root.match-widgets();
+        title-bar.spin(1);
+    }
+
+    // The sun answers what the user does, and is happy when something is done.
+    property <int> shown-section;
+    property <int> camera: Theme.camera;
+    changed camera => {
+        title-bar.spin(1);
+    }
+    property <bool> roll-open: Roll.open;
+    changed roll-open => {
+        title-bar.spin(root.roll-open ? 1 : -1);
+    }
+    property <bool> transferred: Unload.open && Unload.step == UnloadStep.done;
+    changed transferred => {
+        if (root.transferred) {
+            title-bar.spin(2);
+        }
+    }
+    property <bool> photo-taken: SelfTimer.phase == SelfTimerPhase.taken;
+    changed photo-taken => {
+        if (root.photo-taken) {
+            title-bar.spin(2);
+        }
     }
     init => {
         root.match-widgets();
@@ -177,7 +207,7 @@ export component AppWindow inherits Window {
 
         // Explicit geometry: `wide` depends on the window width, so the window
         // must not take its size from what is inside.
-        TitleBar {
+        title-bar := TitleBar {
             x: 0;
             y: 0;
             width: root.width;
@@ -298,7 +328,7 @@ export component AppWindow inherits Window {
 
             if Shell.dialog == DialogKind.export-roll: ExportDialog { }
 
-            if Developing.running: DevelopingDialog { }
+            if Developing.running || Developing.ending: DevelopingDialog { }
 
             if Exporting.running: ExportingDialog { }
 
@@ -306,6 +336,14 @@ export component AppWindow inherits Window {
                 parent-width: body.width;
                 y: parent.height - self.height - (Roll.open && !Picker.open && !Viewer.open ? Theme.floating-clearance : root.wide || Roll.open || Unload.open || SelfTimer.open ? Theme.space-24 : Theme.nav-clearance);
             }
+        }
+
+        // Below the title bar, which looks the same by day and by night.
+        if Reveal.running: OldColours {
+            x: 0;
+            y: body.y;
+            width: body.width;
+            height: body.height;
         }
 
         if root.splash: Splash {
@@ -316,6 +354,7 @@ export component AppWindow inherits Window {
             stripe: root.splash-stripe(root.width, root.height, Theme.look.strap);
             finished => {
                 root.splash = false;
+                title-bar.spin(1);
             }
         }
     }

@@ -187,6 +187,16 @@ mod tests {
             let found = self.0.iter().find(|(name, _)| *name == word);
             Ok(found.map(|(_, png)| png.clone()))
         }
+
+        fn folder(&self) -> std::path::PathBuf {
+            std::path::PathBuf::new()
+        }
+
+        fn use_folder(&self, _: std::path::PathBuf) {}
+
+        fn create_folder(&self) -> io::Result<()> {
+            Ok(())
+        }
     }
 
     /// A filter with a colour for each red, green and blue from 0 to 63.

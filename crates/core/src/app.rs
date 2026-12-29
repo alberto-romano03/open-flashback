@@ -21,7 +21,7 @@ use flashback_ports::image::ImageCodec;
 use flashback_ports::library::{Frame, Roll, RollFolder, RollId, RollStore, StoreError};
 use flashback_ports::notifier::Notifier;
 use flashback_ports::settings::{Settings, SettingsStore};
-use flashback_ports::sharing::{Exporter, FolderPicker, ShareError, ShareSheet};
+use flashback_ports::sharing::{Exporter, FolderPicker, ShareSheet};
 use flashback_ports::thumbnails::ThumbnailCache;
 use flashback_ports::trash::{Trash, TrashError};
 
@@ -94,6 +94,9 @@ pub enum Command {
     /// Asks the user for another one. Answered with [`Event::PhotoFolder`] if
     /// they choose one. The text is the title of the question.
     ChoosePhotoFolder(String),
+    /// The same for the folder with the filters.
+    ShowFilterFolder,
+    ChooseFilterFolder(String),
     SaveSettings(Settings),
     /// What a notification says about a roll that is ready. Send it first.
     SetReminderText(String),
@@ -161,6 +164,8 @@ pub enum Event {
     SelfTimer(timer::Update),
     /// New rolls go into this folder.
     PhotoFolder(PathBuf),
+    /// The filters are read from this folder.
+    FilterFolder(PathBuf),
     Notice(Notice),
 }
 
@@ -230,8 +235,8 @@ enum Message {
     Staged(Result<Staged, DevelopError>),
     Camera(CameraMessage),
     Export(ExportMessage),
-    /// What the user answered to the question for a folder.
-    PhotoFolder(Result<Option<PathBuf>, ShareError>),
+    PhotoFolder(folder::Answer),
+    FilterFolder(folder::Answer),
     Quit,
 }
 
@@ -310,6 +315,7 @@ impl Engine {
     fn run(&mut self, inbox: &mpsc::Receiver<Message>) {
         self.settings = self.services.settings.load();
         self.load_photo_folder();
+        self.load_filter_folder();
         self.load_owner();
         self.load_networks();
         loop {
@@ -336,6 +342,7 @@ impl Engine {
                 Message::Camera(message) => self.handle_camera(message),
                 Message::Export(message) => self.handle_export(message),
                 Message::PhotoFolder(chosen) => self.take_photo_folder(chosen),
+                Message::FilterFolder(chosen) => self.take_filter_folder(chosen),
                 Message::Quit => break,
             }
         }
@@ -378,9 +385,12 @@ impl Engine {
             Command::ShowFolder(id) => self.show_folder(&id),
             Command::ShowPhotoFolder => self.show_photo_folder(),
             Command::ChoosePhotoFolder(title) => self.choose_photo_folder(title),
+            Command::ShowFilterFolder => self.show_filter_folder(),
+            Command::ChooseFilterFolder(title) => self.choose_filter_folder(title),
             Command::SaveSettings(mut settings) => {
                 // Chosen in another way.
                 settings.photo_folders = self.settings.photo_folders.clone();
+                settings.filter_folder = self.settings.filter_folder.clone();
                 if let Err(error) = self.services.settings.save(&settings) {
                     self.report(Task::SaveSettings, &error);
                 }

@@ -12,7 +12,7 @@ are used here only to say which camera the app works with.
 
 ## Status
 
-The current version is 1.1.0. Everything in it that uses the camera has been tested with a real ONE35 V2.
+The current version is 1.2.0. Everything in it that uses the camera has been tested with a real ONE35 V2.
 
 | Camera | |
 |---|---|
@@ -86,12 +86,12 @@ Flashback and are not included. You can export them from the official app for yo
 1. Open **Lab > Film Types**.
 2. Choose a photo that uses the filter you want.
 3. Open **Finishing Look > Advanced > Export > LUT template**. The result is a PNG file.
-4. Copy the file into the `filters` folder next to `OpenFlashback.exe`.
+4. Copy the file into `Documents\OpenFlashback\filters`. **Settings > Filter folder > Open** creates and shows this folder.
 5. Rename it so that the name contains the film: `classic.lut.png`, `cine.lut.png`, `beta.lut.png`, `mono.lut.png`,
    `gold.lut.png` or `haze.lut.png`.
 
 If a roll's film has no filter yet, the Lab uses Sample. You can change the film later. Please do not publish the official
-filters. [filters/README.md](filters/README.md) describes the file format, in case you want to make your own.
+filters. [FILTERS.md](docs/FILTERS.md) describes the file format, in case you want to make your own.
 
 ## Files and privacy
 
@@ -99,7 +99,7 @@ filters. [filters/README.md](filters/README.md) describes the file format, in ca
 |---|---|
 | Photos | `Pictures\OpenFlashback`, or the folder chosen in Settings |
 | Settings, camera key, saved networks, thumbnails, logs | `%LOCALAPPDATA%\OpenFlashback` |
-| Filters | next to `OpenFlashback.exe` |
+| Filters | `Documents\OpenFlashback\filters`, or the folder chosen in Settings |
 
 Every roll has a folder of its own, named after the day of the transfer and the serial number of the camera, for example
 `roll-2026-08-12-123456789`. These three are inside:
@@ -128,8 +128,6 @@ You need [Rust](https://rustup.rs) 1.95 or newer and the Visual Studio C++ build
 ```powershell
 cargo run --release -p app-desktop
 ```
-
-A build started this way looks for `filters` in the project folder. Git ignores what you put there.
 
 To work on the app without a camera, use the simulated one:
 

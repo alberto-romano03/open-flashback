@@ -35,8 +35,8 @@ use flashback_ports::filters::FilterStore;
 use flashback_ports::image::{ImageCodec as _, Picture};
 use flashback_ports::library::RollStore as _;
 use flashback_ui::{
-    Camera, CameraSearch, Developing, DialogKind, Library, Picker, Preferences, Roll, SelfTimer,
-    SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload, UnloadStep, Viewer, Wanted,
+    Camera, CameraSearch, Developing, DialogKind, Library, Picker, Preferences, Reveal, Roll,
+    SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload, UnloadStep, Viewer, Wanted,
 };
 use headless::Screen;
 use slint::platform::Key;
@@ -215,6 +215,58 @@ fn navigation(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// The logo, the change to dark mode, and a roll that is developed.
+fn motion(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let start = std::time::Instant::now();
+    let several = |name: &str, count: u8, pause: f32| {
+        for number in 0..count {
+            let before = start.elapsed();
+            save(&format!("{name}{number}"))?;
+            println!("{name}{number}: {:?}", start.elapsed() - before);
+            wait(screen, pause);
+        }
+        Ok::<(), Box<dyn Error>>(())
+    };
+    for (size, width, height) in [("narrow", 440, 720), ("wide", 1280, 720)] {
+        screen.resize(width, height);
+        app.set_current_section(3);
+        wait(screen, 1.5);
+        for night in ["night", "day"] {
+            let (x, y) = (width as f32 - 80.0, height as f32 - 120.0);
+            app.global::<Reveal>().invoke_switch_night(x, y);
+            several(&format!("{size}-reveal-{night}"), 5, 0.06)?;
+            wait(screen, 1.0);
+        }
+        app.set_current_section(1);
+        wait(screen, 1.5);
+        let lab = app.global::<Library>().get_lab();
+        let card = lab
+            .iter()
+            .flat_map(|row| row.cards.iter().collect::<Vec<_>>())
+            .find(|card| card.can_develop)
+            .ok_or("the library needs a roll in the Lab")?;
+        app.global::<Library>().invoke_develop(card.id);
+        let developing = app.global::<Developing>();
+        screen.until("developing", |_| developing.get_running());
+        several(
+            &format!("{size}-darkroom"),
+            if size == "narrow" { 2 } else { 5 },
+            0.25,
+        )?;
+        if size == "narrow" {
+            developing.invoke_cancel();
+            several("narrow-darkroom-back", 2, 0.1)?;
+            screen.until("cancelling", |_| !developing.get_running());
+        } else {
+            screen.until("the end", |_| developing.get_ending());
+            several("wide-darkroom-ready", 5, 0.2)?;
+        }
+        screen.until("the page", |_| !developing.get_ending());
+    }
+    Ok(())
+}
+
 /// Every theme by day and by night.
 fn themes(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
     let theme = screen.0.global::<Theme>();
@@ -328,7 +380,7 @@ fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
-    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|themes|settings|pages|no-filters]";
+    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|motion|themes|settings|pages|no-filters]";
     let library = PathBuf::from(arguments.next().ok_or(usage)?);
     let folder = PathBuf::from(arguments.next().ok_or(usage)?);
     let scale: f32 = arguments.next().map_or(Ok(1.0), |scale| scale.parse())?;
@@ -372,11 +424,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The real one may contain the name of the user.
     app.global::<Preferences>()
         .set_photo_folder(r"C:\Users\You\Pictures\OpenFlashback".into());
+    app.global::<Preferences>()
+        .set_filter_folder(r"C:\Users\You\Documents\OpenFlashback\filters".into());
     if wanted("camera") {
         camera_pages(&screen, &camera, &save)?;
     }
     if wanted("chip") {
         navigation(&screen, &save)?;
+    }
+    if wanted("motion") {
+        motion(&screen, &save)?;
     }
     if wanted("themes") {
         themes(&screen, &save)?;

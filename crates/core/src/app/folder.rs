@@ -1,4 +1,4 @@
-//! The folder where the photos are kept.
+//! The folders where the photos and the filters are kept.
 
 use std::path::PathBuf;
 use std::thread;
@@ -7,6 +7,9 @@ use flashback_ports::sharing::ShareError;
 
 use super::{Engine, Event, Message};
 use crate::messages::{Notice, Task};
+
+/// What the user answered to the question for a folder.
+pub(super) type Answer = Result<Option<PathBuf>, ShareError>;
 
 impl Engine {
     /// Takes over what the user chose earlier. The folders used before keep
@@ -31,6 +34,10 @@ impl Engine {
 
     /// Asks for another folder.
     pub(super) fn choose_photo_folder(&mut self, title: String) {
+        self.ask_for_folder(title, Message::PhotoFolder);
+    }
+
+    fn ask_for_folder(&mut self, title: String, answer: fn(Answer) -> Message) {
         if self.choosing_folder {
             return;
         }
@@ -38,11 +45,11 @@ impl Engine {
         let (services, messages) = (self.services.clone(), self.messages.clone());
         // The dialog waits for the user, and the engine must not.
         thread::spawn(move || {
-            let _ = messages.send(Message::PhotoFolder(services.folders.pick(&title)));
+            let _ = messages.send(answer(services.folders.pick(&title)));
         });
     }
 
-    pub(super) fn take_photo_folder(&mut self, chosen: Result<Option<PathBuf>, ShareError>) {
+    pub(super) fn take_photo_folder(&mut self, chosen: Answer) {
         self.choosing_folder = false;
         let folder = match chosen {
             Ok(Some(folder)) => folder,
@@ -70,5 +77,46 @@ impl Engine {
         self.emit(Event::PhotoFolder(folder.clone()));
         self.emit(Event::Notice(Notice::PhotoFolder(folder)));
         self.refresh();
+    }
+
+    pub(super) fn load_filter_folder(&mut self) {
+        if let Some(folder) = &self.settings.filter_folder {
+            self.services.filters.use_folder(folder.clone());
+        }
+        self.emit(Event::FilterFolder(self.services.filters.folder()));
+    }
+
+    pub(super) fn show_filter_folder(&self) {
+        let filters = &self.services.filters;
+        let shown = filters
+            .create_folder()
+            .map_err(|error| ShareError::Failed(error.to_string()))
+            .and_then(|()| self.services.folders.show(&filters.folder()));
+        if let Err(error) = shown {
+            self.report(Task::ShowFolder, &error);
+        }
+    }
+
+    pub(super) fn choose_filter_folder(&mut self, title: String) {
+        self.ask_for_folder(title, Message::FilterFolder);
+    }
+
+    pub(super) fn take_filter_folder(&mut self, chosen: Answer) {
+        self.choosing_folder = false;
+        let folder = match chosen {
+            Ok(Some(folder)) => folder,
+            Ok(None) => return,
+            Err(error) => return self.report(Task::ChooseFolder, &error),
+        };
+        if folder == self.services.filters.folder() {
+            return;
+        }
+        self.settings.filter_folder = Some(folder.clone());
+        if let Err(error) = self.services.settings.save(&self.settings) {
+            self.report(Task::SaveSettings, &error);
+        }
+        self.services.filters.use_folder(folder.clone());
+        self.emit(Event::FilterFolder(folder.clone()));
+        self.emit(Event::Notice(Notice::FilterFolder(folder)));
     }
 }

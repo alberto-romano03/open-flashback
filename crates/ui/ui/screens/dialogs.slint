@@ -172,14 +172,120 @@ component ProgressDialog inherits Dialog {
     }
 }
 
-export component DevelopingDialog inherits ProgressDialog {
-    work: @tr("Developing…");
-    count: @tr("{0}/{n} frame" | "{0}/{n} frames" % root.total, root.done);
-    cancelling: Developing.cancelling;
-    done: Developing.done;
-    total: Developing.total;
-    cancelled => {
-        Developing.cancel();
+// The film in its darkroom. When the roll is ready, the light goes on and the
+// card leaves; a click sends it away earlier.
+export component DevelopingDialog inherits Rectangle {
+    property <bool> ending: Developing.ending;
+    property <float> shown: 1;
+
+    function draw() {
+        Developing.draw(card.width, picture.height, Theme.radius-card);
+    }
+
+    accessible-role: groupbox;
+    accessible-label: words.text;
+    init => {
+        root.draw();
+        cancel.focus();
+    }
+    changed ending => {
+        if (root.ending) {
+            root.shown = 0;
+        }
+    }
+    animate shown { delay: Theme.ending-time - Theme.normal; duration: Theme.normal; easing: ease-in; }
+
+    Timer {
+        interval: 33ms;
+        running: !Shell.hidden;
+        triggered => {
+            root.draw();
+        }
+    }
+
+    Timer {
+        interval: Theme.ending-time;
+        running: root.ending;
+        triggered => {
+            Developing.ending = false;
+        }
+    }
+
+    Rectangle {
+        background: Theme.scrim;
+        opacity: root.shown;
+    }
+
+    TouchArea {
+        clicked => {
+            Developing.ending = false;
+        }
+    }
+
+    card := Rectangle {
+        width: min(440px, root.width - 2 * Theme.space-20);
+        height: content.preferred-height;
+        border-radius: Theme.radius-card;
+        background: Theme.surface;
+        opacity: root.shown;
+
+        content := VerticalLayout {
+            picture := Image {
+                accessible-role: none;
+                height: card.width * 0.53;
+                source: Developing.picture;
+                image-fit: fill;
+            }
+
+            VerticalLayout {
+                padding: Theme.space-20;
+                spacing: Theme.space-16;
+
+                ProgressBar {
+                    value: root.ending ? 1 : Developing.total == 0 ? 0 : Developing.done / Developing.total;
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-12;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: Theme.space-4;
+
+                        words := Text {
+                            text: root.ending ? @tr("Your roll is ready") : Developing.cancelling ? @tr("Cancelling…") : @tr("Developing…");
+                            color: Theme.text;
+                            font-family: Theme.font-display;
+                            font-size: Theme.size-title;
+                            font-weight: 700;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: @tr("{0}/{n} frame" | "{0}/{n} frames" % Developing.total, Developing.done);
+                            color: Theme.text-secondary;
+                            font-size: Theme.size-body;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        cancel := PillButton {
+                            text: @tr("Cancel");
+                            kind: ButtonKind.outline;
+                            in-dialog: true;
+                            enabled: !Developing.cancelling && !root.ending;
+                            opacity: root.ending ? 0 : 1;
+                            clicked => {
+                                Developing.cancel();
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -5,7 +5,10 @@ mod album;
 mod backend;
 mod camera;
 mod controller;
+mod darkroom;
+mod paint;
 mod portrait;
+mod reveal;
 mod rows;
 mod scene;
 mod self_timer;
@@ -43,6 +46,7 @@ pub fn main_window() -> Result<AppWindow, PlatformError> {
         Err(error) => tracing::warn!(%error, "the sunburst could not be drawn"),
     }
     window.on_splash_stripe(splash::stripe);
+    reveal::connect(&window);
     window.global::<Theme>().on_portrait(portrait::portrait);
     Ok(window)
 }

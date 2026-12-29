@@ -23,7 +23,8 @@ export global Texts {
     public pure function developing-cancelled() -> string { @tr("Developing cancelled. Nothing was changed.") }
 
     // The user asked for a film without a filter, so the sample was used.
-    public pure function developed-with-sample(film: string, file: string) -> string { @tr("Developed with the sample look, because there is no filter for {0} yet. Put {1} into the “filters” folder next to the app, then change the film.", film, file) }
+    public pure function developed-with-sample(film: string, file: string) -> string { @tr("Developed with the sample look, because there is no filter for {0} yet. Put {1} into the filter folder, which you can open in Settings, then change the film.", film, file) }
+    public pure function filter-folder-changed(folder: string) -> string { @tr("Filters are read from {}.", folder) }
     public pure function photo-folder-changed(folder: string) -> string { @tr("New photos are saved in {}. Older rolls stay where they are.", folder) }
 
     // What failed, and why.
@@ -102,7 +103,7 @@ export global Texts {
     public pure function nothing-to-develop() -> string { @tr("This roll has no JPEG photos to develop") }
     public pure function bad-photo(name: string, reason: string) -> string { @tr("{} cannot be developed: {}", name, reason) }
 
-    public pure function filter-missing(film: string, file: string) -> string { @tr("There is no usable filter for {0}. Put {1} into the “filters” folder next to the app.", film, file) }
+    public pure function filter-missing(film: string, file: string) -> string { @tr("There is no usable filter for {0}. Put {1} into the filter folder, which you can open in Settings.", film, file) }
     public pure function filter-unusable(film: string) -> string { @tr("The filter for {} is not a PNG picture of 512 × 512 pixels.", film) }
 
     // The steps of a transfer.
@@ -174,5 +175,6 @@ export global Texts {
 
     // The windows that ask for a folder.
     public pure function save-photos-in() -> string { @tr("Save new photos in…") }
+    public pure function find-filters-in() -> string { @tr("Where are your filters?") }
     public pure function export-to() -> string { @tr("Export roll to…") }
 }

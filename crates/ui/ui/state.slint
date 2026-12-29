@@ -142,6 +142,10 @@ export global Preferences {
     in property <string> photo-folder;
     callback choose-photo-folder();
     callback show-photo-folder();
+    // Where the user puts the filters of the films.
+    in property <string> filter-folder;
+    callback choose-filter-folder();
+    callback show-filter-folder();
     // The user changed one of them.
     callback changed();
 }
@@ -234,8 +238,25 @@ export global Library {
     in-out property <length> gallery-position;
 }
 
+// Dark mode comes and goes in a circle that grows from its switch.
+export global Reveal {
+    // The page as it was, with a growing hole.
+    in property <image> picture;
+    in property <bool> running;
+    // Switches between light and dark. The circle starts at this place.
+    callback switch-night(x: length, y: length);
+    // Makes the next picture.
+    callback step();
+    callback end();
+}
+
 export global Developing {
     in property <bool> running;
+    // The roll is ready, and the animation comes to its end.
+    in-out property <bool> ending;
+    // The animation. Every call of `draw` makes the next picture.
+    in property <image> picture;
+    callback draw(width: length, height: length, round: length);
     in property <bool> cancelling;
     in property <int> done;
     in property <int> total;

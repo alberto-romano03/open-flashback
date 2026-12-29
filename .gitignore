@@ -15,8 +15,7 @@ roll.json
 /tests/golden/local/
 
 # Belong to Flashback, or are private. Everybody adds their own
-/filters/*
-!/filters/README.md
+/filters/
 *.lut.png
 *.cube
 *.apk

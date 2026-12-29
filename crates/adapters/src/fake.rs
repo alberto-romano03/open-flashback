@@ -7,6 +7,7 @@
 use std::collections::HashSet;
 use std::io::{self, BufRead as _, BufReader, Write as _};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
@@ -636,6 +637,16 @@ impl FilterStore for FakeFilters {
         let png = filter(look)?;
         made.push((word.to_owned(), png.clone()));
         Ok(Some(png))
+    }
+
+    fn folder(&self) -> PathBuf {
+        PathBuf::new()
+    }
+
+    fn use_folder(&self, _: PathBuf) {}
+
+    fn create_folder(&self) -> io::Result<()> {
+        Ok(())
     }
 }
 

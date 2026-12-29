@@ -76,7 +76,11 @@ fn develop_a_roll_and_look_at_it() {
     screen.click(343.0, 225.0);
     screen.until("the gallery", |app| app.get_current_section() == 2);
     assert!(setup.roll(&id).developed);
-    assert!(!screen.0.global::<Developing>().get_running() && !screen.0.get_busy());
+    let developing = screen.0.global::<Developing>();
+    assert!(!developing.get_running() && !screen.0.get_busy());
+    assert!(developing.get_ending(), "the animation has an end");
+    screen.press(Key::Escape);
+    assert!(!developing.get_ending(), "nobody has to wait for it");
 
     open_roll(&screen);
     let roll = screen.0.global::<Roll>();
@@ -936,9 +940,9 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
         (settings.film_mode, settings.notify, settings.date_stamp)
     };
     // The second mode, then the two switches.
-    screen.click(200.0, 750.0);
+    screen.click(200.0, 956.0);
     screen.until("film mode", |_| saved() == (true, false, false));
-    screen.click(370.0, 890.0);
+    screen.click(370.0, 1096.0);
     screen.until("notifications", |_| saved() == (true, true, false));
     let planned = || setup.notifier.planned.lock().unwrap().clone();
     screen.until("the reminder", |_| planned().is_some());
@@ -946,7 +950,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
         planned().unwrap()[0].text,
         "Your roll is ready. Develop it in the Lab."
     );
-    screen.click(370.0, 982.0);
+    screen.click(370.0, 1188.0);
     screen.until("the date", |_| saved() == (true, true, true));
     let preferences = screen.0.global::<Preferences>();
     assert!(preferences.get_film_mode() && preferences.get_notify());
@@ -1000,6 +1004,44 @@ fn another_photo_folder_can_be_chosen() {
 }
 
 #[test]
+fn another_filter_folder_can_be_chosen() {
+    let mut setup = setup();
+    let chosen = setup.folder.path().join("exports");
+    std::fs::create_dir(&chosen).unwrap();
+    let first = setup.folder.path().join("documents").join("filters");
+    setup.services.filters = Arc::new(FsFilters::new(first.clone()));
+    let screen = open(&setup);
+    let preferences = screen.0.global::<Preferences>();
+    let shown = || std::path::PathBuf::from(preferences.get_filter_folder().as_str());
+    screen.until("the first folder", |_| shown() == first);
+    let note = setup.folder.path().join("shown.txt");
+    let opened = |folder: &std::path::Path| {
+        preferences.invoke_show_filter_folder();
+        screen.until("the folder", |_| {
+            std::fs::read_to_string(&note).is_ok_and(|note| note == folder.to_string_lossy())
+        });
+    };
+    opened(&first);
+    assert!(first.is_dir(), "it is created for the user");
+
+    preferences.invoke_choose_filter_folder();
+    screen.until("the other folder", |_| shown() == chosen);
+    assert_eq!(
+        message(&screen),
+        format!("Filters are read from {}.", chosen.display())
+    );
+    opened(&chosen);
+    assert_eq!(setup.services.filters.folder(), chosen);
+    // Other choices do not touch it.
+    preferences.set_date_stamp(true);
+    preferences.invoke_changed();
+    screen.until("the settings", |_| {
+        setup.services.settings.load().date_stamp
+    });
+    assert_eq!(setup.services.settings.load().filter_folder, Some(chosen));
+}
+
+#[test]
 fn everything_fits_into_a_phone() {
     let setup = setup();
     let id = setup.add_roll(1, 7);
@@ -1011,6 +1053,9 @@ fn everything_fits_into_a_phone() {
     screen.click(300.0, 225.0);
     screen.until("the gallery", |app| app.get_current_section() == 2);
     assert!(setup.roll(&id).developed);
+    screen.until("the end of the animation", |app| {
+        !app.global::<Developing>().get_ending()
+    });
     screen.settle();
     let side = screen.0.global::<Library>().get_preview_size();
     assert!(4.0 * side + 3.0 * 8.0 <= 320.0 - 2.0 * 16.0, "{side}");

@@ -3,6 +3,7 @@
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::PathBuf;
+use std::sync::{PoisonError, RwLock};
 
 use flashback_ports::filters::FilterStore;
 
@@ -10,12 +11,14 @@ use flashback_ports::filters::FilterStore;
 const LARGEST: u64 = 16 * 1024 * 1024;
 
 pub struct FsFilters {
-    folder: PathBuf,
+    folder: RwLock<PathBuf>,
 }
 
 impl FsFilters {
     pub fn new(folder: PathBuf) -> Self {
-        Self { folder }
+        Self {
+            folder: RwLock::new(folder),
+        }
     }
 }
 
@@ -23,7 +26,7 @@ impl FilterStore for FsFilters {
     /// `gold.png` comes before all others, then the first one in the alphabet,
     /// such as `Flashback Gold.lut.png`.
     fn find(&self, word: &str) -> io::Result<Option<Vec<u8>>> {
-        let entries = match fs::read_dir(&self.folder) {
+        let entries = match fs::read_dir(self.folder()) {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             entries => entries?,
         };
@@ -46,6 +49,19 @@ impl FilterStore for FsFilters {
         }
         fs::read(path).map(Some)
     }
+
+    fn folder(&self) -> PathBuf {
+        let folder = self.folder.read().unwrap_or_else(PoisonError::into_inner);
+        folder.clone()
+    }
+
+    fn use_folder(&self, folder: PathBuf) {
+        *self.folder.write().unwrap_or_else(PoisonError::into_inner) = folder;
+    }
+
+    fn create_folder(&self) -> io::Result<()> {
+        fs::create_dir_all(self.folder())
+    }
 }
 
 #[cfg(test)]
@@ -59,7 +75,7 @@ mod tests {
         assert_eq!(filters.find("gold").unwrap(), None, "no folder");
 
         let put = |name: &str| fs::write(folder.path().join("filters").join(name), name).unwrap();
-        fs::create_dir(folder.path().join("filters")).unwrap();
+        filters.create_folder().unwrap();
         for name in ["README.md", "gold.txt", "Flashback Gold.lut.PNG"] {
             put(name);
         }
@@ -75,5 +91,11 @@ mod tests {
         assert_eq!(found("gold").as_deref(), Some("another gold.png"));
         put("gold.png");
         assert_eq!(found("gold").as_deref(), Some("gold.png"));
+
+        let other = folder.path().join("a").join("b");
+        filters.use_folder(other.clone());
+        assert_eq!(found("gold"), None);
+        filters.create_folder().unwrap();
+        assert!(filters.folder() == other && other.is_dir());
     }
 }

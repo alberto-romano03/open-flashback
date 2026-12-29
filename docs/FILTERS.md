@@ -1,7 +1,9 @@
 # Filters
 
-The app has one look of its own, called Sample. For the other films, put your filters here. They are not part of OpenFlashback: the originals belong to Flashback, so please do not share them or
-add them to this project. Git ignores everything in this folder except this file.
+The app has one look of its own, called Sample. For the other films, put your filters into `Documents\OpenFlashback\filters`. The
+button **Open** next to **Filter folder** in the settings creates this folder and shows it; another button chooses a different one.
+
+The original filters belong to Flashback and are not part of OpenFlashback, so please do not share them or add them to this project.
 
 | Film | File | If it is missing |
 |---|---|---|
@@ -20,7 +22,7 @@ Other names work too if they contain the word and end in `.png` or `.lut`, such 
 1. In the official Flashback app open **Lab > Film Types**.
 2. Choose a photo with the filter you want.
 3. Open **Finishing Look > Advanced > Export > LUT template**.
-4. Copy the file to this folder and rename it as in the table.
+4. Copy the file to the filter folder and rename it as in the table.
 
 You can add filters while OpenFlashback is running.
 

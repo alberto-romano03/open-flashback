@@ -17,6 +17,7 @@ use slint::{ComponentHandle, Model as _, ModelRc, SharedString, Timer, TimerMode
 
 use crate::album::Album;
 use crate::camera::CameraPages;
+use crate::darkroom::{self, Darkroom};
 use crate::rows::{CardRows, PhotoRows, as_int, tiles};
 use crate::sharing::Sharing;
 use crate::texts;
@@ -100,6 +101,19 @@ pub fn connect(window: &AppWindow, services: &Services) {
             }
         }
     });
+    preferences.on_show_filter_folder({
+        let app = app.clone();
+        move || app.send(Command::ShowFilterFolder)
+    });
+    preferences.on_choose_filter_folder({
+        let (window, app) = (window.as_weak(), app.clone());
+        move || {
+            if let Some(window) = window.upgrade() {
+                let title = window.global::<Texts>().invoke_find_filters_in();
+                app.send(Command::ChooseFilterFolder(title.into()));
+            }
+        }
+    });
     let reminder = window.global::<Texts>().invoke_roll_ready();
     app.send(Command::SetReminderText(reminder.into()));
 
@@ -132,6 +146,7 @@ pub fn connect(window: &AppWindow, services: &Services) {
         album,
         version,
         open,
+        darkroom: RefCell::default(),
         sharing,
         share_sheet: services.share_sheet.clone(),
         resize: Timer::default(),
@@ -170,6 +185,7 @@ fn settings_of(window: &AppWindow) -> Settings {
         date_stamp: preferences.get_date_stamp(),
         // The engine knows them, and keeps them.
         photo_folders: Vec::new(),
+        filter_folder: None,
     }
 }
 
@@ -188,6 +204,7 @@ struct Controller {
     /// Goes up when photo files were replaced.
     version: Rc<Cell<u32>>,
     open: Rc<RefCell<Option<RollDetails>>>,
+    darkroom: RefCell<Darkroom>,
     sharing: Rc<Sharing>,
     share_sheet: Arc<dyn ShareSheet>,
     resize: Timer,
@@ -250,6 +267,14 @@ impl Controller {
             this.app.send(Command::CancelExport);
             this.with(|window| window.global::<Exporting>().set_cancelling(true));
         }));
+        window.global::<Developing>().on_draw({
+            let this = Rc::downgrade(self);
+            move |width, height, round| {
+                if let Some(this) = this.upgrade() {
+                    this.draw_darkroom((width, height), round);
+                }
+            }
+        });
         window.global::<Developing>().on_cancel(self.call(|this| {
             this.app.send(Command::CancelDeveloping);
             this.with(|window| window.global::<Developing>().set_cancelling(true));
@@ -358,7 +383,9 @@ impl Controller {
                 developing.set_done(as_int(done));
                 developing.set_total(as_int(total));
                 if !developing.get_running() {
+                    *self.darkroom.borrow_mut() = Darkroom::default();
                     developing.set_cancelling(false);
+                    developing.set_ending(false);
                     developing.set_running(true);
                 }
             }),
@@ -395,6 +422,16 @@ impl Controller {
                 let folder = slint::format!("{}", folder.display());
                 window.global::<Preferences>().set_photo_folder(folder);
             }),
+            Event::FilterFolder(folder) => {
+                // The samples of the film looks may be different now.
+                self.version.set(self.version.get().wrapping_add(1));
+                self.album.clear();
+                self.gallery.reset();
+                self.with(|window| {
+                    let folder = slint::format!("{}", folder.display());
+                    window.global::<Preferences>().set_filter_folder(folder);
+                });
+            }
             Event::Notice(notice) => self.notify(|texts| texts::notice(texts, &notice)),
         }
     }
@@ -579,9 +616,44 @@ impl Controller {
         }
     }
 
-    fn developed(&self, id: RollId, outcome: Outcome) {
+    fn draw_darkroom(&self, (width, height): (f32, f32), round: f32) {
         self.with(|window| {
-            window.global::<Developing>().set_running(false);
+            let developing = window.global::<Developing>();
+            let act = if developing.get_ending() {
+                darkroom::Act::Ready
+            } else if developing.get_cancelling() {
+                darkroom::Act::Cancelling
+            } else {
+                darkroom::Act::Developing
+            };
+            let look = window.global::<Theme>().get_look();
+            let palette = darkroom::Palette {
+                accent: look.accent,
+                body: look.body,
+                strap: look.strap,
+            };
+            let progress = developing.get_done() as f32 / developing.get_total().max(1) as f32;
+            let scale = window.window().scale_factor();
+            let picture = self.darkroom.borrow_mut().draw(
+                (width * scale, height * scale),
+                round * scale,
+                act,
+                progress,
+                &palette,
+            );
+            if let Some(picture) = picture {
+                developing.set_picture(picture);
+            }
+        });
+    }
+
+    fn developed(&self, id: RollId, outcome: Outcome) {
+        let ready = matches!(outcome, Outcome::Done(_) | Outcome::DoneWithSample(_));
+        self.with(|window| {
+            let developing = window.global::<Developing>();
+            // Before the other, so that the animation goes on.
+            developing.set_ending(ready);
+            developing.set_running(false);
         });
         let open = self
             .open

@@ -41,6 +41,9 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
         Notice::PhotoFolder(folder) => {
             t.invoke_photo_folder_changed(format!("{}", folder.display()))
         }
+        Notice::FilterFolder(folder) => {
+            t.invoke_filter_folder_changed(format!("{}", folder.display()))
+        }
         Notice::Failed(failed, reason) => t.invoke_because(task(t, *failed), problem(t, reason)),
     }
 }

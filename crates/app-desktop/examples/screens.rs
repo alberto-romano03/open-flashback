@@ -35,8 +35,9 @@ use flashback_ports::filters::FilterStore;
 use flashback_ports::image::{ImageCodec as _, Picture};
 use flashback_ports::library::RollStore as _;
 use flashback_ui::{
-    Camera, CameraSearch, Developing, DialogKind, Library, Picker, Preferences, Reveal, Roll,
-    SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload, UnloadStep, Viewer, Wanted,
+    AppWindow, Camera, CameraSearch, Developing, DialogKind, Library, Picker, Preferences, Reveal,
+    Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload, UnloadStep, Viewer,
+    Wanted,
 };
 use headless::Screen;
 use slint::platform::Key;
@@ -215,6 +216,23 @@ fn navigation(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Draws as often as possible while something moves, and tells how long that takes.
+fn smoothness(name: &str, screen: &Screen, moves: impl Fn(&AppWindow) -> bool) {
+    let mut times = Vec::new();
+    while moves(&screen.0) {
+        let start = std::time::Instant::now();
+        screen.draw();
+        times.push(start.elapsed());
+    }
+    times.sort_unstable();
+    if let (Some(middle), Some(longest)) = (times.get(times.len() / 2), times.last()) {
+        println!(
+            "{name}: {} pictures, usually {middle:?}, at most {longest:?}",
+            times.len()
+        );
+    }
+}
+
 /// The logo, the change to dark mode, and a roll that is developed.
 fn motion(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
     let app = &screen.0;
@@ -237,6 +255,13 @@ fn motion(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
             app.global::<Reveal>().invoke_switch_night(x, y);
             several(&format!("{size}-reveal-{night}"), 5, 0.06)?;
             wait(screen, 1.0);
+            // Without saving, to see how smooth it is.
+            app.global::<Reveal>().invoke_switch_night(x, y);
+            smoothness(&format!("{size} reveal"), screen, |app| {
+                app.global::<Reveal>().get_running()
+            });
+            app.global::<Reveal>().invoke_switch_night(x, y);
+            wait(screen, 1.5);
         }
         app.set_current_section(1);
         wait(screen, 1.5);
@@ -249,6 +274,12 @@ fn motion(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
         app.global::<Library>().invoke_develop(card.id);
         let developing = app.global::<Developing>();
         screen.until("developing", |_| developing.get_running());
+        if size == "narrow" {
+            smoothness("darkroom", screen, |app| {
+                let developing = app.global::<Developing>();
+                developing.get_running() && developing.get_done() < 8
+            });
+        }
         several(
             &format!("{size}-darkroom"),
             if size == "narrow" { 2 } else { 5 },

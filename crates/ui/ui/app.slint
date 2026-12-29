@@ -39,6 +39,13 @@ export component AppWindow inherits Window {
     callback events-ready();
     callback resized();
 
+    // On a phone: the user wants to leave the app.
+    callback left();
+    // The bars of a phone's system need icons in other colours.
+    callback bars-changed();
+    property <color> bar-ink: Theme.on-bar;
+    // What is behind the buttons at the bottom.
+    out property <bool> dark-below: Theme.night || (Viewer.open && !Editor.open);
     // Nobody can see the app, although its window is still there.
     in property <bool> away;
     // The part of a phone's screen that belongs to the app. Elsewhere it is
@@ -70,17 +77,15 @@ export component AppWindow inherits Window {
         }
     }
 
-    // The way back of a phone. False if there is none, which leaves the app.
-    function leave() -> bool {
-        if (root.layers == 0 && root.current-section == 0) {
-            return false;
-        }
-        if (root.layers == 0) {
+    // The Back button of a phone.
+    function go-back() {
+        if (root.layers > 0) {
+            root.back();
+        } else if (root.current-section != 0) {
             root.current-section = 0;
         } else {
-            root.back();
+            root.left();
         }
-        true
     }
 
     function back() {
@@ -166,6 +171,12 @@ export component AppWindow inherits Window {
     changed minimized => {
         Shell.hidden = root.minimized;
     }
+    changed bar-ink => {
+        root.bars-changed();
+    }
+    changed dark-below => {
+        root.bars-changed();
+    }
     changed away => {
         Shell.hidden = root.away;
     }
@@ -201,7 +212,8 @@ export component AppWindow inherits Window {
                 return accept;
             }
             if (Theme.mobile && event.text == Key.Back) {
-                return root.leave() ? accept : reject;
+                root.go-back();
+                return accept;
             }
             if (event.text == Key.F5) {
                 Library.refresh();

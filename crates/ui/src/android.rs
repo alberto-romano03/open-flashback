@@ -2,19 +2,32 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::time::Duration;
 
 use flashback_core::app::Services;
 use slint::android::android_activity::{MainEvent, PollEvent};
-use slint::{ComponentHandle as _, PlatformError, Weak};
+use slint::{ComponentHandle as _, PlatformError, Timer, Weak};
 
 pub use slint::android::AndroidApp;
 
-use crate::{AppWindow, connect, main_window};
+use crate::{AppWindow, Theme, connect, main_window};
+
+/// What Slint does not do itself.
+pub trait System {
+    /// The user leaves the app, which goes on in the background.
+    fn to_background(&self);
+    /// Whether the status bar and the navigation bar need dark icons.
+    fn set_dark_icons(&self, status: bool, navigation: bool);
+}
 
 /// Shows the app until Android takes its window away for good. Every start gets
 /// a thread of its own from Android, and Slint keeps its state per thread, so
 /// this works several times in one process.
-pub fn run(app: AndroidApp, services: &Services) -> Result<(), PlatformError> {
+pub fn run(
+    app: AndroidApp,
+    services: &Services,
+    system: Rc<dyn System>,
+) -> Result<(), PlatformError> {
     let shown: Rc<RefCell<Weak<AppWindow>>> = Rc::default();
     slint::android::init_with_event_listener(app, {
         let shown = shown.clone();
@@ -33,6 +46,30 @@ pub fn run(app: AndroidApp, services: &Services) -> Result<(), PlatformError> {
     let window = main_window()?;
     shown.replace(window.as_weak());
     connect(&window, services);
+    window.on_left({
+        let system = system.clone();
+        move || system.to_background()
+    });
+    window.on_bars_changed({
+        let window = window.as_weak();
+        move || {
+            let (window, system) = (window.clone(), system.clone());
+            // Slint chooses the icons too, by the background of the pages, but
+            // the title bar has another. It must be done before.
+            Timer::single_shot(Duration::ZERO, move || {
+                if let Some(window) = window.upgrade() {
+                    let theme = window.global::<Theme>();
+                    system.set_dark_icons(is_dark(theme.get_on_bar()), !window.get_dark_below());
+                }
+            });
+        }
+    });
+    window.invoke_bars_changed();
     window.set_splash(true);
     window.run()
+}
+
+fn is_dark(color: slint::Color) -> bool {
+    let parts = [color.red(), color.green(), color.blue()];
+    parts.into_iter().map(u32::from).sum::<u32>() < 3 * 128
 }

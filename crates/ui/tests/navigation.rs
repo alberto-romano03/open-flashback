@@ -70,8 +70,15 @@ fn back_on_a_phone_goes_to_the_first_page() {
     press(&window, Key::Back);
     assert_eq!(shell.get_dialog(), DialogKind::None, "covers the section");
     assert_eq!(window.get_current_section(), 3);
+    let left = Rc::new(Cell::new(0));
+    window.on_left({
+        let left = left.clone();
+        move || left.set(left.get() + 1)
+    });
     press(&window, Key::Back);
-    assert_eq!(window.get_current_section(), 0);
+    assert_eq!((window.get_current_section(), left.get()), (0, 0));
+    press(&window, Key::Back);
+    assert_eq!(left.get(), 1);
     let texts = window.global::<Texts>();
     assert!(!texts.invoke_recycled().contains("Recycle Bin"));
 }

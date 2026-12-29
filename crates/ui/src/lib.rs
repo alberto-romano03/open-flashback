@@ -40,7 +40,7 @@ use flashback_core::app::Services;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 #[cfg(target_os = "android")]
-pub use android::{AndroidApp, run};
+pub use android::{AndroidApp, System, run};
 pub use controller::connect;
 pub use generated::*;
 pub use slint::PlatformError;

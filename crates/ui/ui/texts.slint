@@ -1,4 +1,5 @@
 import { Date } from "state.slint";
+import { Theme } from "theme.slint";
 
 // The words for what the engine and the Rust side of this crate report. They
 // are here because `@tr` is what finds texts to translate. See docs/TRANSLATING.md.
@@ -10,7 +11,7 @@ export global Texts {
     public pure function roll-busy() -> string { @tr("This roll is being developed.") }
     public pure function roll-incomplete() -> string { @tr("Photos are still arriving in this roll.") }
     public pure function roll-waiting() -> string { @tr("This roll is not ready yet.") }
-    public pure function recycled() -> string { @tr("Moved to the Recycle Bin") }
+    public pure function recycled() -> string { (Theme.mobile ? @tr("Moved to the folder Deleted") : @tr("Moved to the Recycle Bin")) }
     public pure function already-developing() -> string { @tr("Another roll is being developed.") }
     public pure function already-exporting() -> string { @tr("Another export is running.") }
     public pure function already-transferring() -> string { @tr("Another transfer is running.") }
@@ -55,7 +56,7 @@ export global Texts {
     public pure function bad-name(name: string) -> string { @tr("“{}” cannot be used as a file name", name) }
 
     // Notifications.
-    public pure function notifications-off() -> string { @tr("they are turned off in the Windows settings") }
+    public pure function notifications-off() -> string { (Theme.mobile ? @tr("they are turned off in the settings of your phone") : @tr("they are turned off in the Windows settings")) }
     // Below the name of the roll.
     public pure function roll-ready() -> string { @tr("Your roll is ready. Develop it in the Lab.") }
 
@@ -83,7 +84,7 @@ export global Texts {
     public pure function camera-not-connected(code: int) -> string { @tr("The camera is not on the Wi-Fi (code {})", code) }
     public pure function camera-wifi-timeout() -> string { @tr("The camera did not get onto the Wi-Fi in time") }
     public pure function no-joiner() -> string { @tr("The camera's own network cannot be used on this device") }
-    public pure function no-wifi() -> string { @tr("This PC has no Wi-Fi, or it is turned off") }
+    public pure function no-wifi() -> string { (Theme.mobile ? @tr("This phone has no Wi-Fi, or it is turned off") : @tr("This PC has no Wi-Fi, or it is turned off")) }
     public pure function camera-network-missing() -> string { @tr("The camera's Wi-Fi network was not found") }
     public pure function camera-network-refused(reason: string) -> string { @tr("The camera's Wi-Fi network did not accept the connection: {}", reason) }
     public pure function wifi-failed(reason: string) -> string { @tr("Wi-Fi failed: {}", reason) }
@@ -162,7 +163,7 @@ export global Texts {
     public pure function bluetooth-off() -> string { @tr("Bluetooth is off") }
     public pure function turn-bluetooth-on() -> string { @tr("Turn on Bluetooth to find your camera, then try again.") }
     public pure function no-bluetooth() -> string { @tr("No Bluetooth") }
-    public pure function bluetooth-needed() -> string { @tr("This PC needs Bluetooth to find your camera.") }
+    public pure function bluetooth-needed() -> string { (Theme.mobile ? @tr("This phone needs Bluetooth to find your camera.") : @tr("This PC needs Bluetooth to find your camera.")) }
     public pure function bluetooth-silent() -> string { @tr("Bluetooth does not respond") }
 
     // Camera details.

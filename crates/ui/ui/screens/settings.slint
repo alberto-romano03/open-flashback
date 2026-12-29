@@ -255,13 +255,13 @@ export component SettingsPage inherits Page {
                         }
 
                         if Owner.has-key: Chip {
-                            text: @tr("Key on this PC");
+                            text: (Theme.mobile ? @tr("Key on this phone") : @tr("Key on this PC"));
                             icon: @image-url("../../assets/icons/shield-check.svg");
                         }
                     }
 
                     Note {
-                        text: Owner.has-key ? @tr("This app has its own key for your camera. The camera remembers it and gives its photos to nobody else. Windows encrypts the key for your user.") : @tr("Without a key a camera gives this app no photos. The old one cannot be used, so make a new one.");
+                        text: Owner.has-key ? (Theme.mobile ? @tr("This app has its own key for your camera. The camera remembers it and gives its photos to nobody else. The key is encrypted on this phone.") : @tr("This app has its own key for your camera. The camera remembers it and gives its photos to nobody else. Windows encrypts the key for your user.")) : @tr("Without a key a camera gives this app no photos. The old one cannot be used, so make a new one.");
                     }
                 }
 
@@ -366,7 +366,7 @@ export component SettingsPage inherits Page {
 
                 Switch {
                     text: @tr("Tell me when a roll is ready");
-                    note: @tr("Windows shows a notification after the 24 hours, even if the app is closed.");
+                    note: (Theme.mobile ? @tr("Your phone shows a notification after the 24 hours, even if the app is closed.") : @tr("Windows shows a notification after the 24 hours, even if the app is closed."));
                     checked: Preferences.notify;
                     clicked => {
                         Preferences.notify = !Preferences.notify;

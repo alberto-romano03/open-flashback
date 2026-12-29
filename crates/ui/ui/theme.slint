@@ -44,6 +44,9 @@ export struct Paper {
 // Design tokens. Every colour, size and duration in the app comes from here.
 // `app-desktop/tests/themes.rs` checks that text stays readable in all of them.
 export global Theme {
+    // The app runs on a phone: other words, and a window that fills the screen.
+    in property <bool> mobile;
+
     // What the user chose. The numbers are those of the camera pictures.
     in-out property <int> camera: 3;
     in-out property <bool> night;
@@ -140,7 +143,7 @@ export global Theme {
     out property <length> radius-card: 20px;
     out property <length> radius-tile: 12px;
     // Large enough for a finger.
-    out property <length> button-height: 44px;
+    out property <length> button-height: self.mobile ? 48px : 44px;
     out property <length> radius-nav: 32px;
     out property <length> focus-ring: 2px;
 

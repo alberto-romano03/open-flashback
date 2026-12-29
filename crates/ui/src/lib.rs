@@ -2,6 +2,9 @@
 //! makes no decisions of its own.
 
 mod album;
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(not(target_os = "android"))]
 mod backend;
 mod camera;
 mod controller;
@@ -32,9 +35,12 @@ mod generated {
     slint::include_modules!();
 }
 
+#[cfg(not(target_os = "android"))]
 use flashback_core::app::Services;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
+#[cfg(target_os = "android")]
+pub use android::{AndroidApp, run};
 pub use controller::connect;
 pub use generated::*;
 pub use slint::PlatformError;
@@ -48,12 +54,16 @@ pub fn main_window() -> Result<AppWindow, PlatformError> {
         Err(error) => tracing::warn!(%error, "the sunburst could not be drawn"),
     }
     window.on_splash_stripe(splash::stripe);
+    window
+        .global::<Theme>()
+        .set_mobile(cfg!(target_os = "android"));
     reveal::connect(&window);
     window.global::<Theme>().on_portrait(portrait::portrait);
     Ok(window)
 }
 
 /// Opens the main window and blocks until the user closes it.
+#[cfg(not(target_os = "android"))]
 pub fn run(services: &Services) -> Result<(), PlatformError> {
     backend::select()?;
     let window = main_window()?;

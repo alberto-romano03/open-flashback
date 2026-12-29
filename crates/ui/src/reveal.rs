@@ -88,7 +88,7 @@ impl Cover {
             }
         };
         let scale = window.window().scale_factor();
-        let top = (window.global::<Theme>().get_title_bar_height() * scale).round() as u32;
+        let top = (window.get_pages_top() * scale).round() as u32;
         let (width, height) = (shot.width(), shot.height().checked_sub(top)?);
         if width == 0 || height == 0 {
             return None;

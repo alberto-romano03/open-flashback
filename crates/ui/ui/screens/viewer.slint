@@ -144,35 +144,48 @@ export component PhotoViewer inherits Rectangle {
                     source: Viewer.detail;
                 }
 
-                touch := TouchArea {
-                    property <length> start-x;
-                    property <length> start-y;
+                // Two fingers. A mouse has its wheel.
+                ScaleRotateGestureHandler {
+                    property <float> zoom-before;
 
-                    mouse-cursor: area.zoom > 1 ? (self.pressed ? grabbing : grab) : default;
-                    pointer-event(event) => {
-                        if (event.kind == PointerEventKind.down) {
-                            self.start-x = area.pan-x;
-                            self.start-y = area.pan-y;
+                    enabled: Theme.mobile;
+                    started => {
+                        self.zoom-before = area.zoom;
+                    }
+                    updated => {
+                        area.zoom-to(self.zoom-before * self.scale, self.center.x - self.width / 2, self.center.y - self.height / 2);
+                    }
+
+                    touch := TouchArea {
+                        property <length> start-x;
+                        property <length> start-y;
+
+                        mouse-cursor: area.zoom > 1 ? (self.pressed ? grabbing : grab) : default;
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down) {
+                                self.start-x = area.pan-x;
+                                self.start-y = area.pan-y;
+                            }
                         }
-                    }
-                    moved => {
-                        if (area.zoom > 1) {
-                            area.move-to(self.start-x + self.mouse-x - self.pressed-x, self.start-y + self.mouse-y - self.pressed-y);
+                        moved => {
+                            if (area.zoom > 1) {
+                                area.move-to(self.start-x + self.mouse-x - self.pressed-x, self.start-y + self.mouse-y - self.pressed-y);
+                            }
                         }
-                    }
-                    clicked => {
-                        if (area.zoom == 1 && self.mouse-x - self.pressed-x < -60px && Viewer.has-next) {
-                            Viewer.step(1);
-                        } else if (area.zoom == 1 && self.mouse-x - self.pressed-x > 60px && Viewer.has-previous) {
-                            Viewer.step(-1);
+                        clicked => {
+                            if (area.zoom == 1 && self.mouse-x - self.pressed-x < -60px && Viewer.has-next) {
+                                Viewer.step(1);
+                            } else if (area.zoom == 1 && self.mouse-x - self.pressed-x > 60px && Viewer.has-previous) {
+                                Viewer.step(-1);
+                            }
                         }
-                    }
-                    double-clicked => {
-                        area.zoom-to(area.zoom > 1 ? 1 : 2.5, self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
-                    }
-                    scroll-event(event) => {
-                        area.zoom-to(area.zoom * (event.delta-y > 0 ? 1.2 : 1 / 1.2), self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
-                        accept
+                        double-clicked => {
+                            area.zoom-to(area.zoom > 1 ? 1 : 2.5, self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
+                        }
+                        scroll-event(event) => {
+                            area.zoom-to(area.zoom * (event.delta-y > 0 ? 1.2 : 1 / 1.2), self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
+                            accept
+                        }
                     }
                 }
 

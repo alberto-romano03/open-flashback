@@ -7,7 +7,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use flashback_ui::{AppWindow, Date, Developing, Texts, main_window};
+use flashback_ui::{AppWindow, Date, Developing, DialogKind, Shell, Texts, Theme, main_window};
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Key, Platform, PointerEventButton, WindowAdapter, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition, PhysicalSize, PlatformError, SharedString};
@@ -56,6 +56,24 @@ fn click(window: &AppWindow, x: f32, y: f32) {
     window
         .window()
         .dispatch_event(WindowEvent::PointerReleased { position, button });
+}
+
+#[test]
+fn back_on_a_phone_goes_to_the_first_page() {
+    let window = open(411, 891);
+    window.set_current_section(3);
+    press(&window, Key::Back);
+    assert_eq!(window.get_current_section(), 3, "only phones have this key");
+    window.global::<Theme>().set_mobile(true);
+    let shell = window.global::<Shell>();
+    shell.set_dialog(DialogKind::About);
+    press(&window, Key::Back);
+    assert_eq!(shell.get_dialog(), DialogKind::None, "covers the section");
+    assert_eq!(window.get_current_section(), 3);
+    press(&window, Key::Back);
+    assert_eq!(window.get_current_section(), 0);
+    let texts = window.global::<Texts>();
+    assert!(!texts.invoke_recycled().contains("Recycle Bin"));
 }
 
 #[test]

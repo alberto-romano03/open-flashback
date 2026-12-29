@@ -97,7 +97,7 @@ component Choose inherits VerticalLayout {
     first := Choice {
         icon: @image-url("../../assets/icons/house.svg");
         title: @tr("Your Wi-Fi");
-        text: @tr("The camera joins the same network as this PC, which stays online.");
+        text: (Theme.mobile ? @tr("The camera joins the same network as this phone, which stays online.") : @tr("The camera joins the same network as this PC, which stays online."));
         badge: @tr("Best at home");
         tone: Theme.soft;
         clicked => {
@@ -108,7 +108,7 @@ component Choose inherits VerticalLayout {
     Choice {
         icon: @image-url("../../assets/icons/wifi.svg");
         title: @tr("The camera's Wi-Fi");
-        text: @tr("This PC joins the camera for the transfer, then returns to your network.");
+        text: (Theme.mobile ? @tr("This phone joins the camera for the transfer, then returns to your network.") : @tr("This PC joins the camera for the transfer, then returns to your network."));
         badge: @tr("Works anywhere");
         tone: Theme.gold;
         clicked => {
@@ -234,7 +234,7 @@ component NetworkFields inherits VerticalLayout {
     }
 
     if !Unload.own-network: Text {
-        text: @tr("Once it works, this network is saved on this PC. Windows encrypts it, and only your user can read it.");
+        text: (Theme.mobile ? @tr("Once it works, this network is saved on this phone, encrypted. Other apps cannot read it.") : @tr("Once it works, this network is saved on this PC. Windows encrypts it, and only your user can read it."));
         color: Theme.text-secondary;
         font-size: Theme.size-label;
         wrap: word-wrap;
@@ -254,7 +254,7 @@ component Form inherits VerticalLayout {
         }
 
         Paragraph {
-            text: Unload.own-network ? @tr("The camera opens a network with this name and password. This PC is offline on Wi-Fi until the transfer ends.") : root.choosing ? @tr("Pick your 2.4 GHz Wi-Fi. This PC must be on the same network.") : @tr("Enter your 2.4 GHz Wi-Fi. This PC must be on the same network.");
+            text: Unload.own-network ? (Theme.mobile ? @tr("The camera opens a network with this name and password. This phone is offline on Wi-Fi until the transfer ends.") : @tr("The camera opens a network with this name and password. This PC is offline on Wi-Fi until the transfer ends.")) : root.choosing ? (Theme.mobile ? @tr("Pick your 2.4 GHz Wi-Fi. This phone must be on the same network.") : @tr("Pick your 2.4 GHz Wi-Fi. This PC must be on the same network.")) : (Theme.mobile ? @tr("Enter your 2.4 GHz Wi-Fi. This phone must be on the same network.") : @tr("Enter your 2.4 GHz Wi-Fi. This PC must be on the same network."));
         }
     }
 

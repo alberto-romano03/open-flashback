@@ -122,7 +122,7 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        WindowButton {
+        if !Theme.mobile: WindowButton {
             label: @tr("Minimize");
             icon: @image-url("../../assets/icons/window-minimize.svg");
             clicked => {
@@ -130,7 +130,7 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        WindowButton {
+        if !Theme.mobile: WindowButton {
             label: root.maximized ? @tr("Restore") : @tr("Maximize");
             icon: root.maximized ? @image-url("../../assets/icons/window-restore.svg") : @image-url("../../assets/icons/window-maximize.svg");
             clicked => {
@@ -138,7 +138,7 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        WindowButton {
+        if !Theme.mobile: WindowButton {
             label: @tr("Close");
             icon: @image-url("../../assets/icons/window-close.svg");
             hover: Theme.window-close-hover;

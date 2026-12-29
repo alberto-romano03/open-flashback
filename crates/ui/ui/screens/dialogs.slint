@@ -82,7 +82,7 @@ export component DeleteDialog inherits Dialog {
     }
 
     Text {
-        text: @tr("{} and all its photos ({}) will be moved to the Recycle Bin.", Shell.dialog-roll.title, Shell.dialog-roll.photos);
+        text: (Theme.mobile ? @tr("{} and all its photos ({}) will be deleted after 30 days. Until then they are in the folder Deleted.", Shell.dialog-roll.title, Shell.dialog-roll.photos) : @tr("{} and all its photos ({}) will be moved to the Recycle Bin.", Shell.dialog-roll.title, Shell.dialog-roll.photos));
         color: Theme.text-secondary;
         font-size: Theme.size-body;
         wrap: word-wrap;
@@ -347,7 +347,7 @@ export component NotOwnerDialog inherits Dialog {
     }
 
     Paragraph {
-        text: SelfTimer.open ? @tr("The camera has another owner, so it doesn't take photos for this PC.") : @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this PC.");
+        text: SelfTimer.open ? (Theme.mobile ? @tr("The camera has another owner, so it doesn't take photos for this phone.") : @tr("The camera has another owner, so it doesn't take photos for this PC.")) : (Theme.mobile ? @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this phone.") : @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this PC."));
     }
 
     Paragraph {
@@ -396,7 +396,7 @@ export component ShareKeyDialog inherits Dialog {
     }
 
     Paragraph {
-        text: @tr("Copy this key into OpenFlashback on the other PC, or enter the key of the other PC here. Then both can use the same camera.");
+        text: (Theme.mobile ? @tr("Copy this key into OpenFlashback on the other device, or enter the key of the other device here. Then both can use the same camera.") : @tr("Copy this key into OpenFlashback on the other PC, or enter the key of the other PC here. Then both can use the same camera."));
     }
 
     input := TextField {
@@ -470,7 +470,7 @@ export component AboutDialog inherits Dialog {
     }
 
     Text {
-        text: @tr("Version {}. A free, unofficial app for Flashback cameras. It is not made or supported by Flashback. Your photos stay on this PC, and no usage data is sent.", Shell.app-version);
+        text: (Theme.mobile ? @tr("Version {}. A free, unofficial app for Flashback cameras. It is not made or supported by Flashback. Your photos stay on this phone, and no usage data is sent.", Shell.app-version) : @tr("Version {}. A free, unofficial app for Flashback cameras. It is not made or supported by Flashback. Your photos stay on this PC, and no usage data is sent.", Shell.app-version));
         color: Theme.text-secondary;
         font-size: Theme.size-body;
         wrap: word-wrap;
@@ -777,7 +777,7 @@ export component RemoveFilterDialog inherits Dialog {
     }
 
     Paragraph {
-        text: @tr("{} will be moved to the Recycle Bin. Photos that you developed with it stay as they are.", FilterForm.doomed);
+        text: (Theme.mobile ? @tr("{} will be deleted after 30 days. Until then it is in the folder Deleted. Photos that you developed with it stay as they are.", FilterForm.doomed) : @tr("{} will be moved to the Recycle Bin. Photos that you developed with it stay as they are.", FilterForm.doomed));
     }
 
     buttons := Buttons {

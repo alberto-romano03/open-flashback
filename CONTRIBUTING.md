@@ -9,7 +9,8 @@ Everybody is welcome. Especially useful:
 
 ## Rules
 
-- Run `./scripts/check.ps1` before a pull request.
+- Run `./scripts/check.ps1` before a pull request. It runs all tests. GitHub leaves out the slow ones, which use the complete app,
+  until a release or until somebody starts **CI** by hand.
 - Say what you tested with a real camera and what you did not. Try deleting only with photos that you have stored elsewhere.
 - Never guess how a camera behaves. Mark what is unclear in `docs/PROTOCOL.md`.
 - Add nothing that belongs to Flashback: no filters, pictures, logos, code, keys or firmware.

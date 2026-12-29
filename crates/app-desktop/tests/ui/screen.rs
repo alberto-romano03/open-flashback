@@ -2,9 +2,6 @@
 
 #![allow(clippy::unwrap_used, reason = "helpers of a test may panic")]
 
-mod headless;
-mod setup;
-
 use std::sync::Arc;
 
 use flashback_adapters::fake::{FakeFilters, FakeTokens};
@@ -21,10 +18,11 @@ use flashback_ui::{
     Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState, Unload, UnloadStep, Viewer,
     Wanted,
 };
-use headless::Screen;
-use setup::{Setup, jpg_file, raw_file, setup};
 use slint::platform::Key;
 use slint::{ComponentHandle as _, Model as _};
+
+use crate::headless::Screen;
+use crate::setup::{Setup, jpg_file, raw_file, setup};
 
 const LAB: &str = "2";
 const GALLERY: &str = "3";

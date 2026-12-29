@@ -25,6 +25,8 @@ export global Texts {
     // The user asked for a film without a filter, so the sample was used.
     public pure function developed-with-sample(film: string, file: string) -> string { @tr("Developed with the sample look, because there is no filter for {0} yet. Put {1} into the filter folder, which you can open in Settings, then change the film.", film, file) }
     public pure function filter-folder-changed(folder: string) -> string { @tr("Filters are read from {}.", folder) }
+    public pure function filter-added(name: string) -> string { @tr("{} is among your films now.", name) }
+    public pure function filter-gone() -> string { @tr("This filter is no longer in the folder.") }
     public pure function photo-folder-changed(folder: string) -> string { @tr("New photos are saved in {}. Older rolls stay where they are.", folder) }
 
     // What failed, and why.
@@ -39,6 +41,9 @@ export global Texts {
     public pure function delete() -> string { @tr("The roll could not be deleted") }
     public pure function show-folder() -> string { @tr("The folder could not be opened") }
     public pure function choose-folder() -> string { @tr("This folder cannot be used") }
+    public pure function open-filter() -> string { @tr("The filter could not be opened") }
+    public pure function save-filter() -> string { @tr("The filter could not be saved") }
+    public pure function remove-filter() -> string { @tr("The filter could not be removed") }
     public pure function export() -> string { @tr("Export failed") }
     public pure function share() -> string { @tr("Sharing failed") }
     public pure function notify() -> string { @tr("Notifications do not work") }
@@ -105,6 +110,8 @@ export global Texts {
 
     public pure function filter-missing(film: string, file: string) -> string { @tr("There is no usable filter for {0}. Put {1} into the filter folder, which you can open in Settings.", film, file) }
     public pure function filter-unusable(film: string) -> string { @tr("The filter for {} is not a PNG picture of 512 × 512 pixels.", film) }
+
+    public pure function not-a-filter() -> string { @tr("a filter is a PNG picture of 512 × 512 pixels") }
 
     // The steps of a transfer.
     public pure function connecting() -> string { @tr("Connecting to the camera…") }
@@ -175,6 +182,7 @@ export global Texts {
 
     // The windows that ask for a folder.
     public pure function save-photos-in() -> string { @tr("Save new photos in…") }
+    public pure function choose-filter() -> string { @tr("Choose a filter") }
     public pure function find-filters-in() -> string { @tr("Where are your filters?") }
     public pure function export-to() -> string { @tr("Export roll to…") }
 }

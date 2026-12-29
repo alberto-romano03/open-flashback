@@ -38,10 +38,10 @@ impl Engine {
     }
 
     fn ask_for_folder(&mut self, title: String, answer: fn(Answer) -> Message) {
-        if self.choosing_folder {
+        if self.choosing {
             return;
         }
-        self.choosing_folder = true;
+        self.choosing = true;
         let (services, messages) = (self.services.clone(), self.messages.clone());
         // The dialog waits for the user, and the engine must not.
         thread::spawn(move || {
@@ -50,7 +50,7 @@ impl Engine {
     }
 
     pub(super) fn take_photo_folder(&mut self, chosen: Answer) {
-        self.choosing_folder = false;
+        self.choosing = false;
         let folder = match chosen {
             Ok(Some(folder)) => folder,
             Ok(None) => return,
@@ -84,6 +84,7 @@ impl Engine {
             self.services.filters.use_folder(folder.clone());
         }
         self.emit(Event::FilterFolder(self.services.filters.folder()));
+        self.list_films();
     }
 
     pub(super) fn show_filter_folder(&self) {
@@ -102,7 +103,7 @@ impl Engine {
     }
 
     pub(super) fn take_filter_folder(&mut self, chosen: Answer) {
-        self.choosing_folder = false;
+        self.choosing = false;
         let folder = match chosen {
             Ok(Some(folder)) => folder,
             Ok(None) => return,
@@ -117,6 +118,7 @@ impl Engine {
         }
         self.services.filters.use_folder(folder.clone());
         self.emit(Event::FilterFolder(folder.clone()));
+        self.list_films();
         self.emit(Event::Notice(Notice::FilterFolder(folder)));
     }
 }

@@ -50,8 +50,8 @@ pub struct Staged {
 
 impl Staged {
     /// The film that was used.
-    pub fn film(&self) -> Film {
-        self.film
+    pub fn film(&self) -> &Film {
+        &self.film
     }
 }
 
@@ -71,7 +71,7 @@ pub struct Tools<'a> {
 }
 
 /// How a roll is developed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Style {
     pub film: Film,
     /// Print year and month on every photo.
@@ -133,17 +133,17 @@ fn stage_all(
 
     // Without the filter, the look that comes with the app is better than
     // nothing: the roll can be developed again later.
-    let (film, look) = match Look::load(style.film, filters) {
+    let (film, look) = match Look::load(&style.film, filters) {
         Err(LookError::Missing(film)) if style.or_sample => {
             tracing::info!(?film, "no filter yet, using the sample");
-            (Film::Sample, Look::load(Film::Sample, filters)?)
+            (Film::Sample, Look::load(&Film::Sample, filters)?)
         }
         look => (style.film, look?),
     };
     let digits = style.date_stamp.then(Digits::new).transpose()?;
     let print = digits.as_ref().map(|digits| Print {
         digits,
-        film,
+        film: &film,
         // For photos that do not tell when they were taken.
         date: &roll.created_at,
     });
@@ -208,7 +208,7 @@ fn stage_all(
 /// What the date on the photos needs.
 struct Print<'a> {
     digits: &'a Digits,
-    film: Film,
+    film: &'a Film,
     date: &'a LocalDateTime,
 }
 
@@ -282,6 +282,11 @@ pub fn commit(
     roll.developed = true;
     roll.ready_at = None;
     roll.developed_film = Some(staged.film.name().to_owned());
+    roll.developed_film_label = match &staged.film {
+        Film::Own(own) => Some(own.label().to_owned()),
+        // The app knows what the others are called.
+        _ => None,
+    };
     Ok(())
 }
 

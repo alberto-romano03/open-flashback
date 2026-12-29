@@ -35,9 +35,9 @@ use flashback_ports::filters::FilterStore;
 use flashback_ports::image::{ImageCodec as _, Picture};
 use flashback_ports::library::RollStore as _;
 use flashback_ui::{
-    AppWindow, Camera, CameraSearch, Developing, DialogKind, Library, Picker, Preferences, Reveal,
-    Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload, UnloadStep, Viewer,
-    Wanted,
+    AppWindow, Camera, CameraSearch, Developing, DialogKind, FilterForm, Library, Picker,
+    Preferences, Reveal, Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload,
+    UnloadStep, Viewer, Wanted,
 };
 use headless::Screen;
 use slint::platform::Key;
@@ -370,6 +370,49 @@ fn settings(screen: &Screen, store: &FsRollStore, save: Saver) -> Result<(), Box
     Ok(())
 }
 
+/// A filter of the user, and the dialog for it.
+fn own_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let (form, picker) = (app.global::<FilterForm>(), app.global::<Picker>());
+    app.set_current_section(2);
+    screen.settle();
+    let rows = app.global::<Library>().get_gallery();
+    let card = rows.row_data(0).and_then(|row| row.cards.row_data(0));
+    let card = card.ok_or("the library needs a developed roll")?;
+    app.global::<Library>().invoke_open(card.id);
+    screen.until("the roll", |app| app.global::<Roll>().get_open());
+    app.global::<Roll>().invoke_choose_film();
+    screen.until("the films", |_| picker.get_films().row_count() == 9);
+    for (size, width, height) in [
+        ("phone", 360, 600),
+        ("narrow", 440, 720),
+        ("wide", 1280, 720),
+    ] {
+        screen.resize(width, height);
+        for (night, light) in [(false, "light"), (true, "dark")] {
+            app.global::<Theme>().set_night(night);
+            for (film, name) in [(7, "own"), (8, "not-a-filter")] {
+                picker.set_current(film);
+                wait(screen, 1.0);
+                save(&format!("{size}-{light}-{name}"))?;
+            }
+            form.invoke_add();
+            screen.settle();
+            save(&format!("{size}-{light}-add"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            form.invoke_edit(7);
+            wait(screen, 1.0);
+            save(&format!("{size}-{light}-edit"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            form.invoke_ask_to_remove(7);
+            screen.settle();
+            save(&format!("{size}-{light}-remove"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+        }
+    }
+    Ok(())
+}
+
 /// Before the user adds the filters.
 fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
     let app = &screen.0;
@@ -411,7 +454,7 @@ fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
-    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|motion|themes|settings|pages|no-filters]";
+    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|motion|themes|settings|pages|no-filters|own-filters]";
     let library = PathBuf::from(arguments.next().ok_or(usage)?);
     let folder = PathBuf::from(arguments.next().ok_or(usage)?);
     let scale: f32 = arguments.next().map_or(Ok(1.0), |scale| scale.parse())?;
@@ -421,6 +464,25 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&folder)?;
     let filters: Arc<dyn FilterStore> = if part.as_deref() == Some("no-filters") {
         Arc::new(FsFilters::new(folder.join("filters")))
+    } else if part.as_deref() == Some("own-filters") {
+        let filters = FsFilters::new(folder.join("own"));
+        if filters.own(&[])?.is_empty() {
+            for (file, word) in [
+                ("classic", "classic"),
+                ("gold", "gold"),
+                ("golden_hour", "gold"),
+            ] {
+                filters.create_folder()?;
+                let picture = FakeFilters.find(word)?.ok_or("no such filter")?;
+                fs::write(folder.join(format!("own/{file}.png")), picture)?;
+            }
+            fs::write(
+                folder.join("own/golden_hour.json"),
+                r#"{"name":"Golden Hour","description":"Warm evenings, soft shadows","author":"Ada","strength":80}"#,
+            )?;
+            fs::write(folder.join("own/holiday.png"), "not a filter")?;
+        }
+        Arc::new(filters)
     } else {
         Arc::new(FakeFilters)
     };
@@ -474,6 +536,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if part.as_deref() == Some("no-filters") {
         return without_filters(&screen, &save);
+    }
+    if part.as_deref() == Some("own-filters") {
+        return own_filters(&screen, &save);
     }
     if !wanted("pages") {
         return Ok(());

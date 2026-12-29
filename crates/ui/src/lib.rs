@@ -6,6 +6,7 @@ mod backend;
 mod camera;
 mod controller;
 mod darkroom;
+mod filter_form;
 mod paint;
 mod portrait;
 mod reveal;

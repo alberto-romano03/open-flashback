@@ -4,6 +4,9 @@
 
 - Filters are now in `Documents\OpenFlashback\filters` instead of next to the program, so they stay when you replace the app. The
   settings open this folder and can choose another. Move the filters you have there
+- Your own filters: every PNG filter in the folder is a film you can choose. **Add new filter** gives it a name, a description, an
+  author and a strength, or makes it black and white
+- An open roll shows the film it was developed with
 - While a roll is developed, a film comes out of its cassette and its pictures appear
 - Dark mode spreads in a circle from its switch, which is only in the settings now
 - A new logo in the title bar; its sun turns when something happens

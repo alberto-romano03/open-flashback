@@ -1,5 +1,5 @@
 import { Look, Theme } from "../theme.slint";
-import { DialogKind, Owner, Preferences, Reveal, Shell } from "../state.slint";
+import { DialogKind, FilterForm, Owner, Preferences, Reveal, Shell } from "../state.slint";
 import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
 import { Chip } from "../widgets/chip.slint";
 import { Switch } from "../widgets/field.slint";
@@ -227,6 +227,8 @@ component FolderSection inherits Section {
             }
         }
     }
+
+    @children
 }
 
 component Heading inherits Text {
@@ -329,12 +331,24 @@ export component SettingsPage inherits Page {
             FolderSection {
                 title: @tr("FILTER FOLDER");
                 folder: Preferences.filter-folder;
-                note: @tr("Put the filters of the films here, for example gold.lut.png. You can add them while the app is open.");
+                note: @tr("Every filter in this folder is a film you can choose. You can add them while the app is open.");
                 show => {
                     Preferences.show-filter-folder();
                 }
                 choose => {
                     Preferences.choose-filter-folder();
+                }
+
+                HorizontalLayout {
+                    PillButton {
+                        horizontal-stretch: 1;
+                        text: @tr("Add new filter");
+                        icon: @image-url("../../assets/icons/plus.svg");
+                        kind: ButtonKind.outline;
+                        clicked => {
+                            FilterForm.add();
+                        }
+                    }
                 }
             }
 

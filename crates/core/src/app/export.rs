@@ -9,8 +9,7 @@ use std::thread::{self, JoinHandle};
 use flashback_ports::library::{Roll, RollFolder, RollId};
 use flashback_ports::sharing::{Export, ShareError};
 
-use super::{Engine, Event, Message, film_of};
-use crate::film::Film;
+use super::{Engine, Event, Message, shown_film};
 use crate::library::{export_name, title};
 use crate::messages::{Notice, Task};
 use crate::protocol::media::local_name;
@@ -110,11 +109,11 @@ impl Engine {
     }
 
     fn export_files(&self, id: &RollId, roll: &Roll, with_originals: bool) -> Files {
-        let film = roll.developed_film.as_deref().and_then(Film::by_name);
+        let film = shown_film(roll);
         let photos = roll
             .frames
             .iter()
-            .filter_map(|frame| self.best_file(id, frame, film));
+            .filter_map(|frame| self.best_file(id, frame, film.as_deref()));
         let store = &self.services.store;
         let originals = roll.frames.iter().filter_map(|frame| {
             let path = store
@@ -138,7 +137,7 @@ impl Engine {
             return self.emit(Event::Notice(Notice::AlreadyExporting));
         }
         let Some(roll) = self.load(id) else { return };
-        let shown = self.photos(id, &roll, film_of(&roll));
+        let shown = self.photos(id, &roll);
         let files: Vec<_> = photos
             .iter()
             .filter_map(|index| shown.get(*index)?.path.clone())

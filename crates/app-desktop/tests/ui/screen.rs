@@ -14,9 +14,9 @@ use flashback_ports::filters::FilterStore as _;
 use flashback_ports::library::{RollFolder, RollStore as _};
 use flashback_ports::settings::Settings;
 use flashback_ui::{
-    Camera, CameraSearch, Developing, DialogKind, Exporting, Library, Owner, Picker, Preferences,
-    Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState, Unload, UnloadStep, Viewer,
-    Wanted,
+    Camera, CameraSearch, Developing, DialogKind, Exporting, FilterForm, Library, Owner, Picker,
+    Preferences, Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState, Unload,
+    UnloadStep, Viewer, Wanted,
 };
 use slint::platform::Key;
 use slint::{ComponentHandle as _, Model as _};
@@ -926,7 +926,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
     setup.store.save(&id, &roll).unwrap();
     let screen = open(&setup);
     assert_eq!(setup.services.settings.load(), Settings::default());
-    screen.resize(440, 1560);
+    screen.resize(440, 1620);
     screen.control("4");
     screen.settle();
     // A long one takes several lines, and then everything is further down.
@@ -940,9 +940,9 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
         (settings.film_mode, settings.notify, settings.date_stamp)
     };
     // The second mode, then the two switches.
-    screen.click(200.0, 956.0);
+    screen.click(200.0, 1016.0);
     screen.until("film mode", |_| saved() == (true, false, false));
-    screen.click(370.0, 1096.0);
+    screen.click(370.0, 1156.0);
     screen.until("notifications", |_| saved() == (true, true, false));
     let planned = || setup.notifier.planned.lock().unwrap().clone();
     screen.until("the reminder", |_| planned().is_some());
@@ -950,7 +950,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
         planned().unwrap()[0].text,
         "Your roll is ready. Develop it in the Lab."
     );
-    screen.click(370.0, 1188.0);
+    screen.click(370.0, 1248.0);
     screen.until("the date", |_| saved() == (true, true, true));
     let preferences = screen.0.global::<Preferences>();
     assert!(preferences.get_film_mode() && preferences.get_notify());
@@ -1039,6 +1039,150 @@ fn another_filter_folder_can_be_chosen() {
         setup.services.settings.load().date_stamp
     });
     assert_eq!(setup.services.settings.load().filter_folder, Some(chosen));
+}
+
+#[test]
+fn a_new_filter_becomes_a_film() {
+    let mut setup = setup();
+    let id = developed(&setup, 1, 1);
+    let folder = setup.folder.path().join("filters");
+    setup.services.filters = Arc::new(FsFilters::new(folder.clone()));
+    let picture = FakeFilters.find("haze").unwrap().unwrap();
+    let file = setup.folder.path().join("warm_light.png");
+    std::fs::write(&file, &picture).unwrap();
+    let note = setup.folder.path().join("picked.txt");
+    std::fs::write(&note, file.to_str().unwrap()).unwrap();
+
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.click(120.0, 682.0);
+    let picker = screen.0.global::<Picker>();
+    let form = screen.0.global::<FilterForm>();
+    assert!(picker.get_open());
+    // The button in the corner. The first thing to do is choosing a file.
+    screen.click(380.0, 84.0);
+    assert_eq!(dialog(&screen), DialogKind::EditFilter);
+    assert!(form.get_file().is_empty());
+    screen.press(Key::Return);
+    screen.until("the file", |_| form.get_file() == "warm_light.png");
+    screen.until("the preview", |_| {
+        form.get_preview().state == TileState::Ready
+    });
+    assert_eq!(form.get_filter_name(), "Warm light");
+    let first = form.get_preview().picture.to_rgb8().unwrap();
+
+    // The name is selected, so typing replaces it.
+    screen.write("Sera");
+    screen.press(Key::Tab);
+    screen.write("Soft");
+    screen.press(Key::Tab);
+    screen.press(Key::Tab);
+    for _ in 0..8 {
+        screen.press(Key::LeftArrow);
+    }
+    assert_eq!(form.get_strength(), 60);
+    let changed = || form.get_preview().picture.to_rgb8().unwrap();
+    screen.until("the weaker preview", |_| {
+        changed().as_bytes() != first.as_bytes()
+    });
+    // Another file keeps what was typed.
+    form.invoke_choose_file();
+    screen.settle();
+    assert_eq!(
+        (&*form.get_filter_name(), form.get_strength()),
+        ("Sera", 60)
+    );
+    form.invoke_save();
+    screen.until("the new film", |_| picker.get_films().row_count() == 8);
+    screen.settle();
+    assert_eq!(dialog(&screen), DialogKind::None);
+    assert_eq!(message(&screen), "Sera is among your films now.");
+    assert!(folder.join("Sera.png").exists() && folder.join("Sera.json").exists());
+    assert_eq!(picker.get_current(), 7, "it is chosen at once");
+    let card = picker.get_films().row_data(7).unwrap();
+    assert!(card.own && card.description == "Soft");
+
+    // The keys work again, and the film develops the roll.
+    screen.press(Key::Return);
+    screen.until("the result", |_| message(&screen) == "Developed with Sera");
+    assert_eq!(setup.roll(&id).developed_film.as_deref(), Some("own:Sera"));
+    screen.until("the name of the film", |app| {
+        app.global::<Roll>().get_film() == "Sera"
+    });
+
+    // The next time it is the suggestion. Its dialog has no file to choose.
+    screen.settle();
+    screen.press(Key::Escape);
+    screen.click(120.0, 682.0);
+    if !picker.get_open() {
+        screen.0.global::<Roll>().invoke_choose_film();
+    }
+    screen.settle();
+    assert_eq!(picker.get_current(), 7);
+    form.invoke_edit(7);
+    screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
+    assert!(form.get_editing() && form.get_description() == "Soft");
+    screen.press(Key::Escape);
+    assert_eq!(dialog(&screen), DialogKind::None);
+
+    form.invoke_ask_to_remove(7);
+    screen.draw();
+    assert_eq!(dialog(&screen), DialogKind::RemoveFilter);
+    assert_eq!(form.get_doomed(), "Sera");
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    screen.until("the shorter list", |_| picker.get_films().row_count() == 7);
+    assert_eq!(picker.get_current(), 6);
+    assert!(!folder.join("Sera.json").exists());
+}
+
+#[test]
+fn the_filter_dialog_works_in_a_low_window() {
+    let setup = setup();
+    let screen = Screen::open(&setup.services, 360, 600, 1.0);
+    let form = screen.0.global::<FilterForm>();
+    form.invoke_add();
+    screen.settle();
+    // From the button to the switch, which is below the edge at first.
+    for _ in 0..5 {
+        screen.press(Key::Tab);
+    }
+    screen.settle();
+    screen.press(Key::Space);
+    assert!(form.get_black_and_white());
+    screen.click(305.0, 480.0);
+    assert!(!form.get_black_and_white(), "it is in sight now");
+}
+
+#[test]
+fn a_file_put_into_the_folder_appears_by_itself() {
+    let mut setup = setup();
+    developed(&setup, 1, 1);
+    let folder = setup.folder.path().join("filters");
+    std::fs::create_dir(&folder).unwrap();
+    setup.services.filters = Arc::new(FsFilters::new(folder.clone()));
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.click(120.0, 682.0);
+    let picker = screen.0.global::<Picker>();
+    screen.press(Key::LeftArrow);
+    assert_eq!(picker.get_current(), 3);
+    let picture = FakeFilters.find("haze").unwrap().unwrap();
+    std::fs::write(folder.join("neutral.png"), picture).unwrap();
+    std::fs::write(folder.join("holiday.png"), "no filter").unwrap();
+    screen.until("both files", |_| picker.get_films().row_count() == 9);
+    assert_eq!(picker.get_current(), 3, "the choice stays");
+    let state = |index| {
+        let card = picker.get_films().row_data(index).unwrap();
+        (card.label, card.samples.row_data(index).unwrap().state)
+    };
+    screen.until("the samples", |_| {
+        state(7).1 != TileState::Loading && state(8).1 != TileState::Loading
+    });
+    assert_eq!(state(7), ("Holiday".into(), TileState::Missing));
+    assert_eq!(state(8), ("Neutral".into(), TileState::Ready));
+    screen.press(Key::End);
+    assert_eq!(picker.get_current(), 8);
 }
 
 #[test]

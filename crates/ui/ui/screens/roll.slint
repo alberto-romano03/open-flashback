@@ -1,6 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Curves, Theme } from "../theme.slint";
 import { Roll, Shell, TileState } from "../state.slint";
+import { Texts } from "../texts.slint";
 import { BarSwitch, ButtonKind, IconButton, PillButton } from "../widgets/button.slint";
 import { Message } from "../widgets/page.slint";
 import { PhotoTile } from "../widgets/photo_tile.slint";
@@ -187,7 +188,7 @@ export component RollPage inherits Rectangle {
     VerticalLayout {
         TopBar {
             title: Roll.title;
-            details: Roll.sharing ? @tr("{0} of {n} photo selected" | "{0} of {n} photos selected" % Roll.shareable, Roll.picked-count) : "";
+            details: Roll.sharing ? @tr("{0} of {n} photo selected" | "{0} of {n} photos selected" % Roll.shareable, Roll.picked-count) : Roll.film == "" ? "" : Texts.developed-with(Roll.film);
             back => {
                 if (Roll.sharing) {
                     Roll.stop-sharing();

@@ -30,6 +30,7 @@ Leave "Delete from camera after" switched off until you have checked that your p
 - Downloads JPEG and DNG files, or only one of the two. After an interruption, files that already arrived are skipped.
 - Can delete the photos from the camera afterwards. If one photo did not arrive, none are deleted.
 - Develops rolls with one built-in look, and with six more films if you [add their filters](#film-filters).
+- Takes your own filters too: put a PNG into the filter folder, or use **Add new filter** in the app.
 - Changes the film of a roll at any time. The original files are never altered.
 - Can print the month and year on photos, and can make new rolls wait 24 hours before they can be developed.
 - Shows photos full screen with zoom, and exports a roll to a folder, with the originals in a zip file if you want them.
@@ -91,7 +92,14 @@ Flashback and are not included. You can export them from the official app for yo
    `gold.lut.png` or `haze.lut.png`.
 
 If a roll's film has no filter yet, the Lab uses Sample. You can change the film later. Please do not publish the official
-filters. [FILTERS.md](docs/FILTERS.md) describes the file format, in case you want to make your own.
+filters.
+
+#### Your own filters
+
+Every other filter in the folder becomes a film of its own, named after its file. **Add new filter**, on the page where you choose a
+film and in the settings, copies a PNG into the folder and asks for a name, a description, the author, the strength and whether the
+photos should be black and white. The app keeps these details in a small `.json` file next to the picture, which you can also write
+yourself. [FILTERS.md](docs/FILTERS.md) describes both files.
 
 ## Files and privacy
 

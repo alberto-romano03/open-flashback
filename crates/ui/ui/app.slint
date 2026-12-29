@@ -8,7 +8,7 @@ import { Splash } from "widgets/splash.slint";
 import { MessageBar } from "widgets/feedback.slint";
 import { CameraPage } from "screens/camera.slint";
 import {
-    AboutDialog, CameraInfoDialog, DeleteDialog, DevelopingDialog, ExportDialog, ExportingDialog, NewKeyDialog, NotOwnerDialog, RenameDialog,
+    AboutDialog, CameraInfoDialog, DeleteDialog, DevelopingDialog, ExportDialog, ExportingDialog, FilterDialog, NewKeyDialog, NotOwnerDialog, RemoveFilterDialog, RenameDialog,
     ShareKeyDialog
 } from "screens/dialogs.slint";
 import { GalleryPage, LabPage } from "screens/library.slint";
@@ -19,11 +19,11 @@ import { SettingsPage } from "screens/settings.slint";
 import { UnloadPage } from "screens/unload.slint";
 import { PhotoViewer } from "screens/viewer.slint";
 import {
-    Camera, CameraCard, CameraSearch, CardRow, Exporting, Developing, DialogKind, FilmCard, InfoField, Library, Owner, Picker, Preferences, Reveal, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile,
+    Camera, CameraCard, CameraSearch, CardRow, Exporting, Developing, DialogKind, FilmCard, FilterForm, InfoField, Library, Owner, Picker, Preferences, Reveal, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile,
     TileRow, TileState, Date, Unload, UnloadStep, Viewer, Wanted
 } from "state.slint";
 
-export { Texts, Date, Exporting, Look, Theme, Wanted, Owner, Camera, CameraCard, CameraSearch, InfoField, Unload, UnloadStep, CardRow, Developing, DialogKind, FilmCard, Library, Picker, Preferences, Reveal, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile, TileRow, TileState, Viewer }
+export { Texts, Date, Exporting, Look, Theme, Wanted, Owner, Camera, CameraCard, CameraSearch, InfoField, Unload, UnloadStep, CardRow, Developing, DialogKind, FilmCard, FilterForm, Library, Picker, Preferences, Reveal, Roll, RollCard, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Tile, TileRow, TileState, Viewer }
 
 export component AppWindow inherits Window {
     // Something is happening that takes a while.
@@ -327,6 +327,10 @@ export component AppWindow inherits Window {
             if Shell.dialog == DialogKind.about: AboutDialog { }
 
             if Shell.dialog == DialogKind.export-roll: ExportDialog { }
+
+            if Shell.dialog == DialogKind.edit-filter: FilterDialog { }
+
+            if Shell.dialog == DialogKind.remove-filter: RemoveFilterDialog { }
 
             if Developing.running || Developing.ending: DevelopingDialog { }
 

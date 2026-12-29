@@ -6,6 +6,7 @@
 
 mod camera;
 mod export;
+mod films;
 mod folder;
 mod self_timer;
 mod waiting;
@@ -37,6 +38,7 @@ use crate::transfer::{Order, Update};
 use camera::{CameraMessage, CameraState};
 pub use camera::{CameraServices, Nearby, TransferOutcome};
 use export::{ExportJob, ExportMessage};
+pub use films::FilterDraft;
 use waiting::Waiting;
 
 /// Everything the engine needs from the outside.
@@ -97,6 +99,19 @@ pub enum Command {
     /// The same for the folder with the filters.
     ShowFilterFolder,
     ChooseFilterFolder(String),
+    /// Looks for new filters. Answered with [`Event::Films`] if there is
+    /// something new, and always once at the start.
+    ListFilms,
+    /// Asks for the picture of a new filter; the text is the title of the
+    /// question. Answered with [`Event::Filter`].
+    ChooseFilter(String),
+    /// Opens the user's own filter with this [key](Film::key). Answered in the
+    /// same way.
+    EditFilter(String),
+    /// Answered with [`Event::FilterSaved`] if it worked.
+    SaveFilter(FilterDraft),
+    /// Moves the filter to the Recycle Bin. Developed photos stay as they are.
+    RemoveFilter(String),
     SaveSettings(Settings),
     /// What a notification says about a roll that is ready. Send it first.
     SetReminderText(String),
@@ -166,6 +181,12 @@ pub enum Event {
     PhotoFolder(PathBuf),
     /// The filters are read from this folder.
     FilterFolder(PathBuf),
+    /// All films to choose from.
+    Films(Vec<Film>),
+    /// A filter that can be changed and saved now.
+    Filter(FilterDraft),
+    /// The key of the film. If it is new, it was in [`Event::Films`] before.
+    FilterSaved(String),
     Notice(Notice),
 }
 
@@ -208,6 +229,8 @@ pub struct RollDetails {
     pub title: String,
     /// The film to suggest when developing again.
     pub film: Option<Film>,
+    /// The name of the film it was developed with.
+    pub developed_with: Option<String>,
     pub photos: Vec<Photo>,
 }
 
@@ -219,11 +242,11 @@ pub struct Photo {
     pub raw: bool,
 }
 
-/// The film that a roll was developed with, or else the one in the camera.
-fn film_of(roll: &Roll) -> Option<Film> {
+/// The key of the film whose photos are shown: the one that the roll was
+/// developed with, or else the one in the camera.
+fn shown_film(roll: &Roll) -> Option<String> {
     let name = roll.developed_film.as_deref();
-    name.or(roll.film_type_name.as_deref())
-        .and_then(Film::by_name)
+    name.or(roll.film_type_name.as_deref()).map(Film::key_of)
 }
 
 /// How many photos a roll shows in a list.
@@ -237,6 +260,7 @@ enum Message {
     Export(ExportMessage),
     PhotoFolder(folder::Answer),
     FilterFolder(folder::Answer),
+    Filter(folder::Answer),
     Quit,
 }
 
@@ -262,7 +286,8 @@ impl App {
             camera: CameraState::default(),
             settings: Settings::default(),
             waiting: Waiting::default(),
-            choosing_folder: false,
+            choosing: false,
+            films: Vec::new(),
         };
         let thread = thread::spawn(move || engine.run(&inbox));
         Self {
@@ -299,8 +324,10 @@ struct Engine {
     camera: CameraState,
     settings: Settings,
     waiting: Waiting,
-    /// The question for the folder is open.
-    choosing_folder: bool,
+    /// A question for a file or a folder is open.
+    choosing: bool,
+    /// The last ones that were sent.
+    films: Vec<Film>,
 }
 
 /// The roll that is being developed. Only one at a time.
@@ -343,6 +370,7 @@ impl Engine {
                 Message::Export(message) => self.handle_export(message),
                 Message::PhotoFolder(chosen) => self.take_photo_folder(chosen),
                 Message::FilterFolder(chosen) => self.take_filter_folder(chosen),
+                Message::Filter(chosen) => self.take_filter(chosen),
                 Message::Quit => break,
             }
         }
@@ -387,6 +415,11 @@ impl Engine {
             Command::ChoosePhotoFolder(title) => self.choose_photo_folder(title),
             Command::ShowFilterFolder => self.show_filter_folder(),
             Command::ChooseFilterFolder(title) => self.choose_filter_folder(title),
+            Command::ListFilms => self.list_films(),
+            Command::ChooseFilter(title) => self.choose_filter(title),
+            Command::EditFilter(key) => self.edit_filter(&key),
+            Command::SaveFilter(draft) => self.save_filter(draft),
+            Command::RemoveFilter(key) => self.remove_filter(&key),
             Command::SaveSettings(mut settings) => {
                 // Chosen in another way.
                 settings.photo_folders = self.settings.photo_folders.clone();
@@ -438,12 +471,12 @@ impl Engine {
     }
 
     fn summary(&self, id: &RollId, roll: &Roll) -> RollSummary {
-        let shown_film = roll.developed_film.as_deref().and_then(Film::by_name);
+        let film = shown_film(roll);
         let previews = if roll.developed {
             let paths = roll
                 .frames
                 .iter()
-                .filter_map(|frame| self.best_file(id, frame, shown_film));
+                .filter_map(|frame| self.best_file(id, frame, film.as_deref()));
             paths.take(PREVIEWS).collect()
         } else {
             Vec::new()
@@ -466,11 +499,11 @@ impl Engine {
         }
     }
 
-    /// The version of a photo to show: with this film, with any film, or the
-    /// camera's own JPG.
-    fn best_file(&self, id: &RollId, frame: &Frame, film: Option<Film>) -> Option<PathBuf> {
+    /// The version of a photo to show: with the film that has this key, with any
+    /// film, or the camera's own JPG.
+    fn best_file(&self, id: &RollId, frame: &Frame, film: Option<&str>) -> Option<PathBuf> {
         let store = &self.services.store;
-        let current = film.and_then(|film| frame.developed.get(film.key()));
+        let current = film.and_then(|key| frame.developed.get(key));
         let recorded = current.into_iter().chain(frame.developed.values());
         recorded
             .filter_map(|path| store.find_developed(id, path))
@@ -487,9 +520,10 @@ impl Engine {
     }
 
     /// The photos of a roll as the user sees them.
-    fn photos(&self, id: &RollId, roll: &Roll, film: Option<Film>) -> Vec<Photo> {
+    fn photos(&self, id: &RollId, roll: &Roll) -> Vec<Photo> {
+        let film = shown_film(roll);
         let photo = |frame: &Frame| Photo {
-            path: self.best_file(id, frame, film),
+            path: self.best_file(id, frame, film.as_deref()),
             raw: frame.dng_downloaded,
         };
         roll.frames.iter().map(photo).collect()
@@ -497,12 +531,13 @@ impl Engine {
 
     fn open(&self, id: &RollId) {
         let Some(roll) = self.load(id) else { return };
-        let film = film_of(&roll);
-        let photos = self.photos(id, &roll, film);
+        let film = self.film_of(&roll);
+        let photos = self.photos(id, &roll);
         self.emit(Event::Opened(RollDetails {
             id: id.clone(),
             title: title(&roll),
             film,
+            developed_with: self.developed_with(&roll),
             photos,
         }));
     }
@@ -589,7 +624,7 @@ impl Engine {
             .or_else(|| roll.film_type_name.as_deref().and_then(Film::by_name))
             .unwrap_or(Film::Classic);
         let style = Style {
-            film,
+            film: film.clone(),
             date_stamp: self.settings.date_stamp,
             or_sample,
         };
@@ -623,7 +658,7 @@ impl Engine {
         let Some(job) = self.job.take() else { return };
         let id = job.id;
         let used = result.and_then(|staged| {
-            let film = staged.film();
+            let film = staged.film().clone();
             self.use_developed(&id, staged).map(|()| film)
         });
         let outcome = match used {

@@ -44,6 +44,8 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
         Notice::FilterFolder(folder) => {
             t.invoke_filter_folder_changed(format!("{}", folder.display()))
         }
+        Notice::FilterAdded(name) => t.invoke_filter_added(name.into()),
+        Notice::FilterGone => t.invoke_filter_gone(),
         Notice::Failed(failed, reason) => t.invoke_because(task(t, *failed), problem(t, reason)),
     }
 }
@@ -60,6 +62,9 @@ fn task(t: &Texts, task: Task) -> SharedString {
         Task::Delete => t.invoke_delete(),
         Task::ShowFolder => t.invoke_show_folder(),
         Task::ChooseFolder => t.invoke_choose_folder(),
+        Task::OpenFilter => t.invoke_open_filter(),
+        Task::SaveFilter => t.invoke_save_filter(),
+        Task::RemoveFilter => t.invoke_remove_filter(),
         Task::Export => t.invoke_export(),
         Task::Share => t.invoke_share(),
         Task::Notify => t.invoke_notify(),
@@ -115,9 +120,10 @@ pub(crate) fn problem(t: &Texts, problem: &Problem) -> SharedString {
         Problem::PhotosMissing => t.invoke_photos_missing(),
         Problem::BadPhoto { name, reason } => t.invoke_bad_photo(name.into(), reason.into()),
         Problem::FilterMissing(film) => {
-            t.invoke_filter_missing(film.label().into(), filter_file(*film))
+            t.invoke_filter_missing(film.label().into(), filter_file(film))
         }
         Problem::FilterUnusable(film) => t.invoke_filter_unusable(film.label().into()),
+        Problem::NotAFilter => t.invoke_not_a_filter(),
         Problem::NotificationsOff => t.invoke_notifications_off(),
         Problem::Stopped
         | Problem::Wifi(WifiError::Cancelled)
@@ -139,8 +145,13 @@ pub(crate) fn camera_line(t: &Texts, camera: &Advertisement) -> SharedString {
     )
 }
 
-/// The usual name of the file, for example `gold.lut.png`.
-pub(crate) fn filter_file(film: Film) -> SharedString {
+/// The name of the file: for films of the app the usual one, for example
+/// `gold.lut.png`.
+pub(crate) fn filter_file(film: &Film) -> SharedString {
+    if let Film::Own(own) = film {
+        let name = own.filter().file.file_name().unwrap_or_default();
+        return format!("{}", name.to_string_lossy());
+    }
     format!(
         "{}.lut.png",
         film.filters().first().copied().unwrap_or_default()

@@ -54,14 +54,18 @@ export struct FilmCard {
     label: string,
     // It needs no filter from the user.
     built-in: bool,
-    // The usual name of its filter, which the user has to add.
+    // The name of its filter. The user has to add those of the films.
     file: string,
+    // The user added this filter and can change it.
+    own: bool,
+    description: string,
+    author: string,
     // The samples of all films; this film is number `index`.
     samples: [Tile],
     index: int,
 }
 
-export enum DialogKind { none, delete-roll, discard-roll, rename-roll, export-roll, not-owner, share-key, new-key, camera-info, about }
+export enum DialogKind { none, delete-roll, discard-roll, rename-roll, export-roll, not-owner, share-key, new-key, camera-info, about, edit-filter, remove-filter }
 
 export struct InfoField {
     label: string,
@@ -274,6 +278,8 @@ export global Exporting {
 export global Roll {
     in property <bool> open;
     in property <string> title;
+    // The film it was developed with, or empty.
+    in property <string> film;
     in property <[TileRow]> rows;
     in property <int> count;
     in property <int> columns: 3;
@@ -306,6 +312,35 @@ export global Picker {
     callback close();
     callback resized(card: length);
     callback confirm(index: int);
+    // Looks for filters that were just put into the folder.
+    callback refresh();
+}
+
+// Adds a filter of the user, or changes one.
+export global FilterForm {
+    // It is there already, so only its details can change.
+    in property <bool> editing;
+    // The name of the chosen file; empty before.
+    in property <string> file;
+    // What the filter does to the scene.
+    in property <Tile> preview;
+    in-out property <string> filter-name;
+    in-out property <string> description;
+    in-out property <string> author;
+    // In percent.
+    in-out property <int> strength: 100;
+    in-out property <bool> black-and-white;
+    // The filter that will be removed.
+    in property <string> doomed;
+    // Films in the picker are meant with `index`.
+    callback add();
+    callback edit(index: int);
+    callback ask-to-remove(index: int);
+    callback remove();
+    callback choose-file();
+    // The preview has to change.
+    callback adjusted();
+    callback save();
 }
 
 export global Viewer {

@@ -69,7 +69,7 @@ pub struct Stamp {
 impl Stamp {
     /// Year and month, for example `'26 08`. The size is that of the upright
     /// photo.
-    pub fn new(digits: &Digits, film: Film, date: &LocalDateTime, size: (u32, u32)) -> Self {
+    pub fn new(digits: &Digits, film: &Film, date: &LocalDateTime, size: (u32, u32)) -> Self {
         let (photo_width, photo_height) = (size.0 as usize, size.1 as usize);
         let scale = photo_width.max(photo_height) as f32 / PHOTO;
         let (year, month, _) = date.date();
@@ -112,14 +112,10 @@ impl Stamp {
             top,
             width,
             strength,
-            colour: match film {
-                Film::Mono => [204.0; 3],
-                Film::Classic
-                | Film::Cine
-                | Film::Beta
-                | Film::Gold
-                | Film::RetroHaze
-                | Film::Sample => [255.0, 76.5, 25.5],
+            colour: if film.is_grey() {
+                [204.0; 3]
+            } else {
+                [255.0, 76.5, 25.5]
             },
         }
     }
@@ -200,7 +196,7 @@ mod tests {
     fn printed(date: &str, film: Film, (width, height): (usize, usize), rows: usize) -> Vec<u8> {
         let date = LocalDateTime::parse(date).unwrap();
         let size = (width as u32, height as u32);
-        let stamp = Stamp::new(&Digits::new().unwrap(), film, &date, size);
+        let stamp = Stamp::new(&Digits::new().unwrap(), &film, &date, size);
         let mut photo = vec![0; width * height * 3];
         for (band, pixels) in photo.chunks_mut(rows * width * 3).enumerate() {
             stamp.apply(band * rows, pixels);

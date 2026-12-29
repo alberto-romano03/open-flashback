@@ -5,6 +5,7 @@ pub mod export_fs;
 #[cfg(feature = "fake")]
 pub mod fake;
 pub mod filters_fs;
+pub mod folder_bin;
 pub mod jpeg;
 pub mod library_fs;
 pub mod random_tokens;

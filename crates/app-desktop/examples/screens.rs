@@ -440,12 +440,12 @@ fn filter_editor(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
             editor.invoke_pick_photo(-1, 0);
             ready();
             save(&format!("{size}-{light}-editor"))?;
-            editor.set_exposure(20);
-            editor.set_contrast(35);
-            editor.set_shadows(40);
-            editor.set_temperature(45);
-            editor.set_halation(true);
-            editor.set_vignette(true);
+            editor.get_light().set_row_data(0, 20);
+            editor.get_light().set_row_data(1, 35);
+            editor.get_light().set_row_data(3, 40);
+            editor.get_colour().set_row_data(1, 45);
+            editor.get_film().set_row_data(0, true);
+            editor.get_lens().set_row_data(2, true);
             editor.invoke_adjusted();
             wait(screen, 0.8);
             save(&format!("{size}-{light}-adjusted"))?;

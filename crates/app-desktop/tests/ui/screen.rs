@@ -1111,12 +1111,12 @@ fn a_new_filter_becomes_a_film() {
     });
 
     // The next time it is the suggestion. Its dialog has no file to choose.
+    screen.until("the end of the animation", |app| {
+        !app.global::<Developing>().get_ending()
+    });
     screen.settle();
-    screen.press(Key::Escape);
     screen.click(120.0, 682.0);
-    if !picker.get_open() {
-        screen.0.global::<Roll>().invoke_choose_film();
-    }
+    assert!(picker.get_open());
     screen.settle();
     assert_eq!(picker.get_current(), 7);
     form.invoke_edit(7);
@@ -1318,7 +1318,7 @@ fn make_a_filter_from_the_lab() {
     assert_eq!(editor.get_start(), 1, "like the photo in the gallery");
 
     // The first slider. It starts in the middle.
-    editor.set_exposure(40);
+    editor.get_light().set_row_data(0, 40);
     editor.invoke_adjusted();
     screen.until("the brighter preview", |_| {
         picture(&editor.get_picture()) != before
@@ -1377,13 +1377,13 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
         screen.press(Key::Tab);
     }
     screen.press(Key::LeftArrow);
-    assert_eq!(editor.get_exposure(), -5);
+    assert_eq!(editor.get_light().row_data(0).unwrap(), -5);
     screen.press(Key::Home);
-    assert_eq!(editor.get_exposure(), -100);
+    assert_eq!(editor.get_light().row_data(0).unwrap(), -100);
     screen.press(Key::Delete);
-    assert_eq!(editor.get_exposure(), 0);
-    editor.set_saturation(-100);
-    editor.set_grain(true);
+    assert_eq!(editor.get_light().row_data(0).unwrap(), 0);
+    editor.get_colour().set_row_data(0, -100);
+    editor.get_film().set_row_data(1, true);
     editor.invoke_adjusted();
     screen.until("the new preview", |_| {
         picture(&editor.get_picture()) != start
@@ -1401,8 +1401,8 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
     screen.0.global::<FilterForm>().invoke_edit(7);
     screen.until("the editor", |_| editor.get_open());
     assert_eq!(editor.get_title(), "My filter");
-    assert_eq!(editor.get_saturation(), -100);
-    assert!(editor.get_grain() && !editor.get_bloom());
+    assert_eq!(editor.get_colour().row_data(0).unwrap(), -100);
+    assert!(editor.get_film().row_data(1).unwrap() && !editor.get_lens().row_data(0).unwrap());
     assert_eq!(editor.get_start(), 1);
     preview(&screen);
     let sample = || {
@@ -1411,7 +1411,7 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
     };
     screen.until("the sample", |_| sample().state == TileState::Ready);
     let old = picture(&sample().picture);
-    editor.set_exposure(80);
+    editor.get_light().set_row_data(0, 80);
     editor.invoke_save();
     screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
     let form = screen.0.global::<FilterForm>();
@@ -1448,7 +1448,7 @@ fn the_editor_works_in_a_phone() {
     let before = preview(&screen);
     screen.until("the films", |_| editor.get_start_names().row_count() == 3);
     // To the last button, which is far below the edge.
-    editor.set_tint(30);
+    editor.get_colour().set_row_data(2, 30);
     editor.invoke_adjusted();
     screen.until("the new preview", |_| {
         picture(&editor.get_picture()) != before
@@ -1458,7 +1458,11 @@ fn the_editor_works_in_a_phone() {
     }
     screen.settle();
     screen.press(Key::Return);
-    assert_eq!(editor.get_tint(), 0, "everything is reset");
+    assert_eq!(
+        editor.get_colour().row_data(2).unwrap(),
+        0,
+        "everything is reset"
+    );
 }
 
 /// The time of the old message ends in the moment when a new one comes.

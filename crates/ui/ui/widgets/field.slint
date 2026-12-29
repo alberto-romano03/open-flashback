@@ -152,10 +152,10 @@ export component ValueSlider inherits Rectangle {
     // Where a double click goes.
     in property <int> usual: 0;
     in property <string> unit;
-    in-out property <int> value;
+    // Whoever uses the slider changes it when the user moves the knob.
+    in property <int> value;
     out property <bool> has-focus: keys.has-focus;
-    // The user moved it.
-    callback moved();
+    callback moved(value: int);
 
     property <length> knob: 22px;
     // The coloured part starts here.
@@ -164,8 +164,7 @@ export component ValueSlider inherits Rectangle {
     function set(value: int) {
         let wanted = max(root.minimum, min(root.maximum, value));
         if (wanted != root.value) {
-            root.value = wanted;
-            root.moved();
+            root.moved(wanted);
         }
     }
 

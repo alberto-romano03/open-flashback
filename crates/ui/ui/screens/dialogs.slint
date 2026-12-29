@@ -724,8 +724,9 @@ export component FilterDialog inherits Rectangle {
 
                         strength := PercentSlider {
                             label: @tr("Strength");
-                            value <=> FilterForm.strength;
-                            moved => {
+                            value: FilterForm.strength;
+                            moved(value) => {
+                                FilterForm.strength = value;
                                 FilterForm.adjusted();
                             }
                             changed has-focus => {

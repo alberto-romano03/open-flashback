@@ -369,21 +369,15 @@ export global Editor {
     in property <[Tile]> start-samples;
     in property <int> start;
 
-    // From -100 to 100.
-    in-out property <int> exposure;
-    in-out property <int> contrast;
-    in-out property <int> highlights;
-    in-out property <int> shadows;
-    in-out property <int> black-point;
-    in-out property <int> saturation;
-    in-out property <int> temperature;
-    in-out property <int> tint;
+    // From -100 to 100: exposure, contrast, highlights, shadows, black point.
+    in property <[int]> light;
+    // Saturation, temperature, tint.
+    in property <[int]> colour;
+    // Bloom, fringes, vignette.
+    in property <[bool]> lens;
+    // Halation, grain.
+    in property <[bool]> film;
     in-out property <bool> black-and-white;
-    in-out property <bool> bloom;
-    in-out property <bool> aberration;
-    in-out property <bool> vignette;
-    in-out property <bool> halation;
-    in-out property <bool> grain;
     // In percent.
     in-out property <int> strength: 100;
     // Something is not in its neutral place.

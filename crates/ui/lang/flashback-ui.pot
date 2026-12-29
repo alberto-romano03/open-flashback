@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2026-12-29 12:08+0000\n"
+"POT-Creation-Date: 2026-12-29 12:30+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -92,7 +92,7 @@ msgid "Roll name"
 msgstr ""
 
 #: ui/screens/dialogs.slint:127 ui/screens/dialogs.slint:432
-#: ui/screens/dialogs.slint:127 ui/screens/dialogs.slint:432 ui/screens/editor.slint:547
+#: ui/screens/dialogs.slint:127 ui/screens/dialogs.slint:432 ui/screens/editor.slint:522
 msgid "Save"
 msgstr ""
 
@@ -299,165 +299,165 @@ msgstr ""
 msgid "Who made it"
 msgstr ""
 
-#: ui/screens/dialogs.slint:726 ui/screens/editor.slint:382
+#: ui/screens/dialogs.slint:726 ui/screens/editor.slint:356
 msgid "Strength"
 msgstr ""
 
-#: ui/screens/dialogs.slint:737 ui/screens/editor.slint:322
+#: ui/screens/dialogs.slint:738 ui/screens/editor.slint:303
 msgid "Black and white"
 msgstr ""
 
-#: ui/screens/dialogs.slint:738 ui/screens/editor.slint:323
+#: ui/screens/dialogs.slint:739 ui/screens/editor.slint:304
 msgid "Takes all colour out of the photos."
 msgstr ""
 
-#: ui/screens/dialogs.slint:773
+#: ui/screens/dialogs.slint:774
 msgid "Remove filter?"
 msgstr ""
 
-#: ui/screens/dialogs.slint:779
+#: ui/screens/dialogs.slint:780
 msgid ""
 "{} will be moved to the Recycle Bin. Photos that you developed with it stay "
 "as they are."
 msgstr ""
 
-#: ui/screens/dialogs.slint:783
+#: ui/screens/dialogs.slint:784
 msgid "Remove"
 msgstr ""
 
-#: ui/screens/dialogs.slint:797
+#: ui/screens/dialogs.slint:798
 msgid "Leave without saving?"
 msgstr ""
 
-#: ui/screens/dialogs.slint:803
+#: ui/screens/dialogs.slint:804
 msgid "What you changed on this filter will be lost."
 msgstr ""
 
-#: ui/screens/dialogs.slint:807
+#: ui/screens/dialogs.slint:808
 msgid "Discard"
 msgstr ""
 
-#: ui/screens/editor.slint:173
+#: ui/screens/editor.slint:166
 msgid "The photo without the filter"
 msgstr ""
 
-#: ui/screens/editor.slint:173
+#: ui/screens/editor.slint:166
 msgid "The photo with the filter"
 msgstr ""
 
-#: ui/screens/editor.slint:186 ui/screens/viewer.slint:184
+#: ui/screens/editor.slint:179 ui/screens/viewer.slint:184
 msgid "This photo cannot be read."
 msgstr ""
 
-#: ui/screens/editor.slint:199
+#: ui/screens/editor.slint:192
 msgid "Change photo"
 msgstr ""
 
-#: ui/screens/editor.slint:209
+#: ui/screens/editor.slint:202
 msgid "Original"
 msgstr ""
 
-#: ui/screens/editor.slint:251
+#: ui/screens/editor.slint:244
 msgid "START FROM"
 msgstr ""
 
-#: ui/screens/editor.slint:261
+#: ui/screens/editor.slint:254
 msgid "The film to start from"
 msgstr ""
 
-#: ui/screens/editor.slint:275
+#: ui/screens/editor.slint:268
 msgid "LIGHT"
 msgstr ""
 
-#: ui/screens/editor.slint:278
+#: ui/screens/editor.slint:272
 msgid "Exposure"
 msgstr ""
 
-#: ui/screens/editor.slint:283
+#: ui/screens/editor.slint:273
 msgid "Contrast"
 msgstr ""
 
-#: ui/screens/editor.slint:288
+#: ui/screens/editor.slint:274
 msgid "Highlights"
 msgstr ""
 
-#: ui/screens/editor.slint:293
+#: ui/screens/editor.slint:275
 msgid "Shadows"
 msgstr ""
 
-#: ui/screens/editor.slint:298
+#: ui/screens/editor.slint:276
 msgid "Black point"
 msgstr ""
 
-#: ui/screens/editor.slint:304
+#: ui/screens/editor.slint:287
 msgid "COLOUR"
 msgstr ""
 
-#: ui/screens/editor.slint:307
+#: ui/screens/editor.slint:291
 msgid "Saturation"
 msgstr ""
 
-#: ui/screens/editor.slint:312
+#: ui/screens/editor.slint:292
 msgid "Temperature"
 msgstr ""
 
-#: ui/screens/editor.slint:317
+#: ui/screens/editor.slint:293
 msgid "Tint"
 msgstr ""
 
-#: ui/screens/editor.slint:338
+#: ui/screens/editor.slint:319
 msgid "LENS"
 msgstr ""
 
-#: ui/screens/editor.slint:344
+#: ui/screens/editor.slint:325
 msgid "Bloom"
 msgstr ""
 
-#: ui/screens/editor.slint:349
+#: ui/screens/editor.slint:325
 msgid "Fringes"
 msgstr ""
 
-#: ui/screens/editor.slint:354
+#: ui/screens/editor.slint:325
 msgid "Vignette"
 msgstr ""
 
-#: ui/screens/editor.slint:361
+#: ui/screens/editor.slint:336
 msgid "FILM"
 msgstr ""
 
-#: ui/screens/editor.slint:367
+#: ui/screens/editor.slint:342
 msgid "Halation"
 msgstr ""
 
-#: ui/screens/editor.slint:372
+#: ui/screens/editor.slint:342
 msgid "Grain"
 msgstr ""
 
-#: ui/screens/editor.slint:379
+#: ui/screens/editor.slint:353
 msgid "WHOLE FILTER"
 msgstr ""
 
-#: ui/screens/editor.slint:398
+#: ui/screens/editor.slint:373
 msgid "Reset all"
 msgstr ""
 
-#: ui/screens/editor.slint:421 ui/screens/editor.slint:429
+#: ui/screens/editor.slint:396 ui/screens/editor.slint:404
 msgid "Choose a photo"
 msgstr ""
 
-#: ui/screens/editor.slint:484 ui/texts.slint:120
+#: ui/screens/editor.slint:459 ui/texts.slint:120
 msgid "Sample photo"
 msgstr ""
 
-#: ui/screens/editor.slint:484 ui/screens/roll.slint:294
+#: ui/screens/editor.slint:459 ui/screens/roll.slint:294
 msgid "Photo {}"
 msgstr ""
 
-#: ui/screens/editor.slint:538 ui/widgets/roll_cards.slint:226
+#: ui/screens/editor.slint:513 ui/widgets/roll_cards.slint:226
 msgid "Export"
 msgstr ""
 
-#: ui/screens/editor.slint:539
+#: ui/screens/editor.slint:514
 msgid "Export as a PNG file"
 msgstr ""
 

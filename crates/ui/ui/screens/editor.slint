@@ -26,9 +26,6 @@ global Reach {
 component Adjustment inherits ValueSlider {
     minimum: -100;
     maximum: 100;
-    moved => {
-        Editor.adjusted();
-    }
     changed has-focus => {
         if (self.has-focus) {
             Reach.to(self.absolute-position.y, self.height);
@@ -39,7 +36,7 @@ component Adjustment inherits ValueSlider {
 // An effect that is on or off.
 component EffectChip inherits Pressable {
     in property <string> text;
-    in-out property <bool> checked;
+    in property <bool> checked;
 
     label: root.text;
     accessible-role: AccessibleRole.switch;
@@ -53,10 +50,6 @@ component EffectChip inherits Pressable {
     border-width: root.has-focus ? Theme.focus-ring : 1px;
     border-color: root.has-focus ? Theme.text : root.checked ? Theme.soft : Theme.outline;
     animate background { duration: Theme.quick; }
-    clicked => {
-        root.checked = !root.checked;
-        Editor.adjusted();
-    }
     changed has-focus => {
         if (self.has-focus) {
             Reach.to(self.absolute-position.y, self.height);
@@ -274,48 +267,36 @@ component Panel inherits Rectangle {
             Section {
                 title: @tr("LIGHT");
 
-                Adjustment {
-                    label: @tr("Exposure");
-                    value <=> Editor.exposure;
-                }
-
-                Adjustment {
-                    label: @tr("Contrast");
-                    value <=> Editor.contrast;
-                }
-
-                Adjustment {
-                    label: @tr("Highlights");
-                    value <=> Editor.highlights;
-                }
-
-                Adjustment {
-                    label: @tr("Shadows");
-                    value <=> Editor.shadows;
-                }
-
-                Adjustment {
-                    label: @tr("Black point");
-                    value <=> Editor.black-point;
+                for amount[index] in Editor.light: Adjustment {
+                    label: [
+                        @tr("Exposure"),
+                        @tr("Contrast"),
+                        @tr("Highlights"),
+                        @tr("Shadows"),
+                        @tr("Black point")
+                    ][index];
+                    value: amount;
+                    moved(value) => {
+                        amount = value;
+                        Editor.adjusted();
+                    }
                 }
             }
 
             Section {
                 title: @tr("COLOUR");
 
-                Adjustment {
-                    label: @tr("Saturation");
-                    value <=> Editor.saturation;
-                }
-
-                Adjustment {
-                    label: @tr("Temperature");
-                    value <=> Editor.temperature;
-                }
-
-                Adjustment {
-                    label: @tr("Tint");
-                    value <=> Editor.tint;
+                for amount[index] in Editor.colour: Adjustment {
+                    label: [
+                        @tr("Saturation"),
+                        @tr("Temperature"),
+                        @tr("Tint")
+                    ][index];
+                    value: amount;
+                    moved(value) => {
+                        amount = value;
+                        Editor.adjusted();
+                    }
                 }
 
                 Switch {
@@ -340,19 +321,13 @@ component Panel inherits Rectangle {
                 HorizontalLayout {
                     spacing: Theme.space-8;
 
-                    EffectChip {
-                        text: @tr("Bloom");
-                        checked <=> Editor.bloom;
-                    }
-
-                    EffectChip {
-                        text: @tr("Fringes");
-                        checked <=> Editor.aberration;
-                    }
-
-                    EffectChip {
-                        text: @tr("Vignette");
-                        checked <=> Editor.vignette;
+                    for on[index] in Editor.lens: EffectChip {
+                        text: [@tr("Bloom"), @tr("Fringes"), @tr("Vignette")][index];
+                        checked: on;
+                        clicked => {
+                            on = !on;
+                            Editor.adjusted();
+                        }
                     }
                 }
             }
@@ -363,14 +338,13 @@ component Panel inherits Rectangle {
                 HorizontalLayout {
                     spacing: Theme.space-8;
 
-                    EffectChip {
-                        text: @tr("Halation");
-                        checked <=> Editor.halation;
-                    }
-
-                    EffectChip {
-                        text: @tr("Grain");
-                        checked <=> Editor.grain;
+                    for on[index] in Editor.film: EffectChip {
+                        text: [@tr("Halation"), @tr("Grain")][index];
+                        checked: on;
+                        clicked => {
+                            on = !on;
+                            Editor.adjusted();
+                        }
                     }
                 }
             }
@@ -380,8 +354,9 @@ component Panel inherits Rectangle {
 
                 PercentSlider {
                     label: @tr("Strength");
-                    value <=> Editor.strength;
-                    moved => {
+                    value: Editor.strength;
+                    moved(value) => {
+                        Editor.strength = value;
                         Editor.adjusted();
                     }
                     changed has-focus => {

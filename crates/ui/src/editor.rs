@@ -9,11 +9,12 @@ use flashback_core::pictures::{Request, Shape, Source};
 use flashback_core::ports::filters::{Adjustments, Effects, FilterDetails, Recipe};
 use flashback_core::studio::{Preview, Studio, StudioError, Subject, Wish};
 use slint::{
-    ComponentHandle as _, Image, ModelNotify, ModelRc, ModelTracker, SharedString, VecModel, Weak,
+    ComponentHandle as _, Image, Model as _, ModelNotify, ModelRc, ModelTracker, SharedString,
+    VecModel, Weak,
 };
 
 use crate::album::{Album, to_image};
-use crate::rows::{as_int, tiles};
+use crate::rows::{as_int, tiles, update};
 use crate::{AppWindow, DialogKind, Editor, PhotoRow, Shell, Texts, Tile, TileState};
 
 /// Side of a film to start from, large enough for all windows.
@@ -231,15 +232,22 @@ impl FilterEditor {
             return first;
         };
         let editor = window.global::<Editor>();
+        // The order is that in `state.slint`.
+        let (light, colour) = (editor.get_light(), editor.get_colour());
+        let light = |index| amount(light.row_data(index));
+        let colour = |index| amount(colour.row_data(index));
+        let (lens, film) = (editor.get_lens(), editor.get_film());
+        let lens = |index| lens.row_data(index).unwrap_or_default();
+        let film = |index| film.row_data(index).unwrap_or_default();
         FilterDetails {
             strength: editor.get_strength().clamp(0, 100) as u8,
             black_and_white: editor.get_black_and_white(),
             effects: Effects {
-                bloom: editor.get_bloom(),
-                aberration: editor.get_aberration(),
-                vignette: editor.get_vignette(),
-                halation: editor.get_halation(),
-                grain: editor.get_grain(),
+                bloom: lens(0),
+                aberration: lens(1),
+                vignette: lens(2),
+                halation: film(0),
+                grain: film(1),
             },
             recipe: Some(Recipe {
                 from: self
@@ -248,14 +256,14 @@ impl FilterEditor {
                     .as_ref()
                     .map(|film| film.key().to_owned()),
                 adjustments: Adjustments {
-                    exposure: amount(editor.get_exposure()),
-                    contrast: amount(editor.get_contrast()),
-                    highlights: amount(editor.get_highlights()),
-                    shadows: amount(editor.get_shadows()),
-                    black_point: amount(editor.get_black_point()),
-                    saturation: amount(editor.get_saturation()),
-                    temperature: amount(editor.get_temperature()),
-                    tint: amount(editor.get_tint()),
+                    exposure: light(0),
+                    contrast: light(1),
+                    highlights: light(2),
+                    shadows: light(3),
+                    black_point: light(4),
+                    saturation: colour(0),
+                    temperature: colour(1),
+                    tint: colour(2),
                 },
             }),
             ..first
@@ -472,29 +480,52 @@ impl FilterEditor {
     }
 }
 
-fn amount(value: i32) -> i8 {
+fn amount(value: Option<i32>) -> i8 {
     // Fits, because it is at most 100.
-    value.clamp(-100, 100) as i8
+    value.unwrap_or_default().clamp(-100, 100) as i8
 }
 
 fn set_controls(editor: &Editor<'_>, details: &FilterDetails) {
     let recipe = details.recipe.as_ref();
-    let adjustments = recipe.map(|recipe| recipe.adjustments).unwrap_or_default();
-    editor.set_exposure(adjustments.exposure.into());
-    editor.set_contrast(adjustments.contrast.into());
-    editor.set_highlights(adjustments.highlights.into());
-    editor.set_shadows(adjustments.shadows.into());
-    editor.set_black_point(adjustments.black_point.into());
-    editor.set_saturation(adjustments.saturation.into());
-    editor.set_temperature(adjustments.temperature.into());
-    editor.set_tint(adjustments.tint.into());
+    let light = recipe.map(|recipe| recipe.adjustments).unwrap_or_default();
+    let effects = details.effects;
+    let amounts = |amounts: &[i8]| amounts.iter().copied().map(i32::from).collect();
+    // The sliders stay, so that the keyboard does not lose its place.
+    renew(
+        &editor.get_light(),
+        amounts(&[
+            light.exposure,
+            light.contrast,
+            light.highlights,
+            light.shadows,
+            light.black_point,
+        ]),
+        |model| editor.set_light(model),
+    );
+    renew(
+        &editor.get_colour(),
+        amounts(&[light.saturation, light.temperature, light.tint]),
+        |model| editor.set_colour(model),
+    );
+    renew(
+        &editor.get_lens(),
+        vec![effects.bloom, effects.aberration, effects.vignette],
+        |model| editor.set_lens(model),
+    );
+    renew(
+        &editor.get_film(),
+        vec![effects.halation, effects.grain],
+        |model| editor.set_film(model),
+    );
     editor.set_strength(details.strength.into());
     editor.set_black_and_white(details.black_and_white);
-    editor.set_bloom(details.effects.bloom);
-    editor.set_aberration(details.effects.aberration);
-    editor.set_vignette(details.effects.vignette);
-    editor.set_halation(details.effects.halation);
-    editor.set_grain(details.effects.grain);
+}
+
+fn renew<T: Clone + 'static>(model: &ModelRc<T>, values: Vec<T>, set: impl FnOnce(ModelRc<T>)) {
+    match model.as_any().downcast_ref::<VecModel<T>>() {
+        Some(model) => update(model, values),
+        None => set(ModelRc::new(VecModel::from(values))),
+    }
 }
 
 /// The photos to choose from, under the titles of their rolls. The last one

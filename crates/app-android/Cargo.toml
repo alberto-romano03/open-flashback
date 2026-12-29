@@ -1,0 +1,25 @@
+[package]
+name = "app-android"
+description = "Android library. Wiring only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "openflashback_android"
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+flashback-adapters = { workspace = true, features = ["fake"] }
+flashback-core.workspace = true
+flashback-platform-android.workspace = true
+flashback-ports.workspace = true
+flashback-ui.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

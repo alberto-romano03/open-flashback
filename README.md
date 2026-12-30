@@ -4,7 +4,7 @@
 
 OpenFlashback is an unofficial Windows and Android app for the Flashback ONE35 V2 camera. It copies the photos from the camera to
 your PC or phone, applies a film look to them and keeps them in a gallery of rolls. It is written in Rust and free under the MIT
-licence.
+license.
 
 ![The Gallery on Windows, with five rolls](docs/images/gallery.png)
 
@@ -20,7 +20,7 @@ The current version is 1.2.0.
 | System | |
 |---|---|
 | Windows 10 and 11 | Everything that uses the camera has been tested with a real ONE35 V2 |
-| Android 8 and later | New, and tested on one phone with Android 13. There is no download yet, so you [build it yourself](#android-1). [ANDROID.md](docs/ANDROID.md) lists what has been tested |
+| Android 8 and later | New, and tested on one phone with Android 13. [ANDROID.md](docs/ANDROID.md) lists what has been tested |
 
 | Camera | |
 |---|---|
@@ -70,7 +70,7 @@ the phone too.
 
 ### Windows
 
-1. Download the zip file from [Releases](../../releases) and unpack it to a folder of your choice.
+1. Download the file that ends in `windows-x64.zip` from [Releases](../../releases) and unpack it to a folder of your choice.
 2. Start `OpenFlashback.exe`. The program is not signed, so Windows may show a warning the first time.
 3. Switch the camera on. When it appears on the **Camera** page, choose **Transfer photos**.
 4. If the app says that the camera has another owner, read [Who owns the camera](#who-owns-the-camera) before you press the reset button.
@@ -81,9 +81,12 @@ To remove the app, delete its folder and `%LOCALAPPDATA%\OpenFlashback`. Your ph
 
 ### Android
 
-There is no download yet. [Build the app](#android-1), copy the APK file to the phone and open it there. Android asks whether you allow
-apps from this source. The first time you use the **Camera** page, it also asks for the permission to find devices nearby. From there on
-it works as on Windows.
+1. Download the file that ends in `android-arm64.apk` from [Releases](../../releases) on the phone.
+2. Open it. Android asks whether you allow apps from this source.
+3. Switch the camera on and open the **Camera** page. Android asks for the permission to find devices nearby. From there on it works as
+   on Windows.
+
+The app does not look for updates. To update it, install a newer file over it.
 
 Photos stay on the phone when you uninstall the app. [ANDROID.md](docs/ANDROID.md) explains the permissions and what differs from
 Windows.
@@ -180,8 +183,8 @@ Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep yo
 
 ### Android
 
-On an x86-64 Linux computer with Rust, a JDK and the Android SDK and NDK, `./scripts/build-android.sh` makes an APK for tests.
-[ANDROID.md](docs/ANDROID.md#building) names the versions and all steps.
+On an x86-64 Linux computer with Rust, a JDK and the Android SDK and NDK, `./scripts/build-android.sh` makes the APK, for tests or for
+a release. [ANDROID.md](docs/ANDROID.md#building) names the versions and all steps.
 
 ### Scripts
 
@@ -189,7 +192,8 @@ On an x86-64 Linux computer with Rust, a JDK and the Android SDK and NDK, `./scr
 |---|---|
 | `./scripts/check.ps1` | Formatting, linter, tests and Android check |
 | `./scripts/package.ps1` | Release zip in `target/dist` |
-| `./scripts/build-android.sh` | Android app for tests, on Linux |
+| `./scripts/build-android.sh` | Android app, on Linux |
+| `./scripts/licenses.ps1` | License texts of everything inside the app |
 | `./scripts/texts.ps1` | Collects the texts for translators |
 
 ## Documentation
@@ -218,19 +222,19 @@ You use OpenFlashback at your own risk. It comes without warranty. As far as the
 not liable for any damage or loss, including damaged cameras, lost photos and lost warranty. Keep the official
 app available, and keep a second copy of photos that matter to you.
 
-## Licence
+## License
 
-The code, texts and artwork of OpenFlashback are available under the [MIT licence](LICENSE). You may use, copy, change and
-redistribute them, provided the licence text is kept.
+The code, texts and artwork of OpenFlashback are available under the [MIT license](LICENSE). You may use, copy, change and
+redistribute them, provided the license text is kept.
 
-The following parts have their own licences, which also apply when you redistribute the app:
+The following parts have their own licenses, which also apply when you redistribute the app:
 
-| Part | Licence | Main condition |
+| Part | License | Main condition |
 |---|---|---|
 | [Slint](https://slint.dev) | [Royalty-free 2.0](https://github.com/slint-ui/slint/blob/v1.19.1/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md), GPL 3 or commercial | Royalty-free: keep the "Made with Slint" credit in the About window; not for embedded systems |
-| Fonts: [Inter](https://github.com/rsms/inter), [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), digits of [DSEG](https://www.keshikan.net/fonts-e.html) | SIL OFL 1.1 | Keep the licence text; do not sell the fonts on their own |
-| [Lucide](https://lucide.dev) icons | ISC, some MIT | Keep the licence text |
-| Rust libraries | MIT, Apache 2.0, BSD and similar | Keep the licence texts, collected in `LICENSES.txt` of every release |
+| Fonts: [Inter](https://github.com/rsms/inter), [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), digits of [DSEG](https://www.keshikan.net/fonts-e.html) | SIL OFL 1.1 | Keep the license text; do not sell the fonts on their own |
+| [Lucide](https://lucide.dev) icons | ISC, some MIT | Keep the license text |
+| Rust libraries, and [Skia](https://skia.org) on Android | MIT, Apache 2.0, BSD and similar | Keep the license texts, collected in `LICENSES.txt` of every release. In the APK it is in the folder `assets` |
 
 Details are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). The official filters and the names "Flashback" and
-"ONE35" belong to Flashback and are not covered by the MIT licence.
+"ONE35" belong to Flashback and are not covered by the MIT license.

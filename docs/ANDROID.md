@@ -1,6 +1,6 @@
 # Android
 
-New, and tested on one phone so far. There is no release.
+Part of the releases since 1.2.0, and tested on one phone so far.
 
 | Part | State |
 |---|---|
@@ -31,7 +31,7 @@ On Linux, x86-64:
 1. Install [Rust](https://rustup.rs), then `rustup target add aarch64-linux-android` and
    `cargo install cargo-ndk --version 4.1.2 --locked`
 2. Install a JDK, version 17 or later (tested with 21), and the Android SDK with `platforms;android-36`, `build-tools;36.1.0` and
-   `ndk;30.0.16248370`. Google asks you to accept its licence
+   `ndk;30.0.16248370`. Google asks you to accept its license
 3. Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_NDK_HOME` to their folders
 4. Run `./scripts/build-android.sh`
 
@@ -43,6 +43,16 @@ own, and touches neither your camera nor your photos. **Test notification** show
 same way as for a real roll.
 
 `adb logcat -s RustStdoutStderr` shows the log of the app.
+
+### Release
+
+A release has no simulated camera and no other icons, and is signed. Android installs an update only if it is signed with the same key as
+the version before, so the owner of the project keeps that key, outside the project.
+
+1. `./scripts/licenses.ps1 target/LICENSES-android.txt -Android` collects the license texts, in PowerShell
+2. Set `OPENFLASHBACK_KEY` to the key store and `OPENFLASHBACK_KEY_PASSWORD` to its password
+3. `./scripts/build-android.sh release` leaves `target/OpenFlashback-<version>-android-arm64.apk`. Without a key, the name ends in
+   `unsigned`, and Android refuses to install it
 
 ## Differences from Windows
 

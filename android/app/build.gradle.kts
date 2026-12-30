@@ -39,4 +39,8 @@ android {
 
     // `scripts/build-android.sh` puts the Rust library here.
     sourceSets["main"].jniLibs.directories.add(output.resolve("lib").path)
+    sourceSets["main"].assets.directories.add(output.resolve("assets").path)
+
+    // It would download more tools of Google for every release.
+    lint.checkReleaseBuilds = false
 }

@@ -270,6 +270,11 @@ impl Controller {
         }
     }
 
+    fn save_to_gallery(&self, id: RollId) {
+        self.with(|window| window.global::<Exporting>().set_to_gallery(true));
+        self.app.send(Command::SaveToGallery(id));
+    }
+
     fn connect_library(self: &Rc<Self>, window: &AppWindow) {
         let library = window.global::<Library>();
         library.on_refresh(self.call(|this| this.app.send(Command::Refresh)));
@@ -292,12 +297,21 @@ impl Controller {
                 if let Some(id) = RollId::new(&id) {
                     this.with(|window| {
                         let title = window.global::<Texts>().invoke_export_to().into();
+                        window.global::<Exporting>().set_to_gallery(false);
                         this.app.send(Command::Export {
                             id,
                             originals: with_originals,
                             title,
                         });
                     });
+                }
+            }
+        });
+        library.on_save_to_gallery({
+            let this = self.clone();
+            move |id| {
+                if let Some(id) = RollId::new(&id) {
+                    this.save_to_gallery(id);
                 }
             }
         });
@@ -315,6 +329,12 @@ impl Controller {
         let roll = window.global::<Roll>();
         roll.on_close(self.call(|this| this.close_roll()));
         roll.on_choose_film(self.call(|this| this.choose_film()));
+        roll.on_save_to_gallery(self.call(|this| {
+            let id = this.open.borrow().as_ref().map(|roll| roll.id.clone());
+            if let Some(id) = id {
+                this.save_to_gallery(id);
+            }
+        }));
         roll.on_resized({
             let this = self.clone();
             move |width| {

@@ -48,6 +48,8 @@ pub enum Notice {
         folder: PathBuf,
     },
     ExportCancelled,
+    /// This many photos are among the pictures of the phone.
+    SavedToGallery(usize),
     SharingCancelled,
     /// New rolls go into this folder from now on.
     PhotoFolder(PathBuf),
@@ -84,6 +86,7 @@ pub enum Task {
     RemoveFilter,
     ExportFilter,
     Export,
+    SaveToGallery,
     Share,
     Notify,
 }

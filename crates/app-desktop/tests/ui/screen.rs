@@ -370,6 +370,24 @@ fn export_a_roll_with_the_keyboard() {
 }
 
 #[test]
+fn save_an_open_roll_to_the_gallery_of_a_phone() {
+    let setup = setup();
+    let id = developed(&setup, 1, 2);
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.0.global::<Roll>().invoke_save_to_gallery();
+    screen.until("the result", |app| {
+        app.global::<Shell>().get_message() != "" && !app.global::<Exporting>().get_running()
+    });
+    assert_eq!(
+        message(&screen),
+        "2 photos are in your phone's gallery, in the album OpenFlashback"
+    );
+    let gallery = setup.folder.path().join("gallery");
+    assert!(gallery.join(format!("{id}-2.jpg")).exists());
+}
+
+#[test]
 fn pick_and_share_photos() {
     let setup = setup();
     let id = developed(&setup, 1, 5);

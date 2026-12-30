@@ -12,6 +12,8 @@ mod events;
 #[cfg(target_os = "android")]
 pub mod folders;
 #[cfg(target_os = "android")]
+pub mod gallery;
+#[cfg(target_os = "android")]
 pub mod keystore;
 #[cfg(target_os = "android")]
 pub mod notifier;

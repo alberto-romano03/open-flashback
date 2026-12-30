@@ -19,6 +19,7 @@ export global Texts {
     public pure function photos-missing() -> string { @tr("The photos of this roll are missing.") }
     public pure function exported(photos: int, folder: string) -> string { @tr("Exported {n} photo to {}" | "Exported {n} photos to {}" % photos, folder) }
     public pure function exported-with-originals(photos: int, folder: string) -> string { @tr("Exported {n} photo and its negative (.zip) to {}" | "Exported {n} photos and their negatives (.zip) to {}" % photos, folder) }
+    public pure function saved-to-gallery(photos: int) -> string { @tr("{n} photo is in your phone's gallery, in the album OpenFlashback" | "{n} photos are in your phone's gallery, in the album OpenFlashback" % photos) }
     public pure function export-cancelled() -> string { @tr("Export cancelled. Photos that were already copied stay.") }
     public pure function sharing-cancelled() -> string { @tr("Nothing was shared.") }
     public pure function developed-with(film: string) -> string { @tr("Developed with {}", film) }
@@ -48,6 +49,7 @@ export global Texts {
     public pure function save-filter() -> string { @tr("The filter could not be saved") }
     public pure function remove-filter() -> string { @tr("The filter could not be removed") }
     public pure function export() -> string { @tr("Export failed") }
+    public pure function save-to-gallery() -> string { @tr("The photos could not be saved to the gallery") }
     public pure function share() -> string { @tr("Sharing failed") }
     public pure function notify() -> string { @tr("Notifications do not work") }
     public pure function develop() -> string { @tr("Developing failed") }

@@ -282,7 +282,7 @@ export component DevelopingDialog inherits Rectangle {
 }
 
 export component ExportingDialog inherits ProgressDialog {
-    work: Roll.sharing ? @tr("Packing the zip file…") : @tr("Exporting…");
+    work: Roll.sharing ? @tr("Packing the zip file…") : Exporting.to-gallery ? @tr("Saving to the gallery…") : @tr("Exporting…");
     count: @tr("{0}/{n} file" | "{0}/{n} files" % root.total, root.done);
     cancelling: Exporting.cancelling;
     done: Exporting.done;

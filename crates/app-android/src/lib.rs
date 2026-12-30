@@ -27,6 +27,7 @@ use flashback_platform_android::activity::Activity;
 use flashback_platform_android::bluetooth::AndroidBluetooth;
 use flashback_platform_android::clock::SystemClock;
 use flashback_platform_android::folders::AndroidFolders;
+use flashback_platform_android::gallery::AndroidGallery;
 use flashback_platform_android::keystore::KeyStore;
 use flashback_platform_android::notifier::AndroidNotifier;
 use flashback_platform_android::secrets::{SecretNetworks, SecretToken};
@@ -204,6 +205,7 @@ fn services(app: &AndroidApp, activity: &Arc<Activity>) -> Result<Services, Star
         trash: bin,
         folders: Arc::new(AndroidFolders::new(activity.clone(), root, copies)),
         exporter: Arc::new(FsExporter),
+        gallery: Some(Arc::new(AndroidGallery::new(activity.clone()))),
         share_sheet,
         settings: Arc::new(FsSettings::new(data.join("settings.json"))),
         notifier: Arc::new(AndroidNotifier::new(activity.clone())),

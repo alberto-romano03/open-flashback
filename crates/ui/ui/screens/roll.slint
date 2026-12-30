@@ -197,6 +197,17 @@ export component RollPage inherits Rectangle {
                 }
             }
 
+            if Theme.mobile && !Roll.sharing && Roll.shareable > 0: HorizontalLayout {
+                IconButton {
+                    icon: @image-url("../../assets/icons/image-down.svg");
+                    ink: Theme.text;
+                    label: @tr("Save to gallery");
+                    clicked => {
+                        Roll.save-to-gallery();
+                    }
+                }
+            }
+
             if Roll.sharing: PillButton {
                 property <bool> all: Roll.picked-count == Roll.shareable;
                 kind: ButtonKind.outline;

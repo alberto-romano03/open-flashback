@@ -39,6 +39,7 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
                 t.invoke_exported_with_originals(photos, folder)
             }
         }
+        Notice::SavedToGallery(count) => t.invoke_saved_to_gallery(as_int(*count)),
         Notice::ExportCancelled => t.invoke_export_cancelled(),
         Notice::SharingCancelled => t.invoke_sharing_cancelled(),
         Notice::PhotoFolder(folder) => t.invoke_photo_folder_changed(place(folder)),
@@ -86,6 +87,7 @@ fn task(t: &Texts, task: Task) -> SharedString {
         Task::RemoveFilter => t.invoke_remove_filter(),
         Task::ExportFilter => t.invoke_export_filter(),
         Task::Export => t.invoke_export(),
+        Task::SaveToGallery => t.invoke_save_to_gallery(),
         Task::Share => t.invoke_share(),
         Task::Notify => t.invoke_notify(),
     }

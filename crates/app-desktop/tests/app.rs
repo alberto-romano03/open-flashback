@@ -473,6 +473,39 @@ fn exporting_a_roll() {
 }
 
 #[test]
+fn rolls_are_saved_to_the_gallery_of_a_phone() {
+    let setup = setup();
+    let (first, second) = (setup.add_roll(1, 2), setup.add_roll(2, 1));
+    let (app, events) = start(&setup);
+    for id in [&first, &second] {
+        app.send(Command::Develop(id.clone(), None));
+        assert_eq!(outcome(&events), Outcome::Done(Film::Gold));
+    }
+    let save = |id: &RollId| {
+        app.send(Command::SaveToGallery(id.clone()));
+        notice(&events)
+    };
+    assert_eq!(save(&first), Notice::SavedToGallery(2));
+    assert_eq!(save(&second), Notice::SavedToGallery(1));
+    // The same names again.
+    assert_eq!(save(&first), Notice::SavedToGallery(2));
+
+    let gallery = setup.folder.path().join("gallery");
+    let mut names: Vec<_> = fs::read_dir(&gallery)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    let expected = [(&first, "1.jpg"), (&first, "2.jpg"), (&second, "1.jpg")];
+    assert_eq!(names, expected.map(|(id, name)| format!("{id}-{name}")));
+    let developed = setup.store.roll_dir(&first).join("Developed");
+    assert_eq!(
+        fs::read(gallery.join(&names[0])).unwrap(),
+        fs::read(developed.join("1.jpg")).unwrap()
+    );
+}
+
+#[test]
 fn photos_get_ready_for_other_apps() {
     let setup = setup();
     let id = setup.add_roll(1, 3);

@@ -570,6 +570,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),
         exporter: Arc::new(FsExporter),
+        gallery: None,
         share_sheet: Arc::new(WindowsShareSheet::new(folder.join("shared"))),
         settings: Arc::new(FsSettings::new(folder.join("settings.json"))),
         notifier: Arc::new(FakeNotifier::default()),

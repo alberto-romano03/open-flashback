@@ -97,6 +97,7 @@ fn services(data: PathBuf) -> Result<Services, StartError> {
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),
         exporter: Arc::new(FsExporter),
+        gallery: None,
         share_sheet: Arc::new(WindowsShareSheet::new(data.join("shared"))),
         settings: Arc::new(FsSettings::new(data.join(settings_file()))),
         notifier: Arc::new(WindowsNotifier::new(

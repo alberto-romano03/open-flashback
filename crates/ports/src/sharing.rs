@@ -42,6 +42,12 @@ pub trait Exporter: Send + Sync {
     ) -> Result<(), ShareError>;
 }
 
+/// The pictures of the device, which its own app shows.
+pub trait PhotoGallery: Send + Sync {
+    /// Adds a copy of a JPEG. It replaces an earlier one with the same name.
+    fn add(&self, photo: &Path, name: &str) -> Result<(), ShareError>;
+}
+
 /// The window of the system that hands files to other apps and to people.
 pub trait ShareSheet: Send + Sync {
     /// An empty folder for files that exist only to be shared. They stay until

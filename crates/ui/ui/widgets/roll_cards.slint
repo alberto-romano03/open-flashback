@@ -140,6 +140,11 @@ component Print inherits Rectangle {
 export component GalleryCard inherits Pressable {
     in property <RollCard> roll;
 
+    function export() {
+        Shell.dialog-roll = root.roll;
+        Shell.dialog = DialogKind.export-roll;
+    }
+
     label: root.roll.title;
     accessible-description: details.text;
     height: Theme.gallery-card + Library.preview-size;
@@ -233,13 +238,31 @@ export component GalleryCard inherits Pressable {
             horizontal-stretch: 1;
         }
 
+        if Theme.mobile: HorizontalLayout {
+            padding-right: Theme.space-8;
+
+            IconButton {
+                label: @tr("Export");
+                icon: @image-url("../../assets/icons/folder-output.svg");
+                ink: Theme.text;
+                fill: Theme.soft;
+                clicked => {
+                    root.export();
+                }
+            }
+        }
+
+        // A phone has a place where people look for photos.
         PillButton {
-            text: @tr("Export");
-            icon: @image-url("../../assets/icons/folder-output.svg");
+            text: Theme.mobile ? @tr("Save to gallery") : @tr("Export");
+            icon: Theme.mobile ? @image-url("../../assets/icons/image-down.svg") : @image-url("../../assets/icons/folder-output.svg");
             kind: ButtonKind.soft;
             clicked => {
-                Shell.dialog-roll = root.roll;
-                Shell.dialog = DialogKind.export-roll;
+                if (Theme.mobile) {
+                    Library.save-to-gallery(root.roll.id);
+                } else {
+                    root.export();
+                }
             }
         }
     }

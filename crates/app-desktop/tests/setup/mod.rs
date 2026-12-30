@@ -23,7 +23,7 @@ use flashback_core::protocol::http::{CameraInfo, RollParams};
 use flashback_core::protocol::media::{MediaKind, RemoteFile};
 use flashback_ports::datetime::LocalDateTime;
 use flashback_ports::library::{Roll, RollFolder, RollId, RollStore as _};
-use flashback_ports::sharing::{FolderPicker, ShareError, ShareSheet};
+use flashback_ports::sharing::{FolderPicker, PhotoGallery, ShareError, ShareSheet};
 use flashback_ports::trash::{Trash, TrashError};
 
 /// Always chooses the same folder, or none if it does not exist.
@@ -65,6 +65,18 @@ impl ShareSheet for TestShareSheet {
     fn show(&self, title: &str, files: &[PathBuf]) -> Result<(), ShareError> {
         *self.shared.lock().unwrap() = Some((title.to_owned(), files.to_vec()));
         Ok(())
+    }
+}
+
+/// A folder in place of the pictures of a phone.
+struct TestGallery(PathBuf);
+
+impl PhotoGallery for TestGallery {
+    fn add(&self, photo: &Path, name: &str) -> Result<(), ShareError> {
+        fs::create_dir_all(&self.0)
+            .and_then(|()| fs::copy(photo, self.0.join(name)))
+            .map(|_| ())
+            .map_err(|error| ShareError::Failed(error.to_string()))
     }
 }
 
@@ -129,6 +141,7 @@ pub fn setup() -> Setup {
         trash: Arc::new(TestTrash),
         folders: Arc::new(TestFolders(folder.path().join("exports"))),
         exporter: Arc::new(FsExporter),
+        gallery: Some(Arc::new(TestGallery(folder.path().join("gallery")))),
         share_sheet: share_sheet.clone(),
         settings: Arc::new(FsSettings::new(folder.path().join("settings.json"))),
         notifier: notifier.clone(),

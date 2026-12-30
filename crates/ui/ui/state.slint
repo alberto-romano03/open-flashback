@@ -239,6 +239,8 @@ export global Library {
     // Ends the wait of all rolls.
     callback release();
     callback export(id: string, with-originals: bool);
+    // Only on phones.
+    callback save-to-gallery(id: string);
     callback show-folder(id: string);
 
     // Where the lists were left.
@@ -270,6 +272,8 @@ export global Developing {
 
 export global Exporting {
     in property <bool> running;
+    // To the gallery of the phone, not to a folder.
+    in property <bool> to-gallery;
     in property <bool> cancelling;
     in property <int> done;
     in property <int> total;
@@ -290,6 +294,8 @@ export global Roll {
     callback resized(width: length);
     callback show-photo(index: int);
     callback choose-film();
+    // Only on phones.
+    callback save-to-gallery();
 
     // Choosing photos for other apps.
     in property <bool> sharing;

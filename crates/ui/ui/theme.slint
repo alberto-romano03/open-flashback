@@ -198,7 +198,8 @@ export global Theme {
     out property <length> nav-max-width: 560px;
     out property <length> nav-clearance: 104px;
     // The chips and the bar that float over the photos of a roll.
-    out property <length> floating-height: 52px;
+    // The buttons in it, with the same gap on every side.
+    out property <length> floating-height: self.button-height + 2 * self.space-4;
     out property <length> floating-max-width: 480px;
     out property <length> floating-clearance: 80px;
     out property <length> card-gap: 16px;

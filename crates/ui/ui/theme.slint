@@ -54,6 +54,13 @@ export global Theme {
     callback chosen();
     // Draws a camera in these colours.
     pure callback portrait(body: color, strap: color, clear: bool) -> image;
+    // Draws a ONE75. It has colours of its own, but no theme.
+    pure callback one75(plate: color, leather: color, stripe: color, brass: color) -> image;
+    out property <color> one75-silver: #d3d5d6;
+    out property <color> one75-black: #2d2b2a;
+    out property <color> one75-leather: #221f1e;
+    out property <color> one75-stripe: #f07f1e;
+    out property <color> one75-brass: #d9a441;
 
     out property <[Look]> looks: [
         { name: @tr("Black & orange"), body: #2b2725, strap: #ff8a1a, bar: #262220, on-bar: #ffffff, band: #e87210, on-band: #ffffff, accent: #e87210, on-accent: #ffffff, night-accent: #e87210, on-night-accent: #ffffff, brand: #b05408, night-brand: #ff9d42, soft: #ffd8b0, night-soft: #5c3714, paper: 0 },

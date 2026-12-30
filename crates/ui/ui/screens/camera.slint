@@ -36,7 +36,7 @@ component Card inherits Rectangle {
                 colorize: Theme.soft;
             }
 
-            // The same drawing as in the choice of themes.
+            // The ONE35 looks as in the choice of themes.
             Image {
                 property <Look> look: Theme.looks[root.camera.variant];
 
@@ -47,7 +47,9 @@ component Card inherits Rectangle {
                 x: round((parent.width - self.width) / 2 / 1phx) * 1phx;
                 y: round((parent.height - self.height) / 2 / 1phx) * 1phx;
                 image-fit: fill;
-                source: Theme.portrait(self.look.body, self.look.strap, self.look.clear);
+                source: root.camera.one75
+                    ? Theme.one75(root.camera.black ? Theme.one75-black : Theme.one75-silver, Theme.one75-leather, Theme.one75-stripe, Theme.one75-brass)
+                    : Theme.portrait(self.look.body, self.look.strap, self.look.clear);
             }
         }
 

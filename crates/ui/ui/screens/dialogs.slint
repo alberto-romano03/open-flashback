@@ -348,7 +348,7 @@ export component NotOwnerDialog inherits Dialog {
     }
 
     Paragraph {
-        text: @tr("Warning: do not hold the reset button down. A long press also erases the photos on the camera. After a short press they are still there, and this app can download them.");
+        text: Camera.beta ? @tr("Warning: do not hold the reset button down. That may erase the photos on the camera. A short press should keep them, but nobody has tested it with a ONE75 yet.") : @tr("Warning: do not hold the reset button down. A long press also erases the photos on the camera. After a short press they are still there, and this app can download them.");
         color: Theme.destructive;
         font-weight: 600;
     }

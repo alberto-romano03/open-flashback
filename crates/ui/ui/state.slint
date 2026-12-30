@@ -123,6 +123,8 @@ export global Camera {
     in property <[CameraCard]> cameras;
     // The camera whose details are shown.
     in-out property <int> chosen;
+    // The camera of the open transfer or self-timer is a ONE75.
+    in property <bool> beta;
     // Somebody can see the list of cameras.
     callback look(looking: bool);
     callback retry();

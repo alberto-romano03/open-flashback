@@ -215,11 +215,14 @@ impl CameraPages {
         self.self_timer.show(update);
     }
 
-    /// A camera of the list, and its line for the top of a page.
+    /// A camera of the list, and its line for the top of a page. The page that
+    /// opens for it knows whether the camera is a ONE75.
     fn camera(&self, index: i32) -> Option<(DeviceId, SharedString)> {
         let found = self.found.borrow();
         let camera = found.get(usize::try_from(index).ok()?)?;
         let window = self.window.upgrade()?;
+        let one75 = camera.state.model == Model::One75;
+        window.global::<Camera>().set_beta(one75);
         let line = texts::camera_line(&window.global(), &camera.state);
         Some((camera.device.clone(), line))
     }
@@ -233,7 +236,8 @@ impl CameraPages {
             let unload = window.global::<Unload>();
             unload.set_camera(line);
             unload.set_step(UnloadStep::Choose);
-            unload.set_delete_after(true);
+            // Not before somebody has seen it work with a real ONE75.
+            unload.set_delete_after(!window.global::<Camera>().get_beta());
             unload.set_wanted(Wanted::Jpg);
             unload.set_open(true);
         });

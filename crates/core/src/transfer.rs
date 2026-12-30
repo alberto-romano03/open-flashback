@@ -404,6 +404,8 @@ impl Run<'_> {
         let web = self.tools.web;
         self.step(Phase::Listing, Step::ReadingDetails)?;
         let info = CameraInfo::parse(&web.get(address, CAMERA_PATH)?)?;
+        // For testers with another model. The serial number is private.
+        tracing::info!(model = ?info.model_id, variant = ?info.variant_id, firmware = info.firmware_version, "the camera answers");
         let params = match web.get(address, PARAMS_PATH) {
             Ok(body) => RollParams::parse(&body).unwrap_or_default(),
             Err(error) => {
@@ -424,7 +426,16 @@ impl Run<'_> {
         let wanted = self.order.wanted;
         let mut files = Vec::new();
         if wanted.includes(MediaKind::Raw) {
-            files = list(MediaKind::Raw)?;
+            match list(MediaKind::Raw) {
+                Ok(raws) => files = raws,
+                // The official app expects this from full cameras. The JPEGs
+                // can still be fetched, and then nothing is deleted.
+                Err(TransferError::Web(error @ WebError::Status(_))) if wanted == Wanted::Both => {
+                    tracing::warn!(%error, "no list of DNGs");
+                    report.failed.push(("DNG".to_owned(), Problem::Web(error)));
+                }
+                Err(error) => return Err(error),
+            }
         }
         let jpgs = if wanted.includes(MediaKind::Jpg) {
             list(MediaKind::Jpg)
@@ -435,8 +446,8 @@ impl Run<'_> {
             Ok(jpgs) => files.extend(jpgs),
             // A camera without this folder has no JPGs.
             Err(TransferError::Web(WebError::Status(404))) => {}
-            // Nothing else was asked for.
-            Err(error) if wanted == Wanted::Jpg => return Err(error),
+            // There is nothing else to fetch.
+            Err(error) if wanted == Wanted::Jpg || !report.failed.is_empty() => return Err(error),
             Err(error) => {
                 tracing::warn!(%error, "no list of JPEGs");
                 let problem = Problem::from(&error);

@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { Shell, Unload, UnloadStep, Wanted } from "../state.slint";
+import { Camera, Shell, Unload, UnloadStep, Wanted } from "../state.slint";
 import { ButtonKind, IconButton, Pressable, PillButton } from "../widgets/button.slint";
 import { Chip } from "../widgets/chip.slint";
 import { Switch, TextField } from "../widgets/field.slint";
@@ -389,6 +389,14 @@ component Form inherits VerticalLayout {
             font-size: Theme.size-label;
             wrap: word-wrap;
         }
+    }
+
+    if Camera.beta: Text {
+        text: @tr("Nobody has tested a transfer from a ONE75 yet. Leave the switch below off until you have checked that all photos arrived.");
+        color: Theme.brand;
+        font-size: Theme.size-label;
+        font-weight: 600;
+        wrap: word-wrap;
     }
 
     Switch {

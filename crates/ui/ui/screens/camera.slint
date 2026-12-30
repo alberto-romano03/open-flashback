@@ -70,6 +70,14 @@ component Card inherits Rectangle {
                     color: Theme.text-secondary;
                     font-size: Theme.size-body;
                 }
+
+                if root.camera.one75: Text {
+                    text: @tr("Beta: not tested with a real ONE75 yet");
+                    color: Theme.brand;
+                    font-size: Theme.size-label;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
             }
 
             IconButton {

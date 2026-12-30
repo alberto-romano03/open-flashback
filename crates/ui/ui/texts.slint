@@ -168,6 +168,8 @@ export global Texts {
     public pure function serial-number() -> string { @tr("Serial number") }
     public pure function model() -> string { @tr("Model") }
     public pure function firmware() -> string { @tr("Firmware") }
+    public pure function shots-left() -> string { @tr("Shots left") }
+    public pure function shots-of(left: int, length: int) -> string { @tr("{} of {}", left, length) }
     public pure function battery() -> string { @tr("Battery") }
     public pure function charging() -> string { @tr("Charging") }
     public pure function shutter() -> string { @tr("Shutter") }

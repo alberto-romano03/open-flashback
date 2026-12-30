@@ -25,8 +25,10 @@ use crate::{
     Unload, UnloadStep, Wanted,
 };
 
-/// The app knows the looks of the variants 0 to 7.
+/// The app knows the looks of the variants 0 to 7 of the ONE35 V2.
 const LAST_VARIANT: u16 = 7;
+/// The ONE75 with black plates. All others have silver ones.
+const BLACK_ONE75: u16 = 1;
 const LAB: i32 = 1;
 
 pub(crate) struct CameraPages {
@@ -456,10 +458,12 @@ fn card(texts: &Texts, camera: &NearbyCamera) -> CameraCard {
     let state = &camera.state;
     let name = match state.model {
         Model::One35V2 => "Flashback ONE35 V2",
-        Model::One35 | Model::Other(_) => "Flashback ONE35",
+        Model::One75 => "Flashback ONE75",
+        Model::One35 => "Flashback ONE35",
+        Model::Other(_) => "Flashback camera",
     };
     let field = |label, value| InfoField { label, value };
-    let fields = vec![
+    let mut fields = vec![
         field(texts.invoke_serial_number(), format!("{}", state.serial)),
         field(texts.invoke_model(), name.into()),
         field(texts.invoke_firmware(), format!("{}", state.firmware)),
@@ -477,10 +481,16 @@ fn card(texts: &Texts, camera: &NearbyCamera) -> CameraCard {
         ),
         field(texts.invoke_signal(), format!("{} dBm", camera.signal)),
     ];
+    if let Some(length) = state.roll_length {
+        let shots = texts.invoke_shots_of(state.shots_remaining.into(), length.into());
+        fields.insert(3, field(texts.invoke_shots_left(), shots));
+    }
     CameraCard {
         name: name.into(),
         serial: texts::serial(state),
         variant: state.variant.min(LAST_VARIANT).into(),
+        one75: state.model == Model::One75,
+        black: state.variant == BLACK_ONE75,
         battery: state.battery_percent.into(),
         charging: state.charging,
         shots: state.shots_remaining.into(),

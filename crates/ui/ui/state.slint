@@ -74,8 +74,12 @@ export struct InfoField {
 export struct CameraCard {
     name: string,
     serial: string,
-    // Which picture to show, 0 to 7.
+    // Which picture of the ONE35 V2 to show, 0 to 7.
     variant: int,
+    // This model has a picture of its own, silver or black. Nobody has tested
+    // the app with a real one yet.
+    one75: bool,
+    black: bool,
     battery: int,
     charging: bool,
     shots: int,

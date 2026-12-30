@@ -15,10 +15,11 @@ use std::time::Duration;
 use flashback_adapters::fake::{Behaviour, FakeFile, FakeTokens};
 use flashback_core::app::{App, Command, Event, Nearby, Outcome, TransferOutcome};
 use flashback_core::messages::{Notice, Problem, Task};
+use flashback_core::protocol::advert::Model;
 use flashback_core::protocol::gatt::{WifiFailure, WifiMode};
 use flashback_core::token::OwnerToken;
 use flashback_core::transfer::{Order, Phase, Report, Update, Wanted};
-use flashback_ports::camera::{BluetoothError, WifiError};
+use flashback_ports::camera::{BluetoothError, WebError, WifiError};
 use flashback_ports::clock::Clock as _;
 use flashback_ports::library::{RollFolder, RollId, RollStore as _};
 use flashback_ports::owner::{TokenError, TokenStore};
@@ -644,6 +645,72 @@ fn nothing_is_deleted_if_the_jpgs_are_unknown() {
     );
     assert!(report.kept_all);
     assert_eq!(running.setup.camera.files().len(), 6);
+}
+
+#[test]
+fn without_a_list_of_dngs_the_jpgs_still_arrive() {
+    let running = start();
+    let camera = &running.setup.camera;
+    camera.change(|camera| camera.raw_folder_status = 500);
+    let order = |wanted| Order {
+        wanted,
+        delete_after: true,
+        ..running.order(WifiMode::Station)
+    };
+    let report = running.done(order(Wanted::Both));
+    assert_eq!((report.downloaded, report.deleted), (3, 0));
+    let unknown = Problem::Web(WebError::Status(500));
+    assert_eq!(report.failed, [("DNG".to_owned(), unknown.clone())]);
+    assert!(report.kept_all);
+
+    let report = running.done(order(Wanted::Jpg));
+    assert_eq!((report.skipped, report.deleted), (3, 0));
+    assert!(report.kept_all);
+    assert_eq!(running.failure(order(Wanted::Raw)), unknown);
+    // Neither list: that is a failure and not an empty camera.
+    camera.change(|camera| camera.jpg_folder_status = 500);
+    assert_eq!(running.failure(order(Wanted::Both)), unknown);
+    assert_eq!(camera.files().len(), 6);
+}
+
+#[test]
+fn a_one75_with_a_long_roll_works_like_a_v2() {
+    let running = start();
+    let camera = &running.setup.camera;
+    camera.change(|camera| {
+        camera.model = 373;
+        camera.variant = 1;
+        camera.firmware = (9, 9);
+        camera.roll_length = 54;
+        camera.raw = (1..=54).map(raw_file).collect();
+        camera.jpg = (1..=54).map(jpg_file).collect();
+    });
+    let shots_left = |shots: u16| {
+        running.app.send(Command::LookForCameras(true));
+        running.wait(|event| match event {
+            Event::Nearby(Nearby::Looking(cameras)) => cameras
+                .first()
+                .is_some_and(|camera| {
+                    let state = &camera.state;
+                    assert_eq!((state.model, state.variant), (Model::One75, 1));
+                    assert_eq!(state.roll_length, Some(54));
+                    state.shots_remaining == shots
+                })
+                .then_some(()),
+            _ => None,
+        });
+        running.app.send(Command::LookForCameras(false));
+    };
+    shots_left(0);
+    let order = Order {
+        wanted: Wanted::Jpg,
+        delete_after: true,
+        ..running.order(WifiMode::Station)
+    };
+    let report = running.done(order);
+    assert_eq!((report.downloaded, report.failed.len()), (54, 0));
+    assert!(camera.files().is_empty());
+    shots_left(54);
 }
 
 #[test]

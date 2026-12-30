@@ -39,6 +39,14 @@ pub struct FakeFile {
 /// How the camera behaves. Tests change it while it runs.
 #[derive(Debug, Clone)]
 pub struct Behaviour {
+    /// 310 for a ONE35 V2, 373 for a ONE75.
+    pub model: u16,
+    /// The colour of its body.
+    pub variant: u16,
+    /// Minor version and patch.
+    pub firmware: (u8, u8),
+    /// Shots on a new roll.
+    pub roll_length: u16,
     pub bluetooth: Option<BluetoothError>,
     /// `None` accepts any token, and the first one becomes the owner.
     pub owner: Option<[u8; 16]>,
@@ -55,6 +63,8 @@ pub struct Behaviour {
     pub jpg: Vec<FakeFile>,
     /// Body of `/params`; `None` answers with an error.
     pub params: Option<String>,
+    /// Status of the reply when the folder of the DNGs is listed.
+    pub raw_folder_status: u16,
     /// Status of the reply when the JPG folder is listed.
     pub jpg_folder_status: u16,
     /// Leave the sizes out of listings.
@@ -76,6 +86,10 @@ pub struct Behaviour {
 impl Default for Behaviour {
     fn default() -> Self {
         Self {
+            model: 310,
+            variant: 5,
+            firmware: (9, 6),
+            roll_length: 27,
             bluetooth: None,
             owner: None,
             wifi_password: None,
@@ -87,6 +101,7 @@ impl Default for Behaviour {
             params: Some(
                 r##"{"film_type_id":7,"film_type_name":"#flashbackgold","length":27}"##.to_owned(),
             ),
+            raw_folder_status: 200,
             jpg_folder_status: 200,
             hide_sizes: false,
             cut_off: Vec::new(),
@@ -221,19 +236,22 @@ impl FakeCamera {
     }
 
     fn advertisement(&self) -> Vec<u8> {
-        let (shots, wound) = {
-            let mut state = lock(&self.state);
-            state.wind();
-            (state.taken, state.behaviour.wound)
-        };
+        let mut state = lock(&self.state);
+        state.wind();
+        let camera = &state.behaviour;
         let mut data = Vec::new();
-        data.extend_from_slice(&310_u16.to_le_bytes());
+        data.extend_from_slice(&camera.model.to_le_bytes());
         data.extend_from_slice(&SERIAL.to_le_bytes());
-        data.extend_from_slice(&5_u16.to_le_bytes());
+        data.extend_from_slice(&camera.variant.to_le_bytes());
         data.extend_from_slice(&7_u32.to_le_bytes());
-        let left = u16::try_from(27_usize.saturating_sub(shots)).unwrap_or_default();
+        let taken = u16::try_from(state.taken).unwrap_or(u16::MAX);
+        let left = camera.roll_length.saturating_sub(taken);
         data.extend_from_slice(&left.to_le_bytes());
-        data.extend_from_slice(&[87, u8::from(wound) << 3, 0, 0, 9, 6]);
+        let (minor, patch) = camera.firmware;
+        data.extend_from_slice(&[87, u8::from(camera.wound) << 3, 0, 0, minor, patch]);
+        if camera.firmware >= (9, 9) {
+            data.extend_from_slice(&camera.roll_length.to_le_bytes());
+        }
         data
     }
 }
@@ -459,8 +477,10 @@ fn answer(state: &mut State, method: &str, path: &str) -> Reply {
     let behaviour = &mut state.behaviour;
     match (method, path) {
         ("GET", "/camera") => {
+            let (model, variant) = (behaviour.model, behaviour.variant);
+            let (minor, patch) = behaviour.firmware;
             let body = format!(
-                r#"{{"modelId":310,"variantId":5,"serialNumber":"{SERIAL}","firmwareVersion":"0.9.6"}}"#
+                r#"{{"modelId":{model},"variantId":{variant},"serialNumber":"{SERIAL}","firmwareVersion":"0.{minor}.{patch}"}}"#
             );
             return Reply::new(200, body);
         }
@@ -469,6 +489,9 @@ fn answer(state: &mut State, method: &str, path: &str) -> Reply {
                 Some(body) => Reply::new(200, body.as_bytes()),
                 None => Reply::new(500, ""),
             };
+        }
+        ("GET", "/files/") if behaviour.raw_folder_status != 200 => {
+            return Reply::new(behaviour.raw_folder_status, "");
         }
         ("GET", "/files/") => return Reply::new(200, listing(behaviour, &behaviour.raw, true)),
         ("GET", JPG) if behaviour.jpg_folder_status != 200 => {

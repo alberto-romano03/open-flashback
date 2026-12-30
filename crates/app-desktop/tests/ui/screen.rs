@@ -745,6 +745,36 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     assert_eq!(unload.get_picked(), -1);
 }
 
+#[test]
+fn a_one75_is_a_beta_and_keeps_its_photos() {
+    let setup = setup();
+    setup.camera.change(|camera| {
+        camera.model = 373;
+        camera.variant = 1;
+        camera.firmware = (9, 9);
+    });
+    let screen = open(&setup);
+    let camera = screen.0.global::<Camera>();
+    let unload = screen.0.global::<Unload>();
+    let card = || camera.get_cameras().row_data(0);
+    screen.until("the camera", |_| card().is_some());
+    let shown = card().unwrap();
+    assert_eq!(shown.name, "Flashback ONE75");
+    assert!(shown.one75 && shown.black && shown.self_timer);
+    let fields: Vec<_> = shown.fields.iter().map(|field| field.value).collect();
+    assert!(fields.iter().any(|value| value == "27 of 27"), "{fields:?}");
+    camera.invoke_unload(0);
+    assert!(camera.get_beta() && unload.get_open());
+    assert!(!unload.get_delete_after(), "only if the user wants it");
+    screen.press(Key::Escape);
+
+    // The other model is as it was.
+    setup.camera.change(|camera| camera.model = 310);
+    screen.until("the ONE35 V2", |_| card().is_some_and(|card| !card.one75));
+    camera.invoke_unload(0);
+    assert!(!camera.get_beta() && unload.get_delete_after());
+}
+
 /// The self-timer page of the only camera.
 fn open_self_timer(screen: &Screen) {
     let camera = screen.0.global::<Camera>();

@@ -1,4 +1,7 @@
-//! Lets people try the app without a camera: `--fake-camera`.
+//! Lets people try the app without a camera: `--fake-camera`, or
+//! `--fake-camera=one75` for the ONE75. `--fake-camera=one75-black` is the
+//! other colour. A phone takes no arguments, so there the name can be given
+//! while building, as `OPENFLASHBACK_FAKE_CAMERA`.
 //!
 //! The camera belongs to the first key it sees. After a new key was made on
 //! the Settings page it refuses, like a real one, until the app starts again.
@@ -20,7 +23,14 @@ const PHOTOS: u8 = 6;
 const RAW_SIZE: usize = 4 * 1024 * 1024;
 
 pub fn wanted() -> bool {
-    std::env::args().any(|argument| argument == "--fake-camera")
+    std::env::args().any(|argument| argument.starts_with("--fake-camera"))
+}
+
+/// The name of another model than the ONE35 V2.
+fn model() -> Option<String> {
+    std::env::args()
+        .find_map(|argument| argument.strip_prefix("--fake-camera=").map(str::to_owned))
+        .or_else(|| option_env!("OPENFLASHBACK_FAKE_CAMERA").map(str::to_owned))
 }
 
 pub fn camera_services(clock: Arc<dyn Clock>) -> io::Result<CameraServices> {
@@ -29,6 +39,11 @@ pub fn camera_services(clock: Arc<dyn Clock>) -> io::Result<CameraServices> {
         rewound_after: Some(Duration::from_secs(5)),
         ..Behaviour::default()
     };
+    if let Some(name) = model().filter(|name| name.starts_with("one75")) {
+        behaviour.model = 373;
+        behaviour.variant = u16::from(name.ends_with("black"));
+        behaviour.firmware = (9, 9);
+    }
     for number in 1..=PHOTOS {
         let mut raw = vec![number; RAW_SIZE];
         raw[..4].copy_from_slice(b"II*\0");

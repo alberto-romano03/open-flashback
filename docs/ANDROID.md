@@ -47,7 +47,7 @@ own, and touches neither your camera nor your photos.
 - The Back button of the phone closes what is open, then returns to the first page, then leaves the app. The app stays open in the
   background, so a transfer goes on.
 - Photos in `Documents/OpenFlashback` stay when the app is uninstalled. Android does not let the app see them after it is installed
-  again, because they belong to the first installation.
+  again or after its data is cleared in the settings of the phone. An update keeps them.
 - Two fingers zoom in an open photo.
 - The app can save only in `Documents` and `Download` on the phone itself, not on a memory card or in a cloud. Android 11 and later
   allow no more without access to all files, which the app does not ask for.

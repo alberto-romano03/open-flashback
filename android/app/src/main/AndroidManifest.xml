@@ -81,6 +81,10 @@
             android:enabled="@bool/documents_are_free"
             android:exported="true"
             android:targetActivity=".MainActivity">
+            <!-- Android looks for this where the icon leads, not in the target. -->
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="openflashback_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

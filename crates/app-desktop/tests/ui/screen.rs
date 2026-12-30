@@ -320,7 +320,7 @@ fn discarding_asks_first() {
     let screen = open(&setup);
     screen.control(LAB);
     screen.settle();
-    let discard = || screen.click(90.0, 353.0);
+    let discard = || screen.click(150.0, 353.0);
     discard();
     assert!(dialog(&screen) == DialogKind::DiscardRoll);
     // Cancel has the focus.

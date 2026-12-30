@@ -1,5 +1,63 @@
 import { Theme } from "../theme.slint";
 
+// The strap has the colour of the camera's, and is seen through a gap in the
+// picture.
+component Cassette inherits Rectangle {
+    width: 62px;
+    height: 104px;
+
+    Rectangle {
+        x: 5px;
+        width: 52px;
+        height: 50px;
+        background: Theme.look.strap;
+    }
+
+    Image {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        source: @image-url("../../assets/images/cassette.svg");
+    }
+}
+
+// A film with nothing to see on it yet, and its cassette. The colour around it
+// shows through the holes.
+export component UndevelopedFilm inherits Rectangle {
+    in property <length> margin;
+
+    clip: true;
+    accessible-role: none;
+
+    Rectangle {
+        x: root.margin + 56px;
+        width: parent.width - self.x;
+        height: 74px;
+        background: Theme.dark;
+        clip: true;
+
+        Image {
+            x: 0;
+            width: 76px;
+            height: 74px;
+            source: @image-url("../../assets/images/film-holes.svg");
+            colorize: root.background;
+        }
+
+        Rectangle {
+            x: 10px;
+            width: 68px;
+            height: 46px;
+            border-radius: 2.5px;
+            background: Theme.latent;
+        }
+    }
+
+    Cassette {
+        x: root.margin;
+    }
+}
+
 // A film that rolls out of its cassette. Only a few plain shapes move, because
 // the computer or the phone is busy with the photos meanwhile.
 export component RollingFilm inherits Rectangle {
@@ -70,20 +128,7 @@ export component RollingFilm inherits Rectangle {
         }
     }
 
-    // The strap has the colour of the camera's, and is seen through a gap in
-    // the picture of the cassette.
-    Rectangle {
-        x: 19px;
-        width: 52px;
-        height: 50px;
-        background: Theme.look.strap;
-    }
-
-    Image {
-        accessible-role: none;
+    Cassette {
         x: 14px;
-        width: 62px;
-        height: 104px;
-        source: @image-url("../../assets/images/cassette.svg");
     }
 }

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2026-12-30 12:32+0000\n"
+"POT-Creation-Date: 2026-12-30 12:35+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -89,8 +89,8 @@ msgstr ""
 msgid "{} and all its photos ({}) will be moved to the Recycle Bin."
 msgstr ""
 
-#: ui/screens/dialogs.slint:95 ui/widgets/roll_cards.slint:60
-#: ui/screens/dialogs.slint:95 ui/widgets/roll_cards.slint:60
+#: ui/screens/dialogs.slint:95 ui/widgets/roll_cards.slint:77
+#: ui/screens/dialogs.slint:95 ui/widgets/roll_cards.slint:77
 msgid "Delete"
 msgstr ""
 
@@ -493,7 +493,7 @@ msgstr ""
 msgid "Photo {}"
 msgstr ""
 
-#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:279
+#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:237
 msgid "Export"
 msgstr ""
 
@@ -1897,21 +1897,21 @@ msgstr ""
 msgid "RAW"
 msgstr ""
 
-#: ui/widgets/roll_cards.slint:134
+#: ui/widgets/roll_cards.slint:92
 msgid "{n} hour left"
 msgid_plural "{n} hours left"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/widgets/roll_cards.slint:140
+#: ui/widgets/roll_cards.slint:99
 msgid "Develop"
 msgstr ""
 
-#: ui/widgets/roll_cards.slint:149
+#: ui/widgets/roll_cards.slint:108
 msgid "Open folder"
 msgstr ""
 
-#: ui/widgets/roll_cards.slint:242
+#: ui/widgets/roll_cards.slint:200
 msgid "Rename"
 msgstr ""
 

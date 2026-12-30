@@ -3,102 +3,16 @@ import { Texts } from "../texts.slint";
 import { DialogKind, Library, RollCard, Shell, Tile } from "../state.slint";
 import { ButtonKind, IconButton, PillButton, Pressable } from "button.slint";
 import { Chip } from "chip.slint";
+import { ProgressBar } from "feedback.slint";
+import { UndevelopedFilm } from "film.slint";
 import { PhotoTile } from "photo_tile.slint";
 
-component RoundIcon inherits Rectangle {
-    in property <image> icon;
-    in property <color> fill;
-    in property <color> ink;
-
-    width: 44px;
-    height: 44px;
-    border-radius: 22px;
-    background: root.fill;
-
-    Image {
-        accessible-role: none;
-        source: root.icon;
-        width: 21px;
-        height: 21px;
-        colorize: root.ink;
-    }
-}
-
-component CardText inherits VerticalLayout {
-    in property <string> title;
-    in property <string> details;
-
-    horizontal-stretch: 1;
-    alignment: center;
-    spacing: 2px;
-
-    Text {
-        text: root.title;
-        color: Theme.text;
-        font-size: 16px;
-        font-weight: 600;
-        overflow: elide;
-    }
-
-    Text {
-        text: root.details;
-        color: Theme.text-secondary;
-        font-size: 13px;
-        overflow: elide;
-    }
-}
-
-// Deleting is always in the left corner of a card, away from the main button in
-// the right one.
-component Actions inherits HorizontalLayout {
-    callback delete();
-
-    height: Theme.button-height;
-    spacing: Theme.space-12;
-
-    PillButton {
-        text: @tr("Delete");
-        icon: @image-url("../../assets/icons/trash.svg");
-        kind: ButtonKind.destructive;
-        clicked => {
-            root.delete();
-        }
-    }
-
-    Rectangle {
-        horizontal-stretch: 1;
-    }
-
-    @children
-}
-
-component Header inherits HorizontalLayout {
-    in property <RollCard> roll;
-    in property <image> icon;
-    in property <color> fill;
-    in property <color> ink;
-    in property <string> details;
-
-    height: 44px;
-    spacing: Theme.space-12;
-
-    RoundIcon {
-        icon: root.icon;
-        fill: root.fill;
-        ink: root.ink;
-    }
-
-    CardText {
-        title: root.roll.title;
-        details: root.details;
-    }
-
-    @children
-}
-
-// A roll that waits to be developed.
+// A roll that waits to be developed: its film beside its name. Gold means that
+// it still has to wait.
 export component LabCard inherits Rectangle {
     in property <RollCard> roll;
+    property <bool> waiting: root.roll.hours-left > 0;
+    property <length> film: 106px;
 
     height: Theme.lab-card;
     border-radius: Theme.radius-card;
@@ -106,37 +20,82 @@ export component LabCard inherits Rectangle {
     border-width: 1px;
     border-color: Theme.border;
 
+    UndevelopedFilm {
+        x: 0;
+        width: root.film;
+        border-top-left-radius: root.border-radius;
+        border-bottom-left-radius: root.border-radius;
+        background: root.waiting ? Theme.gold : Theme.soft;
+        margin: Theme.space-12;
+    }
+
     VerticalLayout {
-        padding: Theme.space-16;
-        spacing: Theme.space-16;
+        x: root.film;
+        width: parent.width - self.x;
+        padding-top: Theme.space-12;
+        padding-bottom: Theme.space-12;
+        padding-right: Theme.space-12;
         alignment: space-between;
 
-        Header {
-            roll: root.roll;
-            // An hourglass only if there is something to wait for.
-            icon: root.roll.hours-left > 0 ? @image-url("../../assets/icons/hourglass.svg") : @image-url("../../assets/icons/film.svg");
-            fill: Theme.gold;
-            ink: Theme.gold-ink;
-            details: Texts.roll-details(root.roll.photos, root.roll.can-develop, root.roll.film);
-        }
+        VerticalLayout {
+            padding-left: Theme.space-16;
 
-        Actions {
-            delete => {
-                Shell.dialog-roll = root.roll;
-                Shell.dialog = DialogKind.discard-roll;
+            Text {
+                text: root.roll.title;
+                color: Theme.text;
+                font-family: Theme.font-display;
+                font-size: Theme.size-title;
+                font-weight: 700;
+                overflow: elide;
             }
 
-            // A roll that waits a day.
-            if root.roll.hours-left > 0: VerticalLayout {
+            Text {
+                text: Texts.roll-details(root.roll.photos, root.roll.can-develop, root.roll.film);
+                color: Theme.text-secondary;
+                font-size: 13px;
+                overflow: elide;
+            }
+
+            if root.waiting: VerticalLayout {
+                padding-top: Theme.space-8;
+
+                ProgressBar {
+                    // Every roll waits a day.
+                    value: 1 - root.roll.hours-left / 24;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            height: Theme.button-height;
+            padding-left: Theme.space-4;
+
+            // In the left corner, away from the main button in the right one.
+            IconButton {
+                icon: @image-url("../../assets/icons/trash.svg");
+                ink: Theme.destructive;
+                label: @tr("Delete");
+                clicked => {
+                    Shell.dialog-roll = root.roll;
+                    Shell.dialog = DialogKind.discard-roll;
+                }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+
+            if root.waiting: VerticalLayout {
                 alignment: center;
 
                 Chip {
                     text: @tr("{n} hour left" | "{n} hours left" % root.roll.hours-left);
                     icon: @image-url("../../assets/icons/hourglass.svg");
+                    fill: Theme.gold;
                 }
             }
 
-            if root.roll.can-develop && root.roll.hours-left == 0: PillButton {
+            if root.roll.can-develop && !root.waiting: PillButton {
                 text: @tr("Develop");
                 icon: @image-url("../../assets/icons/lab.svg");
                 clicked => {
@@ -145,9 +104,8 @@ export component LabCard inherits Rectangle {
             }
 
             // Nothing to develop, but the DNGs are there.
-            if !root.roll.can-develop && root.roll.hours-left == 0: PillButton {
+            if !root.roll.can-develop && !root.waiting: PillButton {
                 text: @tr("Open folder");
-                icon: @image-url("../../assets/icons/folder.svg");
                 kind: ButtonKind.soft;
                 clicked => {
                     Library.show-folder(root.roll.id);

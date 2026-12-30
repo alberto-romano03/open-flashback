@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { FilmCard, Picker, TileState } from "../state.slint";
+import { Editor, FilmCard, FilterForm, Picker, Shell, TileState } from "../state.slint";
 import { ButtonKind, IconButton, PillButton } from "../widgets/button.slint";
 import { PhotoTile } from "../widgets/photo_tile.slint";
 import { Texts } from "../texts.slint";
@@ -12,6 +12,17 @@ export component FilmPicker inherits Rectangle {
     property <FilmCard> chosen: Picker.films[Picker.current];
     property <bool> missing: self.chosen.samples[self.chosen.index].state == TileState.missing;
 
+    // What the user should know about the film in the middle.
+    function advice() -> string {
+        if (root.missing) {
+            return root.chosen.own ? @tr("{} cannot be used: a filter is a PNG picture of 512 × 512 pixels.", root.chosen.file) : Texts.filter-missing(root.chosen.label, root.chosen.file);
+        }
+        if (root.chosen.description != "") {
+            return root.chosen.description;
+        }
+        return @tr("Compare the films with the arrows, or by swiping.");
+    }
+
     background: Theme.background;
     accessible-role: main;
     accessible-label: @tr("Choose a film");
@@ -23,11 +34,29 @@ export component FilmPicker inherits Rectangle {
         Picker.resized(self.card);
     }
 
+    // A dialog or the editor had the keys.
+    property <bool> on-top: !Shell.modal && !Editor.open;
+    changed on-top => {
+        if (root.on-top) {
+            keys.focus();
+        }
+    }
+
+    // Filters appear while the user puts them into the folder.
+    Timer {
+        interval: 2s;
+        running: root.on-top && !Shell.hidden;
+        triggered => {
+            Picker.refresh();
+        }
+    }
+
     function select(index: int) {
         Picker.current = max(0, min(Picker.films.length - 1, index));
     }
 
     keys := FocusScope {
+        enabled: root.on-top;
         key-pressed(event) => {
             if (event.text == Key.RightArrow) {
                 root.select(Picker.current + 1);
@@ -53,6 +82,17 @@ export component FilmPicker inherits Rectangle {
                 back => {
                     Picker.close();
                 }
+
+                add := PillButton {
+                    property <bool> roomy: root.width >= 480px;
+                    text: self.roomy ? @tr("Add new filter") : @tr("Add");
+                    label: @tr("Add new filter");
+                    icon: @image-url("../../assets/icons/plus.svg");
+                    kind: ButtonKind.outline;
+                    clicked => {
+                        FilterForm.add();
+                    }
+                }
             }
 
             HorizontalLayout {
@@ -60,7 +100,7 @@ export component FilmPicker inherits Rectangle {
                 padding-right: Theme.page-margin;
 
                 Text {
-                    text: root.missing ? Texts.filter-missing(root.chosen.label, root.chosen.file) : @tr("Compare the films with the arrows, or by swiping.");
+                    text: root.advice();
                     color: Theme.text-secondary;
                     font-size: Theme.size-body;
                     horizontal-alignment: center;
@@ -77,7 +117,9 @@ export component FilmPicker inherits Rectangle {
                     handle-swipe-right: true;
                     swiped => {
                         let moved = self.current-position.x - self.pressed-position.x;
-                        root.select(Picker.current + (moved < -40px ? 1 : moved > 40px ? -1 : 0));
+                        // A long way can pass more than one film.
+                        let films = max(1, round(abs(moved) / (root.card + Theme.space-16)));
+                        root.select(Picker.current + (moved < -40px ? films : moved > 40px ? -films : 0));
                     }
 
                     for film[index] in Picker.films: Rectangle {
@@ -89,7 +131,7 @@ export component FilmPicker inherits Rectangle {
                         accessible-label: film.label;
                         accessible-item-selectable: true;
                         accessible-item-selected: index == Picker.current;
-                        animate x { duration: swipe.swiping ? 0ms : Theme.normal; easing: ease-out; }
+                        animate x { duration: swipe.swiping ? 0ms : Theme.glide; easing: ease-out-quart; }
 
                         PhotoTile {
                             width: 100%;
@@ -120,12 +162,14 @@ export component FilmPicker inherits Rectangle {
                                     font-family: Theme.font-display;
                                     font-size: Theme.size-title;
                                     font-weight: 700;
+                                    overflow: elide;
                                 }
 
-                                if film.samples[film.index].state == TileState.missing || film.built-in: Text {
-                                    text: film.built-in ? @tr("Comes with the app") : @tr("Filter missing");
+                                if film.samples[film.index].state == TileState.missing || film.built-in || film.own: Text {
+                                    text: film.built-in ? @tr("Comes with the app") : film.own ? (film.samples[film.index].state == TileState.missing ? @tr("Not a filter") : film.author != "" ? @tr("By {}", film.author) : @tr("Your filter")) : @tr("Filter missing");
                                     color: Theme.on-dark;
                                     font-size: Theme.size-label;
+                                    overflow: elide;
                                 }
                             }
                         }
@@ -144,6 +188,37 @@ export component FilmPicker inherits Rectangle {
                                 width: 18px;
                                 height: 18px;
                                 colorize: Theme.on-accent;
+                            }
+                        }
+
+                        if index == Picker.current && film.own: HorizontalLayout {
+                            x: Theme.space-8;
+                            y: Theme.space-8;
+                            width: self.preferred-width;
+                            height: self.preferred-height;
+                            spacing: Theme.space-8;
+
+                            IconButton {
+                                icon: @image-url("../../assets/icons/pencil.svg");
+                                ink: Theme.text;
+                                fill: Theme.surface;
+                                hover-fill: Theme.surface-cream;
+                                label: @tr("Edit filter");
+                                enabled: !root.missing;
+                                clicked => {
+                                    FilterForm.edit(index);
+                                }
+                            }
+
+                            IconButton {
+                                icon: @image-url("../../assets/icons/trash.svg");
+                                ink: Theme.destructive;
+                                fill: Theme.surface;
+                                hover-fill: Theme.surface-cream;
+                                label: @tr("Remove filter");
+                                clicked => {
+                                    FilterForm.ask-to-remove(index);
+                                }
                             }
                         }
 
@@ -204,6 +279,7 @@ export component FilmPicker inherits Rectangle {
                             color: Theme.text;
                             font-size: 16px;
                             font-weight: 600;
+                            overflow: elide;
                         }
                     }
 

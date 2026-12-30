@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From Android 12 on the system has a start screen of its own. -->
+    <style name="OpenFlashback" parent="OpenFlashbackBase">
+        <item name="android:windowSplashScreenBackground">@color/background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/start_sun</item>
+    </style>
+</resources>

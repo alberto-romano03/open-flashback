@@ -7,7 +7,7 @@ mod headless;
 mod setup;
 
 use flashback_ports::settings::Settings;
-use flashback_ui::Theme;
+use flashback_ui::{Reveal, Theme};
 use headless::Screen;
 use setup::setup;
 use slint::{Color, ComponentHandle as _, Model as _};
@@ -81,6 +81,8 @@ fn text_is_readable_in_every_theme() {
                     theme.get_destructive_fill(),
                 ),
                 ("message bar", theme.get_surface(), theme.get_text()),
+                ("surface on brand", theme.get_surface(), theme.get_brand()),
+                ("name of a roll", theme.get_on_dark(), theme.get_roll_band()),
                 ("on-dark", theme.get_on_dark(), theme.get_dark()),
             ];
             for (name, one, other) in pairs {
@@ -107,12 +109,23 @@ fn the_choice_is_remembered() {
     let theme = screen.0.global::<Theme>();
     assert_eq!((theme.get_camera(), theme.get_night()), (3, false));
     screen.settle();
-    // The moon in the title bar.
-    screen.click(279.0, 24.0);
-    assert!(theme.get_night());
-    // The last camera on the Settings page.
     screen.control("4");
     screen.settle();
+    let reveal = screen.0.global::<Reveal>();
+    let paper = |x: usize, y: usize| screen.draw().as_slice()[y * 440 + x];
+    let (day, corner) = (paper(5, 60), paper(435, 60));
+    // As the switch at the end of the page does.
+    reveal.invoke_switch_night(400.0, 100.0);
+    assert!(theme.get_night() && reveal.get_running());
+    assert_eq!(paper(5, 60), day, "the old colours are still there");
+    let mut spread = false;
+    screen.until("the new colours", |_| {
+        spread |= paper(435, 60) != corner && paper(5, 60) == day;
+        !reveal.get_running()
+    });
+    assert!(spread, "they come from the switch");
+    assert_ne!(paper(5, 60), day);
+    // The last camera of the page.
     theme.set_camera(7);
     theme.invoke_chosen();
     let wanted = Settings {

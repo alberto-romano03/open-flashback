@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sun of the logo. Android draws it in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <group
+        android:translateX="-32"
+        android:translateY="-32">
+        <path
+            android:fillColor="#ffffff"
+            android:pathData="M128 44L145.39 63.09L170 55.25L175.52 80.48L200.75 86L192.91 110.61L212 128L192.91 145.39L200.75 170L175.52 175.52L170 200.75L145.39 192.91L128 212L110.61 192.91L86 200.75L80.48 175.52L55.25 170L63.09 145.39L44 128L63.09 110.61L55.25 86L80.48 80.48L86 55.25L110.61 63.09z" />
+    </group>
+</vector>

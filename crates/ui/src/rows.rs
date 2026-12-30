@@ -96,12 +96,16 @@ impl CardRows {
             title: (&roll.title).into(),
             name: roll.name.as_deref().unwrap_or_default().into(),
             default_title: (&roll.default_title).into(),
-            film: roll.film.as_deref().unwrap_or_default().into(),
+            film: roll
+                .developed_with
+                .as_ref()
+                .or(roll.film.as_ref())
+                .map(Into::into)
+                .unwrap_or_default(),
             date: texts::date(roll.date),
             photos: as_int(roll.photos),
             can_develop: roll.can_develop,
             hours_left: roll.hours_left.unwrap_or_default().into(),
-            more: as_int(roll.photos.saturating_sub(roll.previews.len())),
             previews,
         }
     }

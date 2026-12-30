@@ -119,7 +119,7 @@ export component SelfTimerPage inherits Rectangle {
                         Text {
                             property <bool> failed: root.idle && SelfTimer.problem != "";
 
-                            text: root.counting || root.firing ? @tr("Hold still until the photo is taken.") : root.taken ? @tr("Wind the camera for the next one.") : self.failed ? SelfTimer.problem : SelfTimer.state == SelfTimerCamera.ready ? @tr("Put the camera in place, then start the countdown.") : SelfTimer.state == SelfTimerCamera.not-wound ? @tr("The countdown can start when the shutter is wound.") : SelfTimer.state == SelfTimerCamera.no-shots ? @tr("The roll in the camera is full.") : @tr("Keep it near this PC and switched on.");
+                            text: root.counting || root.firing ? @tr("Hold still until the photo is taken.") : root.taken ? @tr("Wind the camera for the next one.") : self.failed ? SelfTimer.problem : SelfTimer.state == SelfTimerCamera.ready ? @tr("Put the camera in place, then start the countdown.") : SelfTimer.state == SelfTimerCamera.not-wound ? @tr("The countdown can start when the shutter is wound.") : SelfTimer.state == SelfTimerCamera.no-shots ? @tr("The roll in the camera is full.") : (Theme.mobile ? @tr("Keep it near this phone and switched on.") : @tr("Keep it near this PC and switched on."));
                             // Two lines, so that nothing below it jumps.
                             min-height: 36px;
                             color: self.failed ? Theme.destructive : Theme.text-secondary;

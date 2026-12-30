@@ -1,0 +1,32 @@
+# The portable crates must build for phones without any extra tools.
+name: Android
+on:
+  push:
+    branches: [develop]
+    paths: &portable
+      - "crates/ports/**"
+      - "crates/core/**"
+      - "crates/adapters/**"
+      - "crates/platform-android/**"
+      - "Cargo.*"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths: *portable
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update
+      - run: rustup target add aarch64-linux-android
+      - run: cargo check -p flashback-ports -p flashback-core -p flashback-adapters -p flashback-platform-android --target aarch64-linux-android --locked

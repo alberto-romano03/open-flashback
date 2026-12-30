@@ -6,6 +6,7 @@
 
 mod camera;
 mod export;
+mod films;
 mod folder;
 mod self_timer;
 mod waiting;
@@ -16,12 +17,12 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 
-use flashback_ports::filters::FilterStore;
+use flashback_ports::filters::{FilterDetails, FilterStore};
 use flashback_ports::image::ImageCodec;
 use flashback_ports::library::{Frame, Roll, RollFolder, RollId, RollStore, StoreError};
 use flashback_ports::notifier::Notifier;
 use flashback_ports::settings::{Settings, SettingsStore};
-use flashback_ports::sharing::{Exporter, FolderPicker, ShareError, ShareSheet};
+use flashback_ports::sharing::{Exporter, FolderPicker, PhotoGallery, ShareSheet};
 use flashback_ports::thumbnails::ThumbnailCache;
 use flashback_ports::trash::{Trash, TrashError};
 
@@ -37,6 +38,7 @@ use crate::transfer::{Order, Update};
 use camera::{CameraMessage, CameraState};
 pub use camera::{CameraServices, Nearby, TransferOutcome};
 use export::{ExportJob, ExportMessage};
+pub use films::{FilterDraft, Originals};
 use waiting::Waiting;
 
 /// Everything the engine needs from the outside.
@@ -49,6 +51,8 @@ pub struct Services {
     pub trash: Arc<dyn Trash>,
     pub folders: Arc<dyn FolderPicker>,
     pub exporter: Arc<dyn Exporter>,
+    /// Only phones have one.
+    pub gallery: Option<Arc<dyn PhotoGallery>>,
     pub share_sheet: Arc<dyn ShareSheet>,
     pub settings: Arc<dyn SettingsStore>,
     pub notifier: Arc<dyn Notifier>,
@@ -69,6 +73,9 @@ pub enum Command {
     /// Develops a roll; without a film, with the one that was in the camera.
     Develop(RollId, Option<Film>),
     CancelDeveloping,
+    /// Ends the wait of every roll that still has to wait. They stay in the
+    /// Lab until the user develops them.
+    ReleaseRolls,
     /// Asks for a folder and copies the developed photos there.
     Export {
         id: RollId,
@@ -77,6 +84,8 @@ pub enum Command {
         /// The title of the window that asks for the folder.
         title: String,
     },
+    /// Copies the developed photos to the pictures of the phone.
+    SaveToGallery(RollId),
     /// Gets photos ready for other apps. Answered with [`Event::Share`].
     Share {
         id: RollId,
@@ -85,7 +94,7 @@ pub enum Command {
         /// Packs them into one zip file.
         zip: bool,
     },
-    /// Stops an export, or the packing of a zip file.
+    /// Stops an export, saving to the gallery or the packing of a zip file.
     CancelExport,
     /// Shows the files of a roll in the file manager.
     ShowFolder(RollId),
@@ -94,6 +103,40 @@ pub enum Command {
     /// Asks the user for another one. Answered with [`Event::PhotoFolder`] if
     /// they choose one. The text is the title of the question.
     ChoosePhotoFolder(String),
+    /// The same for the folder with the filters.
+    ShowFilterFolder,
+    ChooseFilterFolder(String),
+    /// Looks for new filters. Answered with [`Event::Films`] if there is
+    /// something new, and always once at the start.
+    ListFilms,
+    /// Asks for the picture of a new filter; the text is the title of the
+    /// question. Answered with [`Event::Filter`].
+    ChooseFilter(String),
+    /// Opens the user's own filter with this [key](Film::key). Answered in the
+    /// same way.
+    EditFilter(String),
+    /// The photos from which a filter can be made. Answered with
+    /// [`Event::Originals`].
+    ListOriginals,
+    /// The films that a new filter can start from. Answered with
+    /// [`Event::Starts`].
+    ListStarts,
+    /// Makes a filter out of its recipe. Answered with [`Event::Filter`].
+    MakeFilter {
+        /// The key of the film that is changed; `None` for a new one.
+        film: Option<String>,
+        details: FilterDetails,
+    },
+    /// Makes a filter and saves it where the user wants, without its details.
+    ExportFilter {
+        details: FilterDetails,
+        /// The title of the window that asks for the file.
+        title: String,
+    },
+    /// Answered with [`Event::FilterSaved`] if it worked.
+    SaveFilter(FilterDraft),
+    /// Moves the filter to the Recycle Bin. Developed photos stay as they are.
+    RemoveFilter(String),
     SaveSettings(Settings),
     /// What a notification says about a roll that is ready. Send it first.
     SetReminderText(String),
@@ -161,6 +204,23 @@ pub enum Event {
     SelfTimer(timer::Update),
     /// New rolls go into this folder.
     PhotoFolder(PathBuf),
+    /// The filters are read from this folder.
+    FilterFolder(PathBuf),
+    /// All films to choose from.
+    Films(Vec<Film>),
+    /// A filter that can be changed and saved now.
+    Filter(FilterDraft),
+    /// A filter that was made in the app. Its colours can be changed again.
+    Recipe {
+        /// The key of the film.
+        film: String,
+        details: FilterDetails,
+    },
+    Originals(Vec<Originals>),
+    /// The films whose filters can be used.
+    Starts(Vec<Film>),
+    /// The key of the film. If it is new, it was in [`Event::Films`] before.
+    FilterSaved(String),
     Notice(Notice),
 }
 
@@ -185,6 +245,8 @@ pub struct RollSummary {
     pub date: Day,
     /// The film that was in the camera, if known.
     pub film: Option<String>,
+    /// The name of the film it was developed with.
+    pub developed_with: Option<String>,
     pub photos: usize,
     /// In the Gallery if true, else in the Lab.
     pub developed: bool,
@@ -203,6 +265,8 @@ pub struct RollDetails {
     pub title: String,
     /// The film to suggest when developing again.
     pub film: Option<Film>,
+    /// The name of the film it was developed with.
+    pub developed_with: Option<String>,
     pub photos: Vec<Photo>,
 }
 
@@ -210,15 +274,17 @@ pub struct RollDetails {
 pub struct Photo {
     /// The best version there is; `None` if no file is left.
     pub path: Option<PathBuf>,
+    /// The camera's own JPEG, if it is still there.
+    pub original: Option<PathBuf>,
     /// The raw negative was downloaded too.
     pub raw: bool,
 }
 
-/// The film that a roll was developed with, or else the one in the camera.
-fn film_of(roll: &Roll) -> Option<Film> {
+/// The key of the film whose photos are shown: the one that the roll was
+/// developed with, or else the one in the camera.
+fn shown_film(roll: &Roll) -> Option<String> {
     let name = roll.developed_film.as_deref();
-    name.or(roll.film_type_name.as_deref())
-        .and_then(Film::by_name)
+    name.or(roll.film_type_name.as_deref()).map(Film::key_of)
 }
 
 /// How many photos a roll shows in a list.
@@ -230,8 +296,10 @@ enum Message {
     Staged(Result<Staged, DevelopError>),
     Camera(CameraMessage),
     Export(ExportMessage),
-    /// What the user answered to the question for a folder.
-    PhotoFolder(Result<Option<PathBuf>, ShareError>),
+    PhotoFolder(folder::Answer),
+    FilterFolder(folder::Answer),
+    Filter(folder::Answer),
+    FilterFile(folder::Answer, films::Finished),
     Quit,
 }
 
@@ -257,7 +325,8 @@ impl App {
             camera: CameraState::default(),
             settings: Settings::default(),
             waiting: Waiting::default(),
-            choosing_folder: false,
+            choosing: false,
+            films: Vec::new(),
         };
         let thread = thread::spawn(move || engine.run(&inbox));
         Self {
@@ -294,8 +363,10 @@ struct Engine {
     camera: CameraState,
     settings: Settings,
     waiting: Waiting,
-    /// The question for the folder is open.
-    choosing_folder: bool,
+    /// A question for a file or a folder is open.
+    choosing: bool,
+    /// The last ones that were sent.
+    films: Vec<Film>,
 }
 
 /// The roll that is being developed. Only one at a time.
@@ -310,6 +381,7 @@ impl Engine {
     fn run(&mut self, inbox: &mpsc::Receiver<Message>) {
         self.settings = self.services.settings.load();
         self.load_photo_folder();
+        self.load_filter_folder();
         self.load_owner();
         self.load_networks();
         loop {
@@ -336,6 +408,9 @@ impl Engine {
                 Message::Camera(message) => self.handle_camera(message),
                 Message::Export(message) => self.handle_export(message),
                 Message::PhotoFolder(chosen) => self.take_photo_folder(chosen),
+                Message::FilterFolder(chosen) => self.take_filter_folder(chosen),
+                Message::Filter(chosen) => self.take_filter(chosen),
+                Message::FilterFile(chosen, filter) => self.write_filter(chosen, &filter),
                 Message::Quit => break,
             }
         }
@@ -368,19 +443,33 @@ impl Engine {
                     job.cancel.store(true, Ordering::Relaxed);
                 }
             }
+            Command::ReleaseRolls => self.release_rolls(),
             Command::Export {
                 id,
                 originals,
                 title,
             } => self.export(&id, originals, title),
+            Command::SaveToGallery(id) => self.save_to_gallery(&id),
             Command::Share { id, photos, zip } => self.share(&id, &photos, zip),
             Command::CancelExport => self.cancel_export(),
             Command::ShowFolder(id) => self.show_folder(&id),
             Command::ShowPhotoFolder => self.show_photo_folder(),
             Command::ChoosePhotoFolder(title) => self.choose_photo_folder(title),
+            Command::ShowFilterFolder => self.show_filter_folder(),
+            Command::ChooseFilterFolder(title) => self.choose_filter_folder(title),
+            Command::ListFilms => self.list_films(),
+            Command::ChooseFilter(title) => self.choose_filter(title),
+            Command::EditFilter(key) => self.edit_filter(&key),
+            Command::ListOriginals => self.list_originals(),
+            Command::ListStarts => self.list_starts(),
+            Command::MakeFilter { film, details } => self.make_filter(film, details),
+            Command::ExportFilter { details, title } => self.export_filter(&details, title),
+            Command::SaveFilter(draft) => self.save_filter(draft),
+            Command::RemoveFilter(key) => self.remove_filter(&key),
             Command::SaveSettings(mut settings) => {
                 // Chosen in another way.
                 settings.photo_folders = self.settings.photo_folders.clone();
+                settings.filter_folder = self.settings.filter_folder.clone();
                 if let Err(error) = self.services.settings.save(&settings) {
                     self.report(Task::SaveSettings, &error);
                 }
@@ -428,12 +517,12 @@ impl Engine {
     }
 
     fn summary(&self, id: &RollId, roll: &Roll) -> RollSummary {
-        let shown_film = roll.developed_film.as_deref().and_then(Film::by_name);
+        let film = shown_film(roll);
         let previews = if roll.developed {
             let paths = roll
                 .frames
                 .iter()
-                .filter_map(|frame| self.best_file(id, frame, shown_film));
+                .filter_map(|frame| self.best_file(id, frame, film.as_deref()));
             paths.take(PREVIEWS).collect()
         } else {
             Vec::new()
@@ -448,6 +537,7 @@ impl Engine {
                 let film = Film::by_name(name);
                 film.map_or_else(|| name.clone(), |film| film.label().to_owned())
             }),
+            developed_with: self.listed_with(roll),
             photos: roll.frames.len(),
             developed: roll.developed,
             can_develop: roll.frames.iter().any(|frame| frame.jpg_downloaded),
@@ -456,11 +546,11 @@ impl Engine {
         }
     }
 
-    /// The version of a photo to show: with this film, with any film, or the
-    /// camera's own JPG.
-    fn best_file(&self, id: &RollId, frame: &Frame, film: Option<Film>) -> Option<PathBuf> {
+    /// The version of a photo to show: with the film that has this key, with any
+    /// film, or the camera's own JPG.
+    fn best_file(&self, id: &RollId, frame: &Frame, film: Option<&str>) -> Option<PathBuf> {
         let store = &self.services.store;
-        let current = film.and_then(|film| frame.developed.get(film.key()));
+        let current = film.and_then(|key| frame.developed.get(key));
         let recorded = current.into_iter().chain(frame.developed.values());
         recorded
             .filter_map(|path| store.find_developed(id, path))
@@ -469,17 +559,24 @@ impl Engine {
                 let name = local_name(&frame.jpg_name)?;
                 store
                     .find_developed(id, &developed_name(&name))
-                    .or_else(|| {
-                        let original = store.file_path(id, RollFolder::Jpg, &name).ok()?;
-                        store.exists(&original).then_some(original)
-                    })
+                    .or_else(|| self.original(id, frame))
             })
     }
 
+    /// The camera's own JPG.
+    fn original(&self, id: &RollId, frame: &Frame) -> Option<PathBuf> {
+        let name = local_name(&frame.jpg_name)?;
+        let store = &self.services.store;
+        let original = store.file_path(id, RollFolder::Jpg, &name).ok()?;
+        store.exists(&original).then_some(original)
+    }
+
     /// The photos of a roll as the user sees them.
-    fn photos(&self, id: &RollId, roll: &Roll, film: Option<Film>) -> Vec<Photo> {
+    fn photos(&self, id: &RollId, roll: &Roll) -> Vec<Photo> {
+        let film = shown_film(roll);
         let photo = |frame: &Frame| Photo {
-            path: self.best_file(id, frame, film),
+            path: self.best_file(id, frame, film.as_deref()),
+            original: self.original(id, frame),
             raw: frame.dng_downloaded,
         };
         roll.frames.iter().map(photo).collect()
@@ -487,12 +584,13 @@ impl Engine {
 
     fn open(&self, id: &RollId) {
         let Some(roll) = self.load(id) else { return };
-        let film = film_of(&roll);
-        let photos = self.photos(id, &roll, film);
+        let film = self.film_of(&roll);
+        let photos = self.photos(id, &roll);
         self.emit(Event::Opened(RollDetails {
             id: id.clone(),
             title: title(&roll),
             film,
+            developed_with: self.developed_with(&roll),
             photos,
         }));
     }
@@ -579,7 +677,7 @@ impl Engine {
             .or_else(|| roll.film_type_name.as_deref().and_then(Film::by_name))
             .unwrap_or(Film::Classic);
         let style = Style {
-            film,
+            film: film.clone(),
             date_stamp: self.settings.date_stamp,
             or_sample,
         };
@@ -613,7 +711,7 @@ impl Engine {
         let Some(job) = self.job.take() else { return };
         let id = job.id;
         let used = result.and_then(|staged| {
-            let film = staged.film();
+            let film = staged.film().clone();
             self.use_developed(&id, staged).map(|()| film)
         });
         let outcome = match used {

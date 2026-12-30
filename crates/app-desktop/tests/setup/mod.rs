@@ -23,7 +23,7 @@ use flashback_core::protocol::http::{CameraInfo, RollParams};
 use flashback_core::protocol::media::{MediaKind, RemoteFile};
 use flashback_ports::datetime::LocalDateTime;
 use flashback_ports::library::{Roll, RollFolder, RollId, RollStore as _};
-use flashback_ports::sharing::{FolderPicker, ShareError, ShareSheet};
+use flashback_ports::sharing::{FolderPicker, PhotoGallery, ShareError, ShareSheet};
 use flashback_ports::trash::{Trash, TrashError};
 
 /// Always chooses the same folder, or none if it does not exist.
@@ -32,6 +32,15 @@ struct TestFolders(PathBuf);
 impl FolderPicker for TestFolders {
     fn pick(&self, _title: &str) -> Result<Option<PathBuf>, ShareError> {
         Ok(self.0.is_dir().then(|| self.0.clone()))
+    }
+
+    fn pick_filter(&self, _title: &str) -> Result<Option<PathBuf>, ShareError> {
+        let note = self.0.with_file_name("picked.txt");
+        Ok(fs::read_to_string(note).ok().map(PathBuf::from))
+    }
+
+    fn save_filter(&self, _title: &str, name: &str) -> Result<Option<PathBuf>, ShareError> {
+        Ok(self.0.is_dir().then(|| self.0.join(name)))
     }
 
     /// Leaves a note instead of opening a window.
@@ -59,12 +68,29 @@ impl ShareSheet for TestShareSheet {
     }
 }
 
+/// A folder in place of the pictures of a phone.
+struct TestGallery(PathBuf);
+
+impl PhotoGallery for TestGallery {
+    fn add(&self, photo: &Path, name: &str) -> Result<(), ShareError> {
+        fs::create_dir_all(&self.0)
+            .and_then(|()| fs::copy(photo, self.0.join(name)))
+            .map(|_| ())
+            .map_err(|error| ShareError::Failed(error.to_string()))
+    }
+}
+
 /// Deletes for real, inside the temporary folder.
 struct TestTrash;
 
 impl Trash for TestTrash {
-    fn discard(&self, folder: &Path) -> Result<(), TrashError> {
-        fs::remove_dir_all(folder).map_err(|error| TrashError::Failed(error.to_string()))
+    fn discard(&self, path: &Path) -> Result<(), TrashError> {
+        let removed = if path.is_dir() {
+            fs::remove_dir_all(path)
+        } else {
+            fs::remove_file(path)
+        };
+        removed.map_err(|error| TrashError::Failed(error.to_string()))
     }
 }
 
@@ -115,6 +141,7 @@ pub fn setup() -> Setup {
         trash: Arc::new(TestTrash),
         folders: Arc::new(TestFolders(folder.path().join("exports"))),
         exporter: Arc::new(FsExporter),
+        gallery: Some(Arc::new(TestGallery(folder.path().join("gallery")))),
         share_sheet: share_sheet.clone(),
         settings: Arc::new(FsSettings::new(folder.path().join("settings.json"))),
         notifier: notifier.clone(),

@@ -3,12 +3,18 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
-/// Folders outside the app.
+/// Files and folders outside the app.
 pub trait FolderPicker: Send + Sync {
     /// Asks the user for a folder. Waits for the answer.
     ///
     /// `None` if the user changed their mind.
     fn pick(&self, title: &str) -> Result<Option<PathBuf>, ShareError>;
+
+    /// Asks for the picture of a filter in the same way.
+    fn pick_filter(&self, title: &str) -> Result<Option<PathBuf>, ShareError>;
+
+    /// Asks where to save a filter. `name` is the suggestion, with its ending.
+    fn save_filter(&self, title: &str, name: &str) -> Result<Option<PathBuf>, ShareError>;
 
     /// Shows a folder in the file manager.
     fn show(&self, folder: &Path) -> Result<(), ShareError>;
@@ -34,6 +40,12 @@ pub trait Exporter: Send + Sync {
         cancel: &AtomicBool,
         progress: &mut dyn FnMut(usize),
     ) -> Result<(), ShareError>;
+}
+
+/// The pictures of the device, which its own app shows.
+pub trait PhotoGallery: Send + Sync {
+    /// Adds a copy of a JPEG. It replaces an earlier one with the same name.
+    fn add(&self, photo: &Path, name: &str) -> Result<(), ShareError>;
 }
 
 /// The window of the system that hands files to other apps and to people.

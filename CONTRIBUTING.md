@@ -2,14 +2,15 @@
 
 Everybody is welcome. Especially useful:
 
-- **Mobile versions.** `core`, `ports` and `adapters` already compile for Android. What is missing is a crate like
-  `platform-windows` for Android or iOS, and an app that puts it together. See [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Mobile versions.** The one for [Android](docs/ANDROID.md) needs tests on more phones. For iOS a crate like `platform-android`
+  is missing, and an app that puts it together. See [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **Other Flashback cameras**, such as the first ONE35 and models to come. See [PROTOCOL.md](docs/PROTOCOL.md) for what is known.
 - **New features, fixes, and [translations](docs/TRANSLATING.md).** For something big, open an issue first.
 
 ## Rules
 
-- Run `./scripts/check.ps1` before a pull request.
+- Run `./scripts/check.ps1` before a pull request. It runs all tests. GitHub leaves out the slow ones, which use the complete app,
+  until a release or until somebody starts **CI** by hand.
 - Say what you tested with a real camera and what you did not. Try deleting only with photos that you have stored elsewhere.
 - Never guess how a camera behaves. Mark what is unclear in `docs/PROTOCOL.md`.
 - Add nothing that belongs to Flashback: no filters, pictures, logos, code, keys or firmware.
@@ -28,4 +29,4 @@ The project uses git flow:
 Version numbers follow [semantic versioning](https://semver.org): 1.1.1 only fixes mistakes, 1.2.0 adds something, and 2.0.0 breaks
 something that people rely on, such as reading older rolls.
 
-Your contribution is published under the [MIT licence](LICENSE) of this project.
+Your contribution is published under the [MIT license](LICENSE) of this project.

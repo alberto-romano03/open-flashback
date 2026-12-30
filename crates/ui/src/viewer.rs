@@ -14,13 +14,20 @@ use crate::{AppWindow, TileState, Viewer};
 /// Three photos that fill a large window.
 const ALBUM_LIMIT: usize = 48 * 1024 * 1024;
 
+/// A photo to look at.
+pub(crate) struct Shown {
+    pub(crate) path: PathBuf,
+    /// The camera's own JPEG.
+    pub(crate) original: Option<PathBuf>,
+}
+
 pub(crate) struct PhotoViewer {
     window: Weak<AppWindow>,
     pictures: Rc<Pictures>,
     album: Rc<Album>,
     version: Rc<Cell<u32>>,
     title: RefCell<String>,
-    photos: RefCell<Vec<PathBuf>>,
+    photos: RefCell<Vec<Shown>>,
     index: Cell<usize>,
     /// The space for the photo in screen pixels.
     area: Cell<(u32, u32)>,
@@ -54,7 +61,7 @@ impl PhotoViewer {
         }
     }
 
-    pub(crate) fn open(self: &Rc<Self>, title: String, photos: Vec<PathBuf>, index: usize) {
+    pub(crate) fn open(self: &Rc<Self>, title: String, photos: Vec<Shown>, index: usize) {
         self.title.replace(title);
         self.photos.replace(photos);
         // The size is reported as soon as the viewer is on screen.
@@ -67,6 +74,8 @@ impl PhotoViewer {
         self.with(|viewer| {
             viewer.set_open(false);
             viewer.set_picture(Image::default());
+            viewer.set_previous(Image::default());
+            viewer.set_next(Image::default());
         });
         self.zoom_ended();
         self.photos.take();
@@ -87,12 +96,29 @@ impl PhotoViewer {
     }
 
     fn show(self: &Rc<Self>, index: usize) {
-        self.index.set(index);
+        let before = self.index.replace(index);
         self.zoom_ended();
         let count = self.photos.borrow().len();
         self.with(|viewer| {
             viewer.set_title(self.title.borrow().as_str().into());
             viewer.set_details(format!("{} / {count}", index + 1).into());
+            viewer.set_can_create_filter(self.original().is_some());
+            // The photo that leaves is seen until the other one has its place.
+            let leaving = if viewer.get_open() {
+                viewer.get_picture()
+            } else {
+                Image::default()
+            };
+            let (previous, next) = if index == before + 1 {
+                (leaving, Image::default())
+            } else if index + 1 == before {
+                (Image::default(), leaving)
+            } else {
+                Default::default()
+            };
+            viewer.set_previous(previous);
+            viewer.set_next(next);
+            viewer.set_index(i32::try_from(index).unwrap_or(i32::MAX));
             viewer.set_has_previous(index > 0);
             viewer.set_has_next(index + 1 < count);
             viewer.set_picture(Image::default());
@@ -100,6 +126,12 @@ impl PhotoViewer {
             viewer.set_photo_number(viewer.get_photo_number().wrapping_add(1));
         });
         self.load();
+    }
+
+    /// The camera's own JPEG of the photo on screen.
+    pub(crate) fn original(&self) -> Option<PathBuf> {
+        let photos = self.photos.borrow();
+        photos.get(self.index.get())?.original.clone()
     }
 
     /// Loads the photo and its neighbours in the current size.
@@ -115,21 +147,19 @@ impl PhotoViewer {
             };
             let this = Rc::downgrade(self);
             let found = self.album.get(request, move |picture| {
-                if let Some(this) = this.upgrade()
-                    && this.index.get() == index
-                {
-                    this.present(picture);
+                if let Some(this) = this.upgrade() {
+                    this.present(index, picture);
                 }
             });
-            if index == self.index.get() && found.is_some() {
-                self.present(found);
+            if found.is_some() {
+                self.present(index, found);
             }
         }
     }
 
     fn request(&self, index: usize) -> Option<Request> {
         let (width, height) = self.area.get();
-        let path = self.photos.borrow().get(index)?.clone();
+        let path = self.photos.borrow().get(index)?.path.clone();
         (width > 0 && height > 0).then(|| Request {
             source: Source::Photo {
                 path,
@@ -139,8 +169,19 @@ impl PhotoViewer {
         })
     }
 
-    fn present(&self, picture: Option<Image>) {
+    /// Shows a picture if its photo is still the one on screen or beside it.
+    fn present(&self, index: usize, picture: Option<Image>) {
+        let current = self.index.get();
         self.with(|viewer| {
+            if index + 1 == current {
+                return viewer.set_previous(picture.unwrap_or_default());
+            }
+            if index == current + 1 {
+                return viewer.set_next(picture.unwrap_or_default());
+            }
+            if index != current {
+                return;
+            }
             viewer.set_state(if picture.is_some() {
                 TileState::Ready
             } else {
@@ -152,8 +193,9 @@ impl PhotoViewer {
 
     /// The user looks at a part of the photo, given in fractions.
     pub(crate) fn look_at(&self, [left, top, width, height]: [f32; 4]) {
-        let Some(path) = self.photos.borrow().get(self.index.get()).cloned() else {
-            return;
+        let path = match self.photos.borrow().get(self.index.get()) {
+            Some(photo) => photo.path.clone(),
+            None => return,
         };
         let (area_width, area_height) = self.area.get();
         let Some(window) = self.window.upgrade() else {
@@ -189,7 +231,7 @@ impl PhotoViewer {
 
     pub(crate) fn deliver_zoom(&self, zoom: &Zoom, picture: &Picture) {
         let photos = self.photos.borrow();
-        if photos.get(self.index.get()) != Some(&zoom.path) {
+        if photos.get(self.index.get()).map(|photo| &photo.path) != Some(&zoom.path) {
             return;
         }
         self.with(|viewer| {

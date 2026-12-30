@@ -121,6 +121,19 @@ impl Album {
         *self.state.borrow_mut() = State::default();
     }
 
+    /// Forgets what the films look like, because their files may be others now.
+    pub(crate) fn forget_films(&self) {
+        let mut state = self.state.borrow_mut();
+        let state = &mut *state;
+        state.entries.retain(|source, entry| {
+            let keep = matches!(source, Source::Photo { .. });
+            if !keep {
+                state.bytes -= entry.bytes;
+            }
+            keep
+        });
+    }
+
     /// A tile in `model` at `index`, which is updated when its picture arrives.
     pub(crate) fn tile(
         &self,

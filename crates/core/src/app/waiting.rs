@@ -2,13 +2,13 @@
 
 use std::time::Duration;
 
-use flashback_ports::library::{Roll, RollId};
+use flashback_ports::library::{Roll, RollId, StoreError};
 use flashback_ports::notifier::Reminder;
 use flashback_ports::settings::Settings;
 
-use super::Engine;
+use super::{Engine, Event};
 use crate::library::{hours_left, next_change, title};
-use crate::messages::Task;
+use crate::messages::{Notice, Task};
 
 /// The computer may sleep and its clock may be set, so the time is checked
 /// more often than the hours change.
@@ -76,6 +76,31 @@ impl Engine {
         }
         // Not tried again if it failed: that would only fail again.
         self.waiting.planned = Some(reminders);
+    }
+
+    /// Ends the wait of all rolls. The next look at the library also takes
+    /// back their reminders.
+    pub(super) fn release_rolls(&mut self) {
+        let mut released = 0;
+        let result = self.release_each(&mut released);
+        if let Err(error) = result {
+            self.report(Task::ReleaseRolls, &error);
+        } else if released > 0 {
+            self.emit(Event::Notice(Notice::RollsReleased(released)));
+        }
+        self.refresh();
+    }
+
+    fn release_each(&self, released: &mut usize) -> Result<(), StoreError> {
+        let store = &self.services.store;
+        for (id, mut roll) in store.list()?.rolls {
+            if self.hours_left(&roll).is_some() {
+                roll.ready_at = None;
+                store.save(&id, &roll)?;
+                *released += 1;
+            }
+        }
+        Ok(())
     }
 
     /// Takes over new settings for everything that waits.

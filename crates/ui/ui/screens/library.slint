@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { CardRow, Library } from "../state.slint";
-import { ButtonKind, PillButton } from "../widgets/button.slint";
+import { CardRow, Editor, Library } from "../state.slint";
+import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
 import { Waiting } from "../widgets/feedback.slint";
 import { KeyScroller } from "../widgets/list.slint";
 import { Message, Page } from "../widgets/page.slint";
@@ -99,24 +99,143 @@ component Cards inherits Rectangle {
     }
 }
 
+// Leads to the filter editor. A film and a flask on white, which ends in a
+// slanted edge, and the words beside them.
+component Chemistry inherits Pressable {
+    property <length> white: 124px;
+    property <length> slant: 28px;
+
+    label: @tr("Create filter");
+    accessible-description: words.text;
+    height: max(112px, content.preferred-height);
+    border-radius: Theme.radius-card;
+    clicked => {
+        Editor.create();
+    }
+
+    // Not behind the white, or its colour would show at the round corners.
+    Rectangle {
+        x: root.white - 1px;
+        width: parent.width - self.x;
+        border-top-right-radius: root.border-radius;
+        border-bottom-right-radius: root.border-radius;
+        background: root.pressed ? Theme.brand.darker(12%) : root.hovered ? Theme.brand.darker(5%) : Theme.brand;
+        animate background { duration: Theme.quick; }
+    }
+
+    Rectangle {
+        x: 0;
+        width: root.white;
+        border-top-left-radius: root.border-radius;
+        border-bottom-left-radius: root.border-radius;
+        background: Theme.on-dark;
+    }
+
+    Image {
+        accessible-role: none;
+        x: root.white;
+        width: root.slant;
+        height: 100%;
+        source: @image-url("../../assets/images/slant.svg");
+        image-fit: fill;
+        colorize: Theme.on-dark;
+    }
+
+    kit := Rectangle {
+        x: Theme.space-12;
+        width: 115px;
+        height: 96px;
+
+        // The strap, seen through a gap in the drawing.
+        Rectangle {
+            x: 5px;
+            y: 26px;
+            width: 44px;
+            height: 44px;
+            background: Theme.look.strap;
+        }
+
+        Image {
+            accessible-role: none;
+            width: 100%;
+            height: 100%;
+            source: @image-url("../../assets/images/lab-kit.svg");
+        }
+
+        Image {
+            accessible-role: none;
+            width: 100%;
+            height: 100%;
+            source: @image-url("../../assets/images/lab-kit-liquid.svg");
+            colorize: Theme.look.accent;
+        }
+    }
+
+    content := HorizontalLayout {
+        padding: Theme.space-16;
+        padding-left: root.white + root.slant + Theme.space-4;
+        spacing: Theme.space-16;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Theme.space-4;
+
+            Text {
+                text: root.label;
+                color: Theme.surface;
+                font-family: Theme.font-display;
+                font-size: Theme.size-title;
+                font-weight: 700;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+
+            words := Text {
+                text: @tr("Brew your own film colours.");
+                color: Theme.surface;
+                font-size: Theme.size-body;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+    }
+
+    if root.has-focus: Rectangle {
+        border-radius: root.border-radius;
+        border-width: Theme.focus-ring + 1px;
+        border-color: Theme.text;
+    }
+}
+
 export component LabPage inherits Page {
     in property <length> end-space;
     callback go-to-camera();
 
     title: @tr("Lab");
 
-    if Library.lab-count > 0: Cards {
-        rows: Library.lab;
-        position <=> Library.lab-position;
-        end-space: root.end-space;
-    }
+    VerticalLayout {
+        spacing: Theme.card-gap;
 
-    if Library.lab-count == 0: Placeholder {
-        icon: @image-url("../../assets/icons/lab.svg");
-        title: @tr("Nothing to develop");
-        text: @tr("Transfer photos from your camera. The new roll waits here until you develop it.");
-        go-to-camera => {
-            root.go-to-camera();
+        Chemistry { }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            if Library.lab-count > 0: Cards {
+                rows: Library.lab;
+                position <=> Library.lab-position;
+                end-space: root.end-space;
+            }
+
+            if Library.lab-count == 0: Placeholder {
+                icon: @image-url("../../assets/icons/lab.svg");
+                title: @tr("Nothing to develop");
+                text: @tr("Transfer photos from your camera. The new roll waits here until you develop it.");
+                go-to-camera => {
+                    root.go-to-camera();
+                }
+            }
         }
     }
 }

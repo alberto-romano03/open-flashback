@@ -8,8 +8,11 @@ crates/
   core/              all rules: protocol, transfer, library, films, engine
   adapters/          works everywhere: files, JPEG, HTTP, zip, simulated camera
   platform-windows/  Bluetooth, Wi-Fi, encryption, folders, Recycle Bin
+  platform-android/  what only Android can do: Bluetooth, Wi-Fi, key store, reminders, sharing
   ui/                pages, themes, texts
-  app-desktop/       puts everything together
+  app-desktop/       puts everything together for Windows
+  app-android/       puts everything together for Android
+android/             what turns `app-android` into an app: manifest, icon, a few Java classes, Gradle
 ```
 
 ```mermaid
@@ -26,7 +29,8 @@ flowchart LR
 ```
 
 An arrow means "knows about". `core` knows nothing about Windows or the screen; it asks for what it needs through `ports`. A test checks that no crate breaks this rule.
-`core`, `ports` and `adapters` are also compiled for Android by every check.
+`core`, `ports`, `adapters` and `platform-android` are also compiled for Android by every check. `app-android` takes the place of
+`app-desktop` in the picture above, and `platform-android` that of `platform-windows`. See [ANDROID.md](ANDROID.md).
 
 | Interface | For | Implemented in |
 |---|---|---|
@@ -77,8 +81,13 @@ A photo has 12.8 megapixels: 37 MB once it is decoded.
 
 - **Developing** decodes, recolours and encodes a few rows at a time. The date is printed after the film colours; it is the date in the
   photo's own metadata, or else that of the roll.
-- **Film looks** are tables of 64 × 64 × 64 colours, read from the user's [filters](../filters/README.md). The sample look is worked out in the program. Red and green take the nearest entry, only blue is blended, so a result depends on
+- **Film looks** are tables of 64 × 64 × 64 colours, read from the user's [filters](FILTERS.md), which the engine lists again while the user chooses a film. For a filter with less than full strength, each pixel is mixed with the photo. The sample look is worked out in the program. Red and green take the nearest entry, only blue is blended, so a result depends on
   6 + 6 + 8 bits. All of them are worked out once per film (3 MB, about 10 ms); then each pixel is one lookup.
+- **Filters of the user** also blend red and green, because strong changes would show steps in a clear sky. The editor works its sliders
+  into the table: light and colour are one curve per channel, then saturation. Its preview lives in a thread of its own (`studio.rs`)
+  only while the editor is open, keeps the photo in the size of the window, and skips all positions of a slider except the last.
+- **Lens and film effects** see a few rows at a time like everything else. Light that spreads comes from a blurred copy of 384 pixels.
+  Only fringes need the whole decoded photo, one per worker. All sizes are fractions of the photo, so the preview looks like the result.
 - **Thumbnails** come from a decode at quarter size and are kept on disk, 200 MB at most.
 - **In memory**, pictures have a limit of 32 MB; the least recently used ones go first.
 - **The viewer** loads full resolution only for zooming, one photo at a time.
@@ -86,8 +95,9 @@ A photo has 12.8 megapixels: 37 MB once it is decoded.
 ## Interface
 
 [Slint](https://slint.dev) with its software renderer. It scrolled as smoothly as the GPU renderer in our test and used about a seventh of
-the memory (40 MB instead of 273 MB). It cannot rotate pictures, so the sun in the title bar is a few prepared drawings and the transfer
-animation is painted in `scene.rs`.
+the memory (40 MB instead of 273 MB). It cannot rotate pictures, so the sun in the title bar is a few prepared drawings. The animations of
+the transfer and the Lab are painted in `scene.rs` and `darkroom.rs`. For dark mode, `reveal.rs` lays a picture of the old window over
+the new one and cuts a growing hole into it.
 
 - Colours, sizes and durations are in one file, `ui/theme.slint`. A test checks the contrast of text in every theme, by day and by night.
 - Under 700 px the navigation is at the bottom, from 1100 px at the top.
@@ -119,7 +129,7 @@ Developing real 12.8-megapixel photos, including reading and writing the files:
 | Earlier Flutter version, GPU | 1260 to 1513 ms | about 850 MB |
 
 Scrolling needs up to 62 % of one core in a maximised window. Moving a zoomed photo stays just under 60 frames per second there.
-The opening animation covers the window for 1.75 seconds while the app loads.
+The opening animation covers the window for 1.6 seconds while the app loads.
 
 To repeat it:
 

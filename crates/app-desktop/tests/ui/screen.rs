@@ -2,9 +2,6 @@
 
 #![allow(clippy::unwrap_used, reason = "helpers of a test may panic")]
 
-mod headless;
-mod setup;
-
 use std::sync::Arc;
 
 use flashback_adapters::fake::{FakeFilters, FakeTokens};
@@ -17,14 +14,15 @@ use flashback_ports::filters::FilterStore as _;
 use flashback_ports::library::{RollFolder, RollStore as _};
 use flashback_ports::settings::Settings;
 use flashback_ui::{
-    Camera, CameraSearch, Developing, DialogKind, Exporting, Library, Owner, Picker, Preferences,
-    Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState, Unload, UnloadStep, Viewer,
-    Wanted,
+    Camera, CameraSearch, Developing, DialogKind, Editor, Exporting, FilterForm, Library, Owner,
+    Picker, Preferences, Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, TileState,
+    Unload, UnloadStep, Viewer, Wanted,
 };
-use headless::Screen;
-use setup::{Setup, jpg_file, raw_file, setup};
 use slint::platform::Key;
 use slint::{ComponentHandle as _, Model as _};
+
+use crate::headless::Screen;
+use crate::setup::{Setup, jpg_file, raw_file, setup};
 
 const LAB: &str = "2";
 const GALLERY: &str = "3";
@@ -75,10 +73,14 @@ fn develop_a_roll_and_look_at_it() {
     screen.control(LAB);
     screen.settle();
     // The Develop button of the first card.
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.until("the gallery", |app| app.get_current_section() == 2);
     assert!(setup.roll(&id).developed);
-    assert!(!screen.0.global::<Developing>().get_running() && !screen.0.get_busy());
+    let developing = screen.0.global::<Developing>();
+    assert!(!developing.get_running() && !screen.0.get_busy());
+    assert!(developing.get_ending(), "the animation has an end");
+    screen.press(Key::Escape);
+    assert!(!developing.get_ending(), "nobody has to wait for it");
 
     open_roll(&screen);
     let roll = screen.0.global::<Roll>();
@@ -92,23 +94,43 @@ fn develop_a_roll_and_look_at_it() {
         .unwrap();
     assert!(first.state == TileState::Ready);
 
+    // A press leaves no mark on the photo, the keys do.
+    screen.settle();
+    let unmarked = screen.draw();
+    screen.click(60.0, 160.0);
+    assert!(screen.0.global::<Viewer>().get_open());
+    screen.press(Key::Escape);
+    screen.settle();
+    assert_eq!(screen.draw().as_bytes(), unmarked.as_bytes());
+    screen.press(Key::Home);
+    screen.settle();
+    assert_ne!(screen.draw().as_bytes(), unmarked.as_bytes());
+
     // Arrow keys choose a photo and Enter opens it.
     screen.press(Key::DownArrow);
     screen.press(Key::RightArrow);
     screen.press(Key::Return);
     let viewer = screen.0.global::<Viewer>();
-    assert_eq!(photo(&screen), "SN 123456789, 5 / 7");
+    assert_eq!(photo(&screen), "#roll-123456789, 5 / 7");
     screen.press(Key::RightArrow);
     screen.press(Key::RightArrow);
     screen.press(Key::RightArrow);
-    assert_eq!(photo(&screen), "SN 123456789, 7 / 7");
+    assert_eq!(photo(&screen), "#roll-123456789, 7 / 7");
     screen.drag((150.0, 400.0), (300.0, 400.0));
-    assert_eq!(photo(&screen), "SN 123456789, 6 / 7", "swiping goes back");
+    assert_eq!(
+        photo(&screen),
+        "#roll-123456789, 6 / 7",
+        "swiping goes back"
+    );
 
     screen.press(Key::Escape);
     assert!(!viewer.get_open() && roll.get_open());
     screen.press(Key::Return);
-    assert_eq!(photo(&screen), "SN 123456789, 5 / 7", "the keys work again");
+    assert_eq!(
+        photo(&screen),
+        "#roll-123456789, 5 / 7",
+        "the keys work again"
+    );
     screen.press(Key::Escape);
     screen.press(Key::Escape);
     assert!(!roll.get_open());
@@ -144,12 +166,12 @@ fn zooming_shows_the_part_that_is_visible() {
     screen.drag((400.0, 550.0), (100.0, 550.0));
     screen.settle();
     assert!(viewer.get_detail_left() > 0.2, "dragging moves the photo");
-    assert_eq!(photo(&screen), "SN 123456789, 1 / 2");
+    assert_eq!(photo(&screen), "#roll-123456789, 1 / 2");
 
     screen.press("0");
     assert!(!sharp(&screen.0));
     screen.press(Key::RightArrow);
-    assert_eq!(photo(&screen), "SN 123456789, 2 / 2");
+    assert_eq!(photo(&screen), "#roll-123456789, 2 / 2");
 }
 
 #[test]
@@ -239,7 +261,7 @@ fn cancel_developing_with_the_keyboard() {
     let screen = open(&setup);
     screen.control(LAB);
     screen.settle();
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.until("progress", |app| app.global::<Developing>().get_done() > 0);
     assert!(screen.0.get_busy());
     screen.press(Key::Return);
@@ -286,7 +308,7 @@ fn rename_a_roll() {
         let row = app.global::<Library>().get_gallery().row_data(0).unwrap();
         row.cards
             .row_data(0)
-            .is_some_and(|card| card.title == "SN 123456789")
+            .is_some_and(|card| card.title == "#roll-123456789")
     });
     assert_eq!(setup.roll(&id).name, None);
 }
@@ -298,7 +320,7 @@ fn discarding_asks_first() {
     let screen = open(&setup);
     screen.control(LAB);
     screen.settle();
-    let discard = || screen.click(90.0, 225.0);
+    let discard = || screen.click(150.0, 353.0);
     discard();
     assert!(dialog(&screen) == DialogKind::DiscardRoll);
     // Cancel has the focus.
@@ -326,7 +348,7 @@ fn export_a_roll_with_the_keyboard() {
     let screen = open(&setup);
     screen.control(GALLERY);
     screen.settle();
-    screen.click(349.0, 327.0);
+    screen.click(349.0, 358.0);
     assert!(dialog(&screen) == DialogKind::ExportRoll);
     // The switch has the focus; then Cancel and "Choose folder" follow.
     screen.press(" ");
@@ -339,12 +361,30 @@ fn export_a_roll_with_the_keyboard() {
     });
     let text = message(&screen);
     assert!(
-        text.starts_with("Exported 2 photos and their originals (.zip) to"),
+        text.starts_with("Exported 2 photos and their negatives (.zip) to"),
         "{text}"
     );
     let folder = chosen.join("SN123456789");
     assert!(folder.join("SN123456789_originals.zip").exists());
     assert!(!screen.0.get_busy());
+}
+
+#[test]
+fn save_an_open_roll_to_the_gallery_of_a_phone() {
+    let setup = setup();
+    let id = developed(&setup, 1, 2);
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.0.global::<Roll>().invoke_save_to_gallery();
+    screen.until("the result", |app| {
+        app.global::<Shell>().get_message() != "" && !app.global::<Exporting>().get_running()
+    });
+    assert_eq!(
+        message(&screen),
+        "2 photos are in your phone's gallery, in the album OpenFlashback"
+    );
+    let gallery = setup.folder.path().join("gallery");
+    assert!(gallery.join(format!("{id}-2.jpg")).exists());
 }
 
 #[test]
@@ -391,7 +431,7 @@ fn pick_and_share_photos() {
     });
     screen.settle();
     let (title, files) = shared().unwrap();
-    assert_eq!(title, "SN 123456789");
+    assert_eq!(title, "#roll-123456789");
     assert_eq!(names(files), ["3.JPG", "5.JPG"]);
 
     // "Select none", then one photo as a zip file.
@@ -447,22 +487,19 @@ fn the_splash_blocks_clicks_and_goes_away() {
     let setup = setup();
     let screen = open(&setup);
     screen.0.set_splash(true);
-    // Halfway, the teal stripe is on the page.
-    let teal = |screen: &Screen| {
+    // The sun is in the middle, where the page is empty.
+    let sun = |screen: &Screen| {
         let picture = screen.draw();
-        let below_the_bar = &picture.as_slice()[440 * 60..440 * 200];
-        let is_teal =
-            |pixel: &&slint::Rgba8Pixel| (pixel.r, pixel.g, pixel.b) == (0x3b, 0x7b, 0x80);
-        below_the_bar.iter().filter(is_teal).count()
+        let middle = &picture.as_slice()[440 * 260..440 * 460];
+        let is_sun = |pixel: &&slint::Rgba8Pixel| (pixel.r, pixel.g, pixel.b) == (0xf5, 0xb8, 0x45);
+        middle.iter().filter(is_sun).count()
     };
-    let mut most = 0;
-    screen.until("the stripe", |app| {
+    screen.until("the sun", |app| {
         if !app.get_splash() {
             // A busy computer missed it. Show it again.
             app.set_splash(true);
         }
-        most = teal(&screen);
-        most > 5000
+        sun(&screen) > 3000
     });
     // Gallery in the navigation bar.
     screen.click(265.0, 675.0);
@@ -541,7 +578,7 @@ fn photos_without_a_file_cannot_be_opened() {
     let viewer = screen.0.global::<Viewer>();
     assert!(!viewer.get_open());
     screen.click(350.0, 150.0);
-    assert_eq!(photo(&screen), "SN 123456789, 1 / 1");
+    assert_eq!(photo(&screen), "#roll-123456789, 1 / 1");
 }
 
 #[test]
@@ -570,7 +607,7 @@ fn only_visible_photos_are_loaded() {
     screen.settle();
     assert!(thumbnails() < 60, "the photos in between were skipped");
     screen.press(Key::Return);
-    assert_eq!(photo(&screen), "SN 123456789, 120 / 120");
+    assert_eq!(photo(&screen), "#roll-123456789, 120 / 120");
 }
 
 #[test]
@@ -615,6 +652,8 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     screen.settle();
     assert!(step(&screen) == UnloadStep::Form);
     let unload = screen.0.global::<Unload>();
+    unload.set_wanted(Wanted::Both);
+    unload.set_delete_after(false);
     screen.write("Home");
     screen.press(Key::Return);
     screen.press(Key::Return);
@@ -673,7 +712,6 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     });
     assert_eq!(unload.get_message(), "4 files downloaded.");
     assert_eq!((unload.get_files_done(), unload.get_files_total()), (4, 4));
-    assert!(unload.get_log().row_count() >= 8);
     screen.settle();
     screen.press(Key::Return);
     assert!(!unload.get_open() && unload.get_password().is_empty());
@@ -690,6 +728,8 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     screen.settle();
     assert_eq!(unload.get_picked(), 0);
     assert!(unload.get_network().is_empty());
+    unload.set_wanted(Wanted::Both);
+    unload.set_delete_after(false);
     screen.press(Key::Return);
     screen.until("the end", |_| step(&screen) == UnloadStep::Done);
     assert_eq!(
@@ -697,12 +737,6 @@ fn own_a_camera_and_unload_with_the_keyboard() {
         "0 files downloaded. 4 files already here."
     );
 
-    // The log is closed until somebody wants to see it.
-    assert!(!unload.get_log_open());
-    screen.click(398.0, 82.0);
-    assert!(unload.get_log_open());
-    screen.press(Key::Escape);
-    assert!(!unload.get_log_open() && unload.get_open());
     screen.press(Key::Escape);
     assert!(!unload.get_open());
 
@@ -825,22 +859,25 @@ fn a_roll_with_only_dngs_opens_its_folder() {
     screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
     camera.invoke_unload(0);
     let unload = screen.0.global::<Unload>();
-    assert!(unload.get_wanted() == Wanted::Both);
+    assert!(unload.get_wanted() == Wanted::Jpg && unload.get_delete_after());
     unload.invoke_choose(true);
     screen.settle();
-    // "Only DNG", below the two text fields.
-    screen.click(220.0, 438.0);
+    // "Only DNG", with the name and the password folded away.
+    screen.click(220.0, 350.0);
     assert!(unload.get_wanted() == Wanted::Raw);
     unload.invoke_start();
     screen.until("the end", |_| step(&screen) == UnloadStep::Done);
-    assert_eq!(unload.get_message(), "2 files downloaded.");
+    assert_eq!(
+        unload.get_message(),
+        "2 files downloaded. 4 files deleted from the camera."
+    );
     unload.invoke_go_to_lab();
     screen.until("the roll", |app| {
         app.global::<Library>().get_lab_count() == 1
     });
     screen.settle();
     // Where "Develop" would be.
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     let note = setup.folder.path().join("shown.txt");
     screen.until("the folder", |_| note.exists());
     assert!(!screen.0.global::<Developing>().get_running());
@@ -924,7 +961,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
     setup.store.save(&id, &roll).unwrap();
     let screen = open(&setup);
     assert_eq!(setup.services.settings.load(), Settings::default());
-    screen.resize(440, 1560);
+    screen.resize(440, 1620);
     screen.control("4");
     screen.settle();
     // A long one takes several lines, and then everything is further down.
@@ -938,9 +975,9 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
         (settings.film_mode, settings.notify, settings.date_stamp)
     };
     // The second mode, then the two switches.
-    screen.click(200.0, 750.0);
+    screen.click(200.0, 1016.0);
     screen.until("film mode", |_| saved() == (true, false, false));
-    screen.click(370.0, 890.0);
+    screen.click(370.0, 1311.0);
     screen.until("notifications", |_| saved() == (true, true, false));
     let planned = || setup.notifier.planned.lock().unwrap().clone();
     screen.until("the reminder", |_| planned().is_some());
@@ -948,7 +985,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
         planned().unwrap()[0].text,
         "Your roll is ready. Develop it in the Lab."
     );
-    screen.click(370.0, 982.0);
+    screen.click(370.0, 1403.0);
     screen.until("the date", |_| saved() == (true, true, true));
     let preferences = screen.0.global::<Preferences>();
     assert!(preferences.get_film_mode() && preferences.get_notify());
@@ -959,9 +996,25 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
     screen.settle();
     let card = screen.0.global::<Library>().get_lab().row_data(0).unwrap();
     assert_eq!(card.cards.row_data(0).unwrap().hours_left, 24);
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.settle();
     assert!(!screen.0.global::<Developing>().get_running());
+
+    // Coffee for the lab, above the switches.
+    let library = screen.0.global::<Library>();
+    assert_eq!(library.get_waiting_count(), 1);
+    screen.resize(440, 1620);
+    screen.control("4");
+    screen.settle();
+    screen.click(200.0, 1206.0);
+    screen.until("the release", |_| library.get_waiting_count() == 0);
+    assert_eq!(
+        message(&screen),
+        "The coffee worked: 1 roll is ready in the Lab."
+    );
+    assert_eq!(library.get_lab_count(), 1);
+    assert_eq!(setup.roll(&id).ready_at, None);
+    assert_eq!(planned(), Some(Vec::new()));
 
     // Everything is as it was left after a new start.
     drop(screen);
@@ -1002,6 +1055,188 @@ fn another_photo_folder_can_be_chosen() {
 }
 
 #[test]
+fn another_filter_folder_can_be_chosen() {
+    let mut setup = setup();
+    let chosen = setup.folder.path().join("exports");
+    std::fs::create_dir(&chosen).unwrap();
+    let first = setup.folder.path().join("documents").join("filters");
+    setup.services.filters = Arc::new(FsFilters::new(first.clone()));
+    let screen = open(&setup);
+    let preferences = screen.0.global::<Preferences>();
+    let shown = || std::path::PathBuf::from(preferences.get_filter_folder().as_str());
+    screen.until("the first folder", |_| shown() == first);
+    let note = setup.folder.path().join("shown.txt");
+    let opened = |folder: &std::path::Path| {
+        preferences.invoke_show_filter_folder();
+        screen.until("the folder", |_| {
+            std::fs::read_to_string(&note).is_ok_and(|note| note == folder.to_string_lossy())
+        });
+    };
+    opened(&first);
+    assert!(first.is_dir(), "it is created for the user");
+
+    preferences.invoke_choose_filter_folder();
+    screen.until("the other folder", |_| shown() == chosen);
+    assert_eq!(
+        message(&screen),
+        format!("Filters are read from {}.", chosen.display())
+    );
+    opened(&chosen);
+    assert_eq!(setup.services.filters.folder(), chosen);
+    // Other choices do not touch it.
+    preferences.set_date_stamp(true);
+    preferences.invoke_changed();
+    screen.until("the settings", |_| {
+        setup.services.settings.load().date_stamp
+    });
+    assert_eq!(setup.services.settings.load().filter_folder, Some(chosen));
+}
+
+#[test]
+fn a_new_filter_becomes_a_film() {
+    let mut setup = setup();
+    let id = developed(&setup, 1, 1);
+    let folder = setup.folder.path().join("filters");
+    setup.services.filters = Arc::new(FsFilters::new(folder.clone()));
+    let picture = FakeFilters.find("haze").unwrap().unwrap();
+    let file = setup.folder.path().join("warm_light.png");
+    std::fs::write(&file, &picture).unwrap();
+    let note = setup.folder.path().join("picked.txt");
+    std::fs::write(&note, file.to_str().unwrap()).unwrap();
+
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.click(120.0, 682.0);
+    let picker = screen.0.global::<Picker>();
+    let form = screen.0.global::<FilterForm>();
+    assert!(picker.get_open());
+    // The button in the corner. The first thing to do is choosing a file.
+    screen.click(380.0, 84.0);
+    assert_eq!(dialog(&screen), DialogKind::EditFilter);
+    assert!(form.get_file().is_empty());
+    screen.press(Key::Return);
+    screen.until("the file", |_| form.get_file() == "warm_light.png");
+    screen.until("the preview", |_| {
+        form.get_preview().state == TileState::Ready
+    });
+    assert_eq!(form.get_filter_name(), "Warm light");
+    let first = form.get_preview().picture.to_rgb8().unwrap();
+
+    // The name is selected, so typing replaces it.
+    screen.write("Sera");
+    screen.press(Key::Tab);
+    screen.write("Soft");
+    screen.press(Key::Tab);
+    screen.press(Key::Tab);
+    for _ in 0..8 {
+        screen.press(Key::LeftArrow);
+    }
+    assert_eq!(form.get_strength(), 60);
+    let changed = || form.get_preview().picture.to_rgb8().unwrap();
+    screen.until("the weaker preview", |_| {
+        changed().as_bytes() != first.as_bytes()
+    });
+    // Another file keeps what was typed.
+    form.invoke_choose_file();
+    screen.settle();
+    assert_eq!(
+        (&*form.get_filter_name(), form.get_strength()),
+        ("Sera", 60)
+    );
+    form.invoke_save();
+    screen.until("the new film", |_| picker.get_films().row_count() == 8);
+    screen.settle();
+    assert_eq!(dialog(&screen), DialogKind::None);
+    assert_eq!(message(&screen), "Sera is among your films now.");
+    assert!(folder.join("Sera.png").exists() && folder.join("Sera.json").exists());
+    assert_eq!(picker.get_current(), 7, "it is chosen at once");
+    let card = picker.get_films().row_data(7).unwrap();
+    assert!(card.own && card.description == "Soft");
+
+    // The keys work again, and the film develops the roll.
+    screen.press(Key::Return);
+    screen.until("the result", |_| message(&screen) == "Developed with Sera");
+    assert_eq!(setup.roll(&id).developed_film.as_deref(), Some("own:Sera"));
+    screen.until("the name of the film", |app| {
+        app.global::<Roll>().get_film() == "Sera"
+    });
+
+    // The next time it is the suggestion. Its dialog has no file to choose.
+    screen.until("the end of the animation", |app| {
+        !app.global::<Developing>().get_ending()
+    });
+    screen.settle();
+    screen.click(120.0, 682.0);
+    assert!(picker.get_open());
+    screen.settle();
+    assert_eq!(picker.get_current(), 7);
+    form.invoke_edit(7);
+    screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
+    assert!(form.get_editing() && form.get_description() == "Soft");
+    screen.press(Key::Escape);
+    assert_eq!(dialog(&screen), DialogKind::None);
+
+    form.invoke_ask_to_remove(7);
+    screen.draw();
+    assert_eq!(dialog(&screen), DialogKind::RemoveFilter);
+    assert_eq!(form.get_doomed(), "Sera");
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    screen.until("the shorter list", |_| picker.get_films().row_count() == 7);
+    assert_eq!(picker.get_current(), 6);
+    assert!(!folder.join("Sera.json").exists());
+}
+
+#[test]
+fn the_filter_dialog_works_in_a_low_window() {
+    let setup = setup();
+    let screen = Screen::open(&setup.services, 360, 600, 1.0);
+    let form = screen.0.global::<FilterForm>();
+    form.invoke_add();
+    screen.settle();
+    // From the button to the switch, which is below the edge at first.
+    for _ in 0..5 {
+        screen.press(Key::Tab);
+    }
+    screen.settle();
+    screen.press(Key::Space);
+    assert!(form.get_black_and_white());
+    screen.click(305.0, 480.0);
+    assert!(!form.get_black_and_white(), "it is in sight now");
+}
+
+#[test]
+fn a_file_put_into_the_folder_appears_by_itself() {
+    let mut setup = setup();
+    developed(&setup, 1, 1);
+    let folder = setup.folder.path().join("filters");
+    std::fs::create_dir(&folder).unwrap();
+    setup.services.filters = Arc::new(FsFilters::new(folder.clone()));
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.click(120.0, 682.0);
+    let picker = screen.0.global::<Picker>();
+    screen.press(Key::LeftArrow);
+    assert_eq!(picker.get_current(), 3);
+    let picture = FakeFilters.find("haze").unwrap().unwrap();
+    std::fs::write(folder.join("neutral.png"), picture).unwrap();
+    std::fs::write(folder.join("holiday.png"), "no filter").unwrap();
+    screen.until("both files", |_| picker.get_films().row_count() == 9);
+    assert_eq!(picker.get_current(), 3, "the choice stays");
+    let state = |index| {
+        let card = picker.get_films().row_data(index).unwrap();
+        (card.label, card.samples.row_data(index).unwrap().state)
+    };
+    screen.until("the samples", |_| {
+        state(7).1 != TileState::Loading && state(8).1 != TileState::Loading
+    });
+    assert_eq!(state(7), ("Holiday".into(), TileState::Missing));
+    assert_eq!(state(8), ("Neutral".into(), TileState::Ready));
+    screen.press(Key::End);
+    assert_eq!(picker.get_current(), 8);
+}
+
+#[test]
 fn everything_fits_into_a_phone() {
     let setup = setup();
     let id = setup.add_roll(1, 7);
@@ -1010,13 +1245,19 @@ fn everything_fits_into_a_phone() {
     screen.control(LAB);
     screen.settle();
     // Develop is in the right corner of the card, and Export takes its place.
-    screen.click(300.0, 225.0);
+    screen.click(300.0, 353.0);
     screen.until("the gallery", |app| app.get_current_section() == 2);
     assert!(setup.roll(&id).developed);
+    screen.until("the end of the animation", |app| {
+        !app.global::<Developing>().get_ending()
+    });
     screen.settle();
     let side = screen.0.global::<Library>().get_preview_size();
-    assert!(4.0 * side + 3.0 * 8.0 <= 320.0 - 2.0 * 16.0, "{side}");
-    screen.click(290.0, 127.0 + 92.0 + side + 22.0);
+    assert!(
+        3.0 * (side + 10.0) + 2.0 * 8.0 <= 320.0 - 2.0 * 16.0,
+        "{side}"
+    );
+    screen.click(290.0, 127.0 + 124.0 + side);
     assert!(dialog(&screen) == DialogKind::ExportRoll);
 }
 
@@ -1077,4 +1318,222 @@ fn the_key_can_be_shared_and_replaced() {
     screen.until("a new key", |_| {
         stored().is_some_and(|key| key != *b"key-of-this-test")
     });
+}
+
+/// A filter folder like that of the user, instead of the fake filters.
+fn real_filters(setup: &mut Setup) -> std::path::PathBuf {
+    let folder = setup.folder.path().join("filters");
+    std::fs::create_dir(&folder).unwrap();
+    let gold = FakeFilters.find("gold").unwrap().unwrap();
+    std::fs::write(folder.join("gold.png"), gold).unwrap();
+    setup.services.filters = Arc::new(FsFilters::new(folder.clone()));
+    folder
+}
+
+fn picture(image: &slint::Image) -> Vec<u8> {
+    image.to_rgb8().unwrap().as_bytes().to_vec()
+}
+
+fn preview(screen: &Screen) -> Vec<u8> {
+    let editor = screen.0.global::<Editor>();
+    screen.until("the preview", |_| editor.get_state() == TileState::Ready);
+    screen.settle();
+    picture(&editor.get_picture())
+}
+
+#[test]
+fn make_a_filter_from_the_lab() {
+    let mut setup = setup();
+    let folder = real_filters(&mut setup);
+    developed(&setup, 1, 4);
+    let screen = open(&setup);
+    let editor = screen.0.global::<Editor>();
+    screen.control(LAB);
+    screen.settle();
+    // The box below the title.
+    screen.click(300.0, 180.0);
+    assert!(editor.get_open() && editor.get_choosing());
+    screen.until("the photos", |_| !editor.get_photos_loading());
+    // The roll with its two rows, and the photo that comes with the app.
+    assert_eq!(editor.get_photo_rows().row_count(), 5);
+    // Without a photo there is nothing to do here.
+    screen.press(Key::Escape);
+    assert!(!editor.get_open());
+
+    screen.click(300.0, 180.0);
+    screen.until("the photos", |_| !editor.get_photos_loading());
+    screen.settle();
+    screen.click(80.0, 220.0);
+    assert!(!editor.get_choosing());
+    let before = preview(&screen);
+    screen.until("the films", |_| editor.get_start_names().row_count() == 3);
+    let names: Vec<_> = editor.get_start_names().iter().collect();
+    assert_eq!(names, ["No film", "Gold", "Sample"], "only what is there");
+    assert_eq!(editor.get_start(), 1, "like the photo in the gallery");
+
+    // The first slider. It starts in the middle.
+    editor.get_light().set_row_data(0, 40);
+    editor.invoke_adjusted();
+    screen.until("the brighter preview", |_| {
+        picture(&editor.get_picture()) != before
+    });
+    assert!(editor.get_adjustable());
+    screen.press(Key::Escape);
+    assert_eq!(dialog(&screen), DialogKind::DiscardFilter);
+    screen.press(Key::Escape);
+    assert!(editor.get_open(), "nothing is lost");
+
+    // Save asks only for the name.
+    screen.click(385.0, 82.0);
+    screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
+    let form = screen.0.global::<FilterForm>();
+    assert!(form.get_made_here());
+    assert_eq!(form.get_filter_name(), "My filter");
+    screen.write("Evening");
+    screen.press(Key::Return);
+    screen.until("the end", |_| !editor.get_open());
+    assert_eq!(message(&screen), "Evening is among your films now.");
+    let details = std::fs::read_to_string(folder.join("Evening.json")).unwrap();
+    assert!(details.contains("\"exposure\": 40"), "{details}");
+}
+
+#[test]
+fn make_a_filter_from_an_open_photo_and_change_it() {
+    let mut setup = setup();
+    real_filters(&mut setup);
+    let id = developed(&setup, 1, 2);
+    let screen = open(&setup);
+    let editor = screen.0.global::<Editor>();
+    let viewer = screen.0.global::<Viewer>();
+    let picker = screen.0.global::<Picker>();
+    open_roll(&screen);
+    screen.0.global::<Roll>().invoke_show_photo(0);
+    screen.until("the photo", |_| viewer.get_state() == TileState::Ready);
+    assert!(viewer.get_can_create_filter());
+    // The button below the photo.
+    screen.click(220.0, 678.0);
+    assert!(editor.get_open() && !editor.get_choosing());
+    let start = preview(&screen);
+    let size = editor.get_picture().size();
+    assert_eq!(size, editor.get_original().size());
+
+    // Nothing was changed, so it closes at once, and the keys work in the viewer.
+    screen.press(Key::Escape);
+    assert!(!editor.get_open() && viewer.get_open());
+    screen.press(Key::RightArrow);
+    assert_eq!(viewer.get_details(), "2 / 2");
+    viewer.invoke_create_filter();
+    preview(&screen);
+
+    // With the keyboard: from the back button to Export, Save, the two buttons
+    // on the photo, the three films, and the first slider.
+    for _ in 0..9 {
+        screen.press(Key::Tab);
+    }
+    screen.press(Key::LeftArrow);
+    assert_eq!(editor.get_light().row_data(0).unwrap(), -5);
+    screen.press(Key::Home);
+    assert_eq!(editor.get_light().row_data(0).unwrap(), -100);
+    screen.press(Key::Delete);
+    assert_eq!(editor.get_light().row_data(0).unwrap(), 0);
+    editor.get_colour().set_row_data(0, -100);
+    editor.get_film().set_row_data(1, true);
+    editor.invoke_adjusted();
+    screen.until("the new preview", |_| {
+        picture(&editor.get_picture()) != start
+    });
+    editor.invoke_save();
+    screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
+    screen.press(Key::Return);
+    screen.until("the end", |_| !editor.get_open());
+    screen.press(Key::Escape);
+    assert!(!viewer.get_open());
+
+    // It develops the roll, and its pencil leads back to the sliders.
+    screen.0.global::<Roll>().invoke_choose_film();
+    screen.until("the films", |_| picker.get_films().row_count() == 8);
+    screen.0.global::<FilterForm>().invoke_edit(7);
+    screen.until("the editor", |_| editor.get_open());
+    assert_eq!(editor.get_title(), "My filter");
+    assert_eq!(editor.get_colour().row_data(0).unwrap(), -100);
+    assert!(editor.get_film().row_data(1).unwrap() && !editor.get_lens().row_data(0).unwrap());
+    assert_eq!(editor.get_start(), 1);
+    preview(&screen);
+    let sample = || {
+        let card = picker.get_films().row_data(7).unwrap();
+        card.samples.row_data(7).unwrap()
+    };
+    screen.until("the sample", |_| sample().state == TileState::Ready);
+    let old = picture(&sample().picture);
+    editor.get_light().set_row_data(0, 80);
+    editor.invoke_save();
+    screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
+    let form = screen.0.global::<FilterForm>();
+    assert!(form.get_editing() && form.get_made_here());
+    form.invoke_save();
+    screen.until("the end", |_| !editor.get_open());
+    screen.until("the new sample", |_| {
+        sample().state == TileState::Ready && picture(&sample().picture) != old
+    });
+    screen.press(Key::End);
+    screen.press(Key::Return);
+    screen.until("the result", |_| {
+        message(&screen) == "Developed with My filter"
+    });
+    assert_eq!(
+        setup.roll(&id).developed_film.as_deref(),
+        Some("own:My filter")
+    );
+}
+
+#[test]
+fn the_editor_works_in_a_phone() {
+    let mut setup = setup();
+    real_filters(&mut setup);
+    let screen = Screen::open(&setup.services, 360, 600, 1.0);
+    let editor = screen.0.global::<Editor>();
+    editor.invoke_create();
+    screen.until("the photos", |_| !editor.get_photos_loading());
+    screen.settle();
+    // Only the sample photo is there.
+    assert_eq!(editor.get_photo_rows().row_count(), 2);
+    screen.press(Key::Tab);
+    screen.press(Key::Return);
+    let before = preview(&screen);
+    screen.until("the films", |_| editor.get_start_names().row_count() == 3);
+    // To the last button, which is far below the edge.
+    editor.get_colour().set_row_data(2, 30);
+    editor.invoke_adjusted();
+    screen.until("the new preview", |_| {
+        picture(&editor.get_picture()) != before
+    });
+    for _ in 0..24 {
+        screen.press(Key::Tab);
+    }
+    screen.settle();
+    screen.press(Key::Return);
+    assert_eq!(
+        editor.get_colour().row_data(2).unwrap(),
+        0,
+        "everything is reset"
+    );
+}
+
+/// The time of the old message ends in the moment when a new one comes.
+#[test]
+fn a_message_does_not_disappear_with_the_one_before() {
+    let screen = open(&setup());
+    let shell = screen.0.global::<Shell>();
+    let say = |text: &str| {
+        shell.set_message(text.into());
+        shell.set_message_number(shell.get_message_number() + 1);
+    };
+    say("First");
+    screen.draw();
+    std::thread::sleep(std::time::Duration::from_millis(4100));
+    say("Second");
+    screen.draw();
+    screen.draw();
+    assert_eq!(message(&screen), "Second");
+    screen.until("the end", |_| message(&screen).is_empty());
 }

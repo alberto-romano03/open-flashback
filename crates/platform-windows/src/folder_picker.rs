@@ -1,4 +1,4 @@
-//! The folder dialog of Windows.
+//! The dialogs of Windows for folders and files.
 
 use std::env;
 use std::ffi::OsString;
@@ -12,34 +12,27 @@ use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
     CoTaskMemFree, CoUninitialize,
 };
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::{
-    FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog,
-    SIGDN_FILESYSPATH,
+    FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, FileOpenDialog,
+    FileSaveDialog, IFileDialog, SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-use windows::core::HSTRING;
+use windows::core::{HSTRING, w};
 
 pub struct WindowsFolderPicker;
 
 impl FolderPicker for WindowsFolderPicker {
-    /// Must run on a thread of its own, because it starts COM there.
-    #[allow(unsafe_code)]
     fn pick(&self, title: &str) -> Result<Option<PathBuf>, ShareError> {
-        // SAFETY: COM is started first and stopped last on this thread, and
-        // every COM object is gone before that, because `ask` owns them.
-        let result = unsafe {
-            CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)
-                .ok()
-                .map_err(failed)?;
-            let result = ask(title);
-            CoUninitialize();
-            result
-        };
-        match result {
-            Ok(folder) => Ok(Some(folder)),
-            Err(error) if error.code() == ERROR_CANCELLED.to_hresult() => Ok(None),
-            Err(error) => Err(failed(error)),
-        }
+        pick(title, Wanted::Folder)
+    }
+
+    fn pick_filter(&self, title: &str) -> Result<Option<PathBuf>, ShareError> {
+        pick(title, Wanted::Filter)
+    }
+
+    fn save_filter(&self, title: &str, name: &str) -> Result<Option<PathBuf>, ShareError> {
+        pick(title, Wanted::NewFilter(name))
     }
 
     fn show(&self, folder: &Path) -> Result<(), ShareError> {
@@ -52,6 +45,36 @@ impl FolderPicker for WindowsFolderPicker {
         started
             .map(drop)
             .map_err(|error| ShareError::Failed(error.to_string()))
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Wanted<'a> {
+    Folder,
+    /// A picture with colours.
+    Filter,
+    /// A place for one, with this name as the suggestion. Windows asks before
+    /// it replaces a file.
+    NewFilter(&'a str),
+}
+
+/// Must run on a thread of its own, because it starts COM there.
+#[allow(unsafe_code)]
+fn pick(title: &str, wanted: Wanted<'_>) -> Result<Option<PathBuf>, ShareError> {
+    // SAFETY: COM is started first and stopped last on this thread, and
+    // every COM object is gone before that, because `ask` owns them.
+    let result = unsafe {
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)
+            .ok()
+            .map_err(failed)?;
+        let result = ask(title, wanted);
+        CoUninitialize();
+        result
+    };
+    match result {
+        Ok(path) => Ok(Some(path)),
+        Err(error) if error.code() == ERROR_CANCELLED.to_hresult() => Ok(None),
+        Err(error) => Err(failed(error)),
     }
 }
 
@@ -75,19 +98,40 @@ fn own_window() -> Option<HWND> {
 ///
 /// COM must be running on this thread.
 #[allow(unsafe_code)]
-unsafe fn ask(title: &str) -> windows::core::Result<PathBuf> {
+unsafe fn ask(title: &str, wanted: Wanted<'_>) -> windows::core::Result<PathBuf> {
     // SAFETY: the caller started COM, and all arguments outlive the calls.
     // The path is copied before it is released, once.
     unsafe {
-        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL)?;
-        dialog.SetOptions(
-            dialog.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST,
-        )?;
+        let kind = match wanted {
+            Wanted::Folder | Wanted::Filter => &FileOpenDialog,
+            Wanted::NewFilter(_) => &FileSaveDialog,
+        };
+        let dialog: IFileDialog = CoCreateInstance(kind, None, CLSCTX_ALL)?;
+        let options = dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
+        match wanted {
+            Wanted::Folder => dialog.SetOptions(options | FOS_PICKFOLDERS)?,
+            Wanted::Filter => {
+                dialog.SetOptions(options | FOS_FILEMUSTEXIST)?;
+                dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
+                    pszName: w!("PNG"),
+                    pszSpec: w!("*.png;*.lut"),
+                }])?;
+            }
+            Wanted::NewFilter(name) => {
+                dialog.SetOptions(options)?;
+                dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
+                    pszName: w!("PNG"),
+                    pszSpec: w!("*.png"),
+                }])?;
+                dialog.SetDefaultExtension(w!("png"))?;
+                dialog.SetFileName(&HSTRING::from(name))?;
+            }
+        }
         dialog.SetTitle(&HSTRING::from(title))?;
         dialog.Show(own_window())?;
         let path = dialog.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
-        let folder = PathBuf::from(OsString::from_wide(path.as_wide()));
+        let chosen = PathBuf::from(OsString::from_wide(path.as_wide()));
         CoTaskMemFree(Some(path.as_ptr().cast_const().cast()));
-        Ok(folder)
+        Ok(chosen)
     }
 }

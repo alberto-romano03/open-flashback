@@ -74,3 +74,31 @@ export component Message inherits VerticalLayout {
         wrap: word-wrap;
     }
 }
+
+// A card with its name above it.
+export component Section inherits VerticalLayout {
+    in property <string> title;
+
+    spacing: Theme.space-8;
+
+    Text {
+        text: root.title;
+        color: Theme.text-muted;
+        font-size: Theme.size-label;
+        font-weight: 600;
+        letter-spacing: 0.6px;
+    }
+
+    Rectangle {
+        height: content.preferred-height;
+        border-radius: Theme.radius-card;
+        background: Theme.surface;
+
+        content := VerticalLayout {
+            padding: Theme.space-20;
+            spacing: Theme.space-16;
+
+            @children
+        }
+    }
+}

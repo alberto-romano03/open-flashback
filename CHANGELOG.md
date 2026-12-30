@@ -1,5 +1,35 @@
 # Changes
 
+## 1.2.0 (2026-12-30)
+
+- An app for Android 8 and later, tested on one phone so far. [ANDROID.md](docs/ANDROID.md) lists what has been tested and what
+  differs from Windows
+- Filters are now in `Documents\OpenFlashback\filters` instead of next to the program, so they stay when you replace the app. The
+  settings open this folder and can choose another. Move the filters you have there
+- Your own filters: every PNG filter in the folder is a film you can choose. **Add new filter** gives it a name, a description, an
+  author and a strength, or makes it black and white
+- A filter editor: **Create filter** at the top of the Lab or below an open photo. It has sliders for light and colour, lens and film effects, and
+  shows the result while you move them. Save the filter as a film of your own, or export its colours as a PNG file
+- The films are shown on a real photo instead of a drawing
+- A message no longer disappears at once if it comes just when the one before ends
+- An open roll shows the film it was developed with
+- A roll without a name of its own is called `#roll-123456789` instead of `SN 123456789`
+- Lines and borders are a plain light grey in every colour of the app
+- New roll cards in the Lab, with a film in its cassette. A roll that waits 24 hours is gold and shows how long it has waited
+- New roll cards in the Gallery: the name on a band in the colour of your camera, with the number of photos and the film, and the
+  first photos as prints on paper
+- While a roll is developed, a film rolls out of its cassette. The animation is simple, so that the computer has time for the photos
+- Rolls that wait 24 hours can be set free early: **Bribe the lab with coffee** in the settings. They stay in the Lab until you develop
+  them
+- A transfer fetches only the JPEGs and then deletes the photos from the camera, unless you choose otherwise. Before, it fetched
+  JPEG and DNG and deleted nothing
+- Name and password of the camera's Wi-Fi are folded away, because they work as they are. The log is gone from the transfer page
+- Dark mode spreads in a circle from its switch, which is only in the settings now
+- A new opening: the sun of the logo turns to the side, and the word grows out from behind it
+- A new logo in the title bar; its sun turns when something happens
+- Photos glide from one to the next instead of jumping. They follow the finger or the mouse, and a short swipe is enough. Zooming with
+  a button, the wheel or a double click and scrolling with the keyboard are smooth too
+
 ## 1.1.0 (2026-12-28)
 
 - Self-timer: the camera takes a photo after 3, 5 or 10 seconds

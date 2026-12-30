@@ -144,12 +144,21 @@ export component CameraPage inherits Page {
 
         HorizontalLayout {
             alignment: center;
+            spacing: Theme.space-12;
 
             PillButton {
                 text: @tr("Try again");
                 kind: ButtonKind.outline;
                 clicked => {
                     Camera.retry();
+                }
+            }
+
+            if Camera.not-allowed: PillButton {
+                text: @tr("Open settings");
+                kind: ButtonKind.outline;
+                clicked => {
+                    Camera.open-settings();
                 }
             }
         }

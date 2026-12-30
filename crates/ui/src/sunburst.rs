@@ -1,14 +1,14 @@
-//! Frames of the turning sunburst in the title bar.
+//! Frames of the turning sunburst in the title bar and in the opening animation.
 //!
 //! Slint's software renderer cannot rotate images, so the star is drawn at a
 //! few angles up front. It has 12 points and looks the same every 30 degrees,
-//! so 15 frames 2 degrees apart are enough for a smooth loop.
+//! so 30 frames one degree apart are enough, also when it slows down.
 
 use slint::{Image, LoadImageError};
 
 const STAR: &str = include_str!("../assets/images/sun.svg");
-const FRAMES: u8 = 15;
-const DEGREES_PER_FRAME: f32 = 2.0;
+const FRAMES: u8 = 30;
+const DEGREES_PER_FRAME: f32 = 1.0;
 
 pub(crate) fn frames() -> Result<Vec<Image>, LoadImageError> {
     (0..FRAMES)

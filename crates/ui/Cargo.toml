@@ -23,6 +23,9 @@ tracing.workspace = true
 [target.'cfg(windows)'.dependencies]
 slint = { workspace = true, features = ["unstable-winit-030"] }
 
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { workspace = true, features = ["backend-android-activity-06"] }
+
 [build-dependencies]
 slint-build.workspace = true
 

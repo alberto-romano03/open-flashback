@@ -58,7 +58,7 @@ fn no_text_is_written_directly_into_a_page() {
                 let translated = before.contains("@tr(") || before.ends_with("@image-url(");
                 let letters = words(text).chars().filter(|c| c.is_alphabetic()).count();
                 assert!(
-                    translated || letters < 2 || text == "OpenFlashback",
+                    translated || letters < 2 || ["OpenFlashback", "Open"].contains(&text),
                     "{}: use @tr for {text:?}",
                     path.display()
                 );

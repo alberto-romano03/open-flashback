@@ -1,4 +1,4 @@
-import { Theme } from "../theme.slint";
+import { Curves, Theme } from "../theme.slint";
 
 component WindowButton inherits Rectangle {
     in property <string> label;
@@ -26,30 +26,58 @@ component WindowButton inherits Rectangle {
     }
 }
 
-// Replaces the native title bar: brand on the left, window buttons on the right.
+// The sun of the logo. It gathers itself, turns, and settles. While the app
+// works it takes one such spin after the other, now and then a double one.
+component Sun inherits Image {
+    in property <[image]> frames;
+    in property <bool> busy;
+    property <float> goal: 0;
+    property <float> turned: self.goal;
+    property <duration> time: Theme.spin;
+    property <int> beat: 0;
+
+    public function spin(turns: int) {
+        root.time = Theme.spin * (abs(turns) + 1) / 2;
+        root.goal += turns * 360;
+    }
+
+    accessible-role: none;
+    // The sun has 12 points: after 30 degrees it looks the same again.
+    source: root.frames[floor(Math.mod(root.turned, 30) / 30 * root.frames.length)];
+    animate turned { duration: root.time; easing: Curves.spin; }
+    changed busy => {
+        if (root.busy) {
+            root.beat = 0;
+            root.spin(1);
+        }
+    }
+
+    Timer {
+        interval: Theme.spin * 1.6;
+        running: root.busy;
+        triggered => {
+            root.beat = Math.mod(root.beat + 1, 3);
+            root.spin(root.beat == 2 ? 2 : 1);
+        }
+    }
+}
+
+// Replaces the native title bar: the logo on the left, window buttons on the right.
 export component TitleBar inherits Rectangle {
     in property <bool> maximized;
-    // The sunburst turns only while the app is working.
     in property <bool> busy;
     in property <[image]> sunburst-frames;
     callback minimize();
     callback toggle-maximize();
     callback close();
 
-    property <int> frame: 0;
+    // Turns the sun; backwards if negative.
+    public function spin(turns: int) {
+        sun.spin(turns);
+    }
 
     height: Theme.title-bar-height;
     background: Theme.bar;
-
-    // The frames cover 30 degrees, after which the 12-pointed sun looks the
-    // same again. A full turn takes 9 s.
-    Timer {
-        interval: 50ms;
-        running: root.busy;
-        triggered => {
-            root.frame = Math.mod(root.frame + 1, max(1, root.sunburst-frames.length));
-        }
-    }
 
     HorizontalLayout {
         WindowMoveArea {
@@ -63,44 +91,38 @@ export component TitleBar inherits Rectangle {
 
             HorizontalLayout {
                 padding-left: Theme.space-20;
-                spacing: 10px;
+                spacing: 2px;
                 alignment: start;
+                accessible-role: image;
+                accessible-label: "OpenFlashback";
 
                 VerticalLayout {
                     alignment: center;
 
                     Text {
-                        text: "OpenFlashback";
+                        accessible-role: none;
+                        text: "Open";
                         color: Theme.on-bar;
                         font-family: Theme.font-display;
-                        font-size: 20px;
+                        font-size: 22px;
                         font-weight: 700;
                     }
                 }
 
-                if root.width >= 400px: VerticalLayout {
+                VerticalLayout {
                     alignment: center;
 
-                    Image {
-                        accessible-role: none;
-                        source: root.sunburst-frames[root.frame];
+                    sun := Sun {
                         width: 20px;
                         height: 20px;
+                        frames: root.sunburst-frames;
+                        busy: root.busy;
                     }
                 }
             }
         }
 
-        WindowButton {
-            label: Theme.night ? @tr("Light mode") : @tr("Dark mode");
-            icon: Theme.night ? @image-url("../../assets/icons/sun.svg") : @image-url("../../assets/icons/moon.svg");
-            clicked => {
-                Theme.night = !Theme.night;
-                Theme.chosen();
-            }
-        }
-
-        WindowButton {
+        if !Theme.mobile: WindowButton {
             label: @tr("Minimize");
             icon: @image-url("../../assets/icons/window-minimize.svg");
             clicked => {
@@ -108,7 +130,7 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        WindowButton {
+        if !Theme.mobile: WindowButton {
             label: root.maximized ? @tr("Restore") : @tr("Maximize");
             icon: root.maximized ? @image-url("../../assets/icons/window-restore.svg") : @image-url("../../assets/icons/window-maximize.svg");
             clicked => {
@@ -116,7 +138,7 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        WindowButton {
+        if !Theme.mobile: WindowButton {
             label: @tr("Close");
             icon: @image-url("../../assets/icons/window-close.svg");
             hover: Theme.window-close-hover;

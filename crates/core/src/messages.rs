@@ -35,6 +35,8 @@ pub enum Notice {
     RollIncomplete,
     /// It has to wait in the film mode.
     RollWaiting,
+    /// This many rolls do not have to wait any longer.
+    RollsReleased(usize),
     Recycled,
     AlreadyDeveloping,
     AlreadyExporting,
@@ -46,9 +48,22 @@ pub enum Notice {
         folder: PathBuf,
     },
     ExportCancelled,
+    /// This many photos are among the pictures of the phone.
+    SavedToGallery(usize),
     SharingCancelled,
     /// New rolls go into this folder from now on.
     PhotoFolder(PathBuf),
+    /// The filters are read from this folder from now on.
+    FilterFolder(PathBuf),
+    /// The user has a new film with this name.
+    FilterAdded(String),
+    FilterGone,
+    /// A filter was written to this file.
+    FilterExported {
+        file: PathBuf,
+        /// It has effects, which are not part of the file.
+        without_effects: bool,
+    },
     Failed(Task, Problem),
 }
 
@@ -61,11 +76,17 @@ pub enum Task {
     SaveNetworks,
     SaveSettings,
     ReadRoll,
+    ReleaseRolls,
     Rename,
     Delete,
     ShowFolder,
     ChooseFolder,
+    OpenFilter,
+    SaveFilter,
+    RemoveFilter,
+    ExportFilter,
     Export,
+    SaveToGallery,
     Share,
     Notify,
 }
@@ -122,6 +143,8 @@ pub enum Problem {
     /// The user has to add the filter of this film first.
     FilterMissing(Film),
     FilterUnusable(Film),
+    /// The chosen picture is no filter.
+    NotAFilter,
     /// Notifications are off in the system settings.
     NotificationsOff,
     /// A part of the app crashed.
@@ -219,6 +242,16 @@ impl From<&FileError> for Problem {
     }
 }
 
+impl From<&LookError> for Problem {
+    fn from(error: &LookError) -> Self {
+        match error {
+            LookError::Missing(film) => Self::FilterMissing(film.clone()),
+            LookError::Unusable(film) => Self::FilterUnusable(film.clone()),
+            LookError::Unreadable { .. } => Self::Other(error.to_string()),
+        }
+    }
+}
+
 impl From<&DevelopError> for Problem {
     fn from(error: &DevelopError) -> Self {
         match error {
@@ -229,11 +262,7 @@ impl From<&DevelopError> for Problem {
                 reason: source.to_string(),
             },
             DevelopError::Store(error) => error.into(),
-            DevelopError::Look(LookError::Missing(film)) => Self::FilterMissing(*film),
-            DevelopError::Look(LookError::Unusable(film)) => Self::FilterUnusable(*film),
-            DevelopError::Look(error @ LookError::Unreadable { .. }) => {
-                Self::Other(error.to_string())
-            }
+            DevelopError::Look(error) => error.into(),
             DevelopError::Stamp(error) => Self::Other(error.to_string()),
             DevelopError::Cancelled | DevelopError::Crashed => Self::Stopped,
         }

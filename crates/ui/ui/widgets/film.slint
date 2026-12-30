@@ -1,0 +1,134 @@
+import { Theme } from "../theme.slint";
+
+// The strap has the colour of the camera's, and is seen through a gap in the
+// picture.
+component Cassette inherits Rectangle {
+    width: 62px;
+    height: 104px;
+
+    Rectangle {
+        x: 5px;
+        width: 52px;
+        height: 50px;
+        background: Theme.look.strap;
+    }
+
+    Image {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        source: @image-url("../../assets/images/cassette.svg");
+    }
+}
+
+// A film with nothing to see on it yet, and its cassette. The colour around it
+// shows through the holes.
+export component UndevelopedFilm inherits Rectangle {
+    in property <length> margin;
+
+    clip: true;
+    accessible-role: none;
+
+    Rectangle {
+        x: root.margin + 56px;
+        width: parent.width - self.x;
+        height: 74px;
+        background: Theme.dark;
+        clip: true;
+
+        Image {
+            x: 0;
+            width: 76px;
+            height: 74px;
+            source: @image-url("../../assets/images/film-holes.svg");
+            colorize: root.background;
+        }
+
+        Rectangle {
+            x: 10px;
+            width: 68px;
+            height: 46px;
+            border-radius: 2.5px;
+            background: Theme.latent;
+        }
+    }
+
+    Cassette {
+        x: root.margin;
+    }
+}
+
+// A film that rolls out of its cassette. Only a few plain shapes move, because
+// the computer or the phone is busy with the photos meanwhile.
+export component RollingFilm inherits Rectangle {
+    in property <bool> rolling: true;
+    // The film goes back into the cassette.
+    in property <bool> backwards;
+    // All pictures are there.
+    in property <bool> ready;
+
+    // Where the film leaves the cassette.
+    property <length> mouth: 72px;
+    property <length> pitch: 76px;
+    property <length> tall: 74px;
+    // How much film has come out, in frames.
+    property <float> out: 1000;
+    property <int> newest: floor(root.out);
+    property <float> light: root.ready ? 1 : 0;
+    property <[color]> tones: [Theme.look.accent, Theme.look.strap, Theme.gold, Theme.look.soft];
+    animate light { duration: Theme.normal; }
+
+    height: 140px;
+    clip: true;
+    // Lighter than the film, also at night.
+    background: Theme.night ? Theme.outline : Theme.surface-cream;
+    accessible-role: none;
+
+    Timer {
+        interval: Theme.film-step;
+        running: root.rolling;
+        triggered => {
+            root.out += root.backwards ? -0.08 : 0.025;
+        }
+    }
+
+    Rectangle {
+        x: root.mouth;
+        width: parent.width - self.x;
+        height: root.tall;
+        background: Theme.dark;
+        clip: true;
+
+        for index in ceil((root.width - root.mouth) / root.pitch) + 1: Rectangle {
+            property <int> number: root.newest - index;
+
+            x: (root.out - self.number - 1) * root.pitch;
+            width: root.pitch;
+            height: root.tall;
+
+            Image {
+                source: @image-url("../../assets/images/film-holes.svg");
+                colorize: root.background;
+            }
+
+            // The picture appears on its way.
+            Rectangle {
+                property <float> seen: max(root.light, clamp(parent.x / (root.width * 0.5), 0, 1));
+
+                width: 68px;
+                height: 46px;
+                border-radius: 2.5px;
+                background: root.tones[Math.mod(parent.number, 4)].mix(Theme.latent, self.seen);
+
+                if self.seen > 0.05: Image {
+                    source: @image-url("../../assets/images/film-frame.svg");
+                    colorize: Theme.on-dark.with-alpha(0.55 * parent.seen);
+                }
+            }
+        }
+    }
+
+    Cassette {
+        x: 14px;
+    }
+}

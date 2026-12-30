@@ -1,19 +1,30 @@
-import { Theme } from "../theme.slint";
+import { Curves, Theme } from "../theme.slint";
 
-// The app opens behind this. A stripe is drawn, then everything fades.
+// The app opens behind this. The sun of the logo turns away from the middle,
+// and the word grows out from behind it. Then everything fades.
 export component Splash inherits Rectangle {
-    in property <image> stripe;
+    // The sun, a little further turned from one to the next.
+    in property <[image]> frames;
     callback finished();
-    property <float> drawn: 0;
+    // From the sun alone to the logo.
+    property <float> moved: 0;
+    property <float> turned: 0;
     property <float> shade: 1;
+
+    // The logo as it stands in the end, in proportion to its letters.
+    property <length> letters: min(root.width * 0.22, root.height * 0.2, Theme.size-splash);
+    property <length> sun: root.letters * 0.91;
+    property <length> logo: measure.preferred-width + root.letters * 0.09 + root.sun;
 
     background: Theme.background;
     opacity: root.shade;
     accessible-role: none;
-    animate drawn { duration: Theme.splash-time * 0.72; easing: cubic-bezier(0.645, 0.045, 0.355, 1.0); }
-    animate shade { delay: Theme.splash-time * 0.8; duration: Theme.splash-time * 0.2; easing: ease-in-out; }
+    animate moved { delay: Theme.splash-move * 0.2; duration: Theme.splash-move * 0.8; easing: Curves.slide; }
+    animate turned { duration: Theme.splash-move; easing: cubic-bezier(0.5, -0.12, 0.25, 1.06); }
+    animate shade { delay: Theme.splash-time * 0.85; duration: Theme.splash-time * 0.15; easing: ease-in-out; }
     init => {
-        root.drawn = 1;
+        root.moved = 1;
+        root.turned = 360;
         root.shade = 0;
     }
 
@@ -28,21 +39,36 @@ export component Splash inherits Rectangle {
         }
     }
 
-    Rectangle {
-        x: 0;
-        y: 0;
-        width: 100%;
-        height: parent.height * root.drawn;
-        clip: true;
+    measure := Text {
+        visible: false;
+        accessible-role: none;
+        text: word.text;
+        font-family: word.font-family;
+        font-size: root.letters;
+        font-weight: word.font-weight;
+    }
 
-        Image {
-            accessible-role: none;
-            x: 0;
-            y: 0;
-            width: root.width;
-            height: root.height;
-            image-fit: fill;
-            source: root.stripe;
-        }
+    word := Text {
+        // So small at first that the sun hides it.
+        font-size: root.letters * (0.24 + 0.76 * root.moved);
+        x: (root.width - self.width - (root.logo - measure.preferred-width) * root.moved) / 2;
+        y: (root.height - self.height) / 2;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        accessible-role: none;
+        text: "Open";
+        color: Theme.logo-ink;
+        font-family: Theme.font-display;
+        font-weight: 700;
+    }
+
+    Image {
+        width: root.sun * (1.7 - 0.7 * root.moved);
+        height: self.width;
+        x: (root.width - self.width + (root.logo - root.sun) * root.moved) / 2;
+        y: (root.height - self.height) / 2;
+        accessible-role: none;
+        // The sun has 12 points: after 30 degrees it looks the same again.
+        source: root.frames[floor(Math.mod(root.turned, 30) / 30 * root.frames.length)];
     }
 }

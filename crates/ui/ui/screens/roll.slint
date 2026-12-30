@@ -1,6 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Curves, Theme } from "../theme.slint";
 import { Roll, Shell, TileState } from "../state.slint";
+import { Texts } from "../texts.slint";
 import { BarSwitch, ButtonKind, IconButton, PillButton } from "../widgets/button.slint";
 import { Message } from "../widgets/page.slint";
 import { PhotoTile } from "../widgets/photo_tile.slint";
@@ -187,12 +188,24 @@ export component RollPage inherits Rectangle {
     VerticalLayout {
         TopBar {
             title: Roll.title;
-            details: Roll.sharing ? @tr("{0} of {n} photo selected" | "{0} of {n} photos selected" % Roll.shareable, Roll.picked-count) : "";
+            details: Roll.sharing ? @tr("{0} of {n} photo selected" | "{0} of {n} photos selected" % Roll.shareable, Roll.picked-count) : Roll.film == "" ? "" : Texts.developed-with(Roll.film);
             back => {
                 if (Roll.sharing) {
                     Roll.stop-sharing();
                 } else {
                     Roll.close();
+                }
+            }
+
+            if Theme.mobile && !Roll.sharing && Roll.shareable > 0: HorizontalLayout {
+                IconButton {
+                    icon: @image-url("../../assets/icons/image-down.svg");
+                    ink: Theme.text;
+                    fill: Theme.soft;
+                    label: @tr("Save to gallery");
+                    clicked => {
+                        Roll.save-to-gallery();
+                    }
                 }
             }
 
@@ -217,6 +230,8 @@ export component RollPage inherits Rectangle {
 
             grid := FocusScope {
                 property <int> current: 0;
+                // Only the keys need to see which photo is next.
+                property <bool> by-keys;
                 property <length> row-height: Roll.tile-size + Roll.gap;
                 property <length> grid-width: root.width - 2 * Theme.page-margin;
 
@@ -243,6 +258,7 @@ export component RollPage inherits Rectangle {
                 }
 
                 function select(index: int) {
+                    self.by-keys = true;
                     self.current = max(0, min(Roll.count - 1, index));
                     let top = floor(self.current / Roll.columns) * self.row-height;
                     if (top + list.content-y < 0) {
@@ -279,6 +295,8 @@ export component RollPage inherits Rectangle {
                 }
 
                 list := ListView {
+                    animate content-y { duration: Theme.quick; easing: ease-out; }
+
                     for row in Roll.rows: Rectangle {
                         height: row.end ? Theme.floating-clearance : grid.row-height;
 
@@ -288,7 +306,7 @@ export component RollPage inherits Rectangle {
                             width: Roll.tile-size;
                             height: Roll.tile-size;
                             tile: tile;
-                            highlighted: grid.has-focus && grid.current == row.first + index;
+                            highlighted: grid.by-keys && grid.has-focus && grid.current == row.first + index;
                             accessible-role: button;
                             accessible-label: @tr("Photo {}", row.first + index + 1);
                             accessible-checkable: Roll.sharing;
@@ -301,10 +319,15 @@ export component RollPage inherits Rectangle {
                                 picked: Roll.picked[row.first + index];
                             }
 
-                            TouchArea {
+                            if touch.pressed: Rectangle {
+                                background: Theme.pressed;
+                            }
+
+                            touch := TouchArea {
                                 enabled: tile.state != TileState.missing;
                                 mouse-cursor: pointer;
                                 clicked => {
+                                    grid.by-keys = false;
                                     grid.current = row.first + index;
                                     grid.open(row.first + index);
                                 }

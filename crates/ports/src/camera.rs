@@ -32,6 +32,9 @@ pub enum BluetoothError {
     Off,
     #[error("this device has no Bluetooth")]
     Missing,
+    /// The user has to allow it, or did not.
+    #[error("the app may not use Bluetooth")]
+    NotAllowed,
     #[error("Bluetooth failed: {0}")]
     Other(String),
 }

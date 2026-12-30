@@ -10,11 +10,14 @@ use std::thread;
 
 use flashback_ports::datetime::LocalDateTime;
 use flashback_ports::filters::FilterStore;
-use flashback_ports::image::{ImageCodec, ImageError};
+use flashback_ports::image::{ImageCodec, ImageError, Picture};
 use flashback_ports::library::{Roll, RollFolder, RollId, RollStore, StoreError};
 use indexmap::IndexMap;
 
-use crate::film::{Digits, Film, Look, LookError, Stamp, StampError};
+use crate::film::{
+    Digits, Film, Finish, Look, LookError, Stamp, StampError, needs_photo, needs_small,
+    small_copy_of_jpeg,
+};
 use crate::protocol::media::{frame_key, local_name};
 
 /// More than this mostly makes the rest of the computer slower.
@@ -50,8 +53,8 @@ pub struct Staged {
 
 impl Staged {
     /// The film that was used.
-    pub fn film(&self) -> Film {
-        self.film
+    pub fn film(&self) -> &Film {
+        &self.film
     }
 }
 
@@ -71,7 +74,7 @@ pub struct Tools<'a> {
 }
 
 /// How a roll is developed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Style {
     pub film: Film,
     /// Print year and month on every photo.
@@ -133,17 +136,17 @@ fn stage_all(
 
     // Without the filter, the look that comes with the app is better than
     // nothing: the roll can be developed again later.
-    let (film, look) = match Look::load(style.film, filters) {
+    let (film, look) = match Look::load(&style.film, filters) {
         Err(LookError::Missing(film)) if style.or_sample => {
             tracing::info!(?film, "no filter yet, using the sample");
-            (Film::Sample, Look::load(Film::Sample, filters)?)
+            (Film::Sample, Look::load(&Film::Sample, filters)?)
         }
         look => (style.film, look?),
     };
     let digits = style.date_stamp.then(Digits::new).transpose()?;
     let print = digits.as_ref().map(|digits| Print {
         digits,
-        film,
+        film: &film,
         // For photos that do not tell when they were taken.
         date: &roll.created_at,
     });
@@ -208,7 +211,7 @@ fn stage_all(
 /// What the date on the photos needs.
 struct Print<'a> {
     digits: &'a Digits,
-    film: Film,
+    film: &'a Film,
     date: &'a LocalDateTime,
 }
 
@@ -230,17 +233,19 @@ fn develop_one(
         name: job.output.clone(),
         source,
     };
-    let stamp = match print {
-        Some(print) => {
-            let taken = codec.taken(&jpeg);
-            let date = taken.as_ref().unwrap_or(print.date);
-            let size = codec.size(&jpeg).map_err(failed)?;
-            Some(Stamp::new(print.digits, print.film, date, size))
-        }
-        None => None,
-    };
+    let size = codec.size(&jpeg).map_err(failed)?;
+    let stamp = print.map(|print| {
+        let taken = codec.taken(&jpeg);
+        let date = taken.as_ref().unwrap_or(print.date);
+        Stamp::new(print.digits, print.film, date, size)
+    });
+    let whole = needs_photo(look.effects()).then(|| codec.decode(&jpeg, None));
+    let whole = whole.transpose().map_err(failed)?;
+    let small = needs_small(look.effects()).then(|| small_copy_of_jpeg(codec, &jpeg));
+    let small = small.transpose().map_err(failed)?;
+    let finish = Finish::new(look, size, whole.as_ref(), small.as_ref(), jpeg.len());
     let mut edit = |first_row: usize, rgb: &mut [u8]| {
-        look.apply(rgb);
+        finish.develop(look, first_row, rgb);
         if let Some(stamp) = &stamp {
             stamp.apply(first_row, rgb);
         }
@@ -248,6 +253,42 @@ fn develop_one(
     let developed = codec.edit(&jpeg, &mut edit).map_err(failed)?;
     store.stage_developed(id, &job.output, &developed)?;
     Ok(true)
+}
+
+/// Develops a photo in memory. `small` is needed for some effects, see
+/// [`needs_small`].
+pub fn develop_picture(
+    look: &Look,
+    photo: &Picture,
+    small: Option<&Picture>,
+    seed: usize,
+) -> Picture {
+    /// Less than this is done before a thread has started.
+    const FEWEST_ROWS: usize = 64;
+    let mut developed = photo.clone();
+    let row = photo.width as usize * 3;
+    if row == 0 {
+        return developed;
+    }
+    let size = (photo.width, photo.height);
+    let finish = Finish::new(look, size, Some(photo), small, seed);
+    let workers = thread::available_parallelism().map_or(1, |cores| cores.get() / 2);
+    let rows = (photo.height as usize)
+        .div_ceil(workers.max(1))
+        .max(FEWEST_ROWS);
+    thread::scope(|scope| {
+        let mut groups = developed.rgb.chunks_mut(rows * row).enumerate();
+        // This thread takes the first one.
+        let first = groups.next();
+        for (group, rgb) in groups {
+            let finish = &finish;
+            scope.spawn(move || finish.develop(look, group * rows, rgb));
+        }
+        if let Some((_, rgb)) = first {
+            finish.develop(look, 0, rgb);
+        }
+    });
+    developed
 }
 
 /// Puts the new photos in place and notes them in `roll`, which must be saved
@@ -282,6 +323,11 @@ pub fn commit(
     roll.developed = true;
     roll.ready_at = None;
     roll.developed_film = Some(staged.film.name().to_owned());
+    roll.developed_film_label = match &staged.film {
+        Film::Own(own) => Some(own.label().to_owned()),
+        // The app knows what the others are called.
+        _ => None,
+    };
     Ok(())
 }
 

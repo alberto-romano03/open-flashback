@@ -35,8 +35,9 @@ use flashback_ports::filters::FilterStore;
 use flashback_ports::image::{ImageCodec as _, Picture};
 use flashback_ports::library::RollStore as _;
 use flashback_ui::{
-    Camera, CameraSearch, Developing, DialogKind, Library, Picker, Preferences, Roll, SelfTimer,
-    SelfTimerCamera, SelfTimerPhase, Shell, Theme, Unload, UnloadStep, Viewer, Wanted,
+    AppWindow, Camera, CameraSearch, Developing, DialogKind, Editor, FilterForm, Library, Picker,
+    Preferences, Reveal, Roll, SelfTimer, SelfTimerCamera, SelfTimerPhase, Shell, Theme, TileState,
+    Unload, UnloadStep, Viewer, Wanted,
 };
 use headless::Screen;
 use slint::platform::Key;
@@ -170,9 +171,6 @@ fn camera_pages(screen: &Screen, camera: &FakeCamera, save: Saver) -> Result<(),
     screen.until("the end", |_| unload.get_step() == UnloadStep::Done);
     wait(screen, 0.4);
     save("narrow-unload-burst")?;
-    unload.set_log_open(true);
-    everywhere("unload-log")?;
-    unload.set_log_open(false);
     unload.invoke_choose(false);
     unload.set_wanted(Wanted::Raw);
     everywhere("unload-saved")?;
@@ -211,6 +209,88 @@ fn navigation(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
             println!("{name} chip {frame}: {before:?} to {:?}", start.elapsed());
             std::thread::sleep(std::time::Duration::from_millis(30));
         }
+    }
+    Ok(())
+}
+
+/// Draws as often as possible while something moves, and tells how long that takes.
+fn smoothness(name: &str, screen: &Screen, moves: impl Fn(&AppWindow) -> bool) {
+    let mut times = Vec::new();
+    while moves(&screen.0) {
+        let start = std::time::Instant::now();
+        screen.draw();
+        times.push(start.elapsed());
+    }
+    times.sort_unstable();
+    if let (Some(middle), Some(longest)) = (times.get(times.len() / 2), times.last()) {
+        println!(
+            "{name}: {} pictures, usually {middle:?}, at most {longest:?}",
+            times.len()
+        );
+    }
+}
+
+/// The logo, the change to dark mode, and a roll that is developed.
+fn motion(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let start = std::time::Instant::now();
+    let several = |name: &str, count: u8, pause: f32| {
+        for number in 0..count {
+            let before = start.elapsed();
+            save(&format!("{name}{number}"))?;
+            println!("{name}{number}: {:?}", start.elapsed() - before);
+            wait(screen, pause);
+        }
+        Ok::<(), Box<dyn Error>>(())
+    };
+    for (size, width, height) in [("narrow", 440, 720), ("wide", 1280, 720)] {
+        screen.resize(width, height);
+        app.set_current_section(3);
+        wait(screen, 1.5);
+        for night in ["night", "day"] {
+            let (x, y) = (width as f32 - 80.0, height as f32 - 120.0);
+            app.global::<Reveal>().invoke_switch_night(x, y);
+            several(&format!("{size}-reveal-{night}"), 5, 0.06)?;
+            wait(screen, 1.0);
+            // Without saving, to see how smooth it is.
+            app.global::<Reveal>().invoke_switch_night(x, y);
+            smoothness(&format!("{size} reveal"), screen, |app| {
+                app.global::<Reveal>().get_running()
+            });
+            app.global::<Reveal>().invoke_switch_night(x, y);
+            wait(screen, 1.5);
+        }
+        app.set_current_section(1);
+        wait(screen, 1.5);
+        let lab = app.global::<Library>().get_lab();
+        let card = lab
+            .iter()
+            .flat_map(|row| row.cards.iter().collect::<Vec<_>>())
+            .find(|card| card.can_develop)
+            .ok_or("the library needs a roll in the Lab")?;
+        app.global::<Library>().invoke_develop(card.id);
+        let developing = app.global::<Developing>();
+        screen.until("developing", |_| developing.get_running());
+        if size == "narrow" {
+            smoothness("darkroom", screen, |app| {
+                let developing = app.global::<Developing>();
+                developing.get_running() && developing.get_done() < 8
+            });
+        }
+        several(
+            &format!("{size}-darkroom"),
+            if size == "narrow" { 2 } else { 5 },
+            0.25,
+        )?;
+        if size == "narrow" {
+            developing.invoke_cancel();
+            several("narrow-darkroom-back", 2, 0.1)?;
+            screen.until("cancelling", |_| !developing.get_running());
+        } else {
+            screen.until("the end", |_| developing.get_ending());
+            several("wide-darkroom-ready", 5, 0.2)?;
+        }
+        screen.until("the page", |_| !developing.get_ending());
     }
     Ok(())
 }
@@ -287,6 +367,126 @@ fn settings(screen: &Screen, store: &FsRollStore, save: Saver) -> Result<(), Box
     Ok(())
 }
 
+/// A filter of the user, and the dialog for it.
+fn own_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let (form, picker) = (app.global::<FilterForm>(), app.global::<Picker>());
+    app.set_current_section(2);
+    screen.settle();
+    let rows = app.global::<Library>().get_gallery();
+    let card = rows.row_data(0).and_then(|row| row.cards.row_data(0));
+    let card = card.ok_or("the library needs a developed roll")?;
+    app.global::<Library>().invoke_open(card.id);
+    screen.until("the roll", |app| app.global::<Roll>().get_open());
+    app.global::<Roll>().invoke_choose_film();
+    screen.until("the films", |_| picker.get_films().row_count() == 9);
+    for (size, width, height) in [
+        ("phone", 360, 600),
+        ("narrow", 440, 720),
+        ("wide", 1280, 720),
+    ] {
+        screen.resize(width, height);
+        for (night, light) in [(false, "light"), (true, "dark")] {
+            app.global::<Theme>().set_night(night);
+            for (film, name) in [(7, "own"), (8, "not-a-filter")] {
+                picker.set_current(film);
+                wait(screen, 1.0);
+                save(&format!("{size}-{light}-{name}"))?;
+            }
+            form.invoke_add();
+            screen.settle();
+            save(&format!("{size}-{light}-add"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            form.invoke_edit(7);
+            wait(screen, 1.0);
+            save(&format!("{size}-{light}-edit"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            form.invoke_ask_to_remove(7);
+            screen.settle();
+            save(&format!("{size}-{light}-remove"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+        }
+    }
+    Ok(())
+}
+
+/// Makes a filter out of a photo of the gallery and out of the sample photo.
+fn filter_editor(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let editor = app.global::<Editor>();
+    let ready = || {
+        screen.until("the preview", |_| editor.get_state() == TileState::Ready);
+        wait(screen, 0.6);
+    };
+    for (size, width, height) in [
+        ("phone", 360, 640),
+        ("narrow", 440, 720),
+        ("medium", 900, 720),
+        ("wide", 1280, 720),
+    ] {
+        screen.resize(width, height);
+        for (night, light) in [(false, "light"), (true, "dark")] {
+            app.global::<Theme>().set_night(night);
+            app.set_current_section(1);
+            screen.settle();
+            save(&format!("{size}-{light}-lab"))?;
+            editor.invoke_create();
+            screen.until("the photos", |_| !editor.get_photos_loading());
+            wait(screen, 1.0);
+            save(&format!("{size}-{light}-photos"))?;
+            editor.invoke_pick_photo(-1, 0);
+            ready();
+            save(&format!("{size}-{light}-editor"))?;
+            editor.get_light().set_row_data(0, 20);
+            editor.get_light().set_row_data(1, 35);
+            editor.get_light().set_row_data(3, 40);
+            editor.get_colour().set_row_data(1, 45);
+            editor.get_film().set_row_data(0, true);
+            editor.get_lens().set_row_data(2, true);
+            editor.invoke_adjusted();
+            wait(screen, 0.8);
+            save(&format!("{size}-{light}-adjusted"))?;
+            for _ in 0..20 {
+                screen.scroll(width as f32 - 60.0, height as f32 - 100.0, -120.0);
+            }
+            wait(screen, 0.5);
+            save(&format!("{size}-{light}-end"))?;
+            editor.invoke_leave();
+            screen.settle();
+            save(&format!("{size}-{light}-discard"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            editor.invoke_save();
+            screen.until("the dialog", |app| {
+                app.global::<Shell>().get_dialog() == DialogKind::EditFilter
+            });
+            wait(screen, 0.6);
+            save(&format!("{size}-{light}-name"))?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            editor.invoke_close();
+        }
+    }
+    app.global::<Theme>().set_night(false);
+    app.set_current_section(2);
+    screen.settle();
+    let rows = app.global::<Library>().get_gallery();
+    let card = rows.row_data(0).and_then(|row| row.cards.row_data(0));
+    let card = card.ok_or("the library needs a developed roll")?;
+    app.global::<Library>().invoke_open(card.id);
+    screen.until("the roll", |app| app.global::<Roll>().get_open());
+    for (size, width, height) in [("phone", 360, 640), ("wide", 1280, 720)] {
+        screen.resize(width, height);
+        app.global::<Roll>().invoke_show_photo(1);
+        wait(screen, 1.0);
+        save(&format!("{size}-viewer"))?;
+        app.global::<Viewer>().invoke_create_filter();
+        ready();
+        save(&format!("{size}-from-viewer"))?;
+        editor.invoke_close();
+        app.global::<Viewer>().invoke_close();
+    }
+    Ok(())
+}
+
 /// Before the user adds the filters.
 fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
     let app = &screen.0;
@@ -328,7 +528,7 @@ fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
-    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|themes|settings|pages|no-filters]";
+    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|motion|themes|settings|pages|no-filters|own-filters|editor]";
     let library = PathBuf::from(arguments.next().ok_or(usage)?);
     let folder = PathBuf::from(arguments.next().ok_or(usage)?);
     let scale: f32 = arguments.next().map_or(Ok(1.0), |scale| scale.parse())?;
@@ -338,6 +538,25 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(&folder)?;
     let filters: Arc<dyn FilterStore> = if part.as_deref() == Some("no-filters") {
         Arc::new(FsFilters::new(folder.join("filters")))
+    } else if part.as_deref() == Some("own-filters") {
+        let filters = FsFilters::new(folder.join("own"));
+        if filters.own(&[])?.is_empty() {
+            for (file, word) in [
+                ("classic", "classic"),
+                ("gold", "gold"),
+                ("golden_hour", "gold"),
+            ] {
+                filters.create_folder()?;
+                let picture = FakeFilters.find(word)?.ok_or("no such filter")?;
+                fs::write(folder.join(format!("own/{file}.png")), picture)?;
+            }
+            fs::write(
+                folder.join("own/golden_hour.json"),
+                r#"{"name":"Golden Hour","description":"Warm evenings, soft shadows","author":"Ada","strength":80}"#,
+            )?;
+            fs::write(folder.join("own/holiday.png"), "not a filter")?;
+        }
+        Arc::new(filters)
     } else {
         Arc::new(FakeFilters)
     };
@@ -351,6 +570,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),
         exporter: Arc::new(FsExporter),
+        gallery: None,
         share_sheet: Arc::new(WindowsShareSheet::new(folder.join("shared"))),
         settings: Arc::new(FsSettings::new(folder.join("settings.json"))),
         notifier: Arc::new(FakeNotifier::default()),
@@ -372,11 +592,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The real one may contain the name of the user.
     app.global::<Preferences>()
         .set_photo_folder(r"C:\Users\You\Pictures\OpenFlashback".into());
+    app.global::<Preferences>()
+        .set_filter_folder(r"C:\Users\You\Documents\OpenFlashback\filters".into());
     if wanted("camera") {
         camera_pages(&screen, &camera, &save)?;
     }
     if wanted("chip") {
         navigation(&screen, &save)?;
+    }
+    if wanted("motion") {
+        motion(&screen, &save)?;
     }
     if wanted("themes") {
         themes(&screen, &save)?;
@@ -386,6 +611,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if part.as_deref() == Some("no-filters") {
         return without_filters(&screen, &save);
+    }
+    if part.as_deref() == Some("own-filters") {
+        return own_filters(&screen, &save);
+    }
+    if part.as_deref() == Some("editor") {
+        return filter_editor(&screen, &save);
     }
     if !wanted("pages") {
         return Ok(());

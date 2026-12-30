@@ -1,5 +1,8 @@
 # Builds
 /target/
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
 *.pdb
 
 # Logs, settings and secrets of the app
@@ -15,8 +18,7 @@ roll.json
 /tests/golden/local/
 
 # Belong to Flashback, or are private. Everybody adds their own
-/filters/*
-!/filters/README.md
+/filters/
 *.lut.png
 *.cube
 *.apk

@@ -58,6 +58,8 @@ export component MessageBar inherits Rectangle {
     in property <length> parent-width;
     property <bool> shown: Shell.message != "";
     property <int> number: Shell.message-number;
+    // The message that the timer is for.
+    property <int> timed;
 
     visible: root.shown;
     width: min(root.parent-width - 2 * Theme.space-20, text.preferred-width + 2 * Theme.space-20);
@@ -68,6 +70,7 @@ export component MessageBar inherits Rectangle {
     accessible-label: Shell.message;
 
     changed number => {
+        root.timed = root.number;
         timer.restart();
     }
 
@@ -76,7 +79,10 @@ export component MessageBar inherits Rectangle {
         interval: max(Theme.message-time, Shell.message.character-count * 60ms);
         running: root.shown;
         triggered => {
-            Shell.message = "";
+            // A new one may have come in this very moment.
+            if (root.timed == root.number) {
+                Shell.message = "";
+            }
         }
     }
 

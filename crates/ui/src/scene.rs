@@ -1,15 +1,12 @@
 //! The animation of the transfer page.
-//!
-//! Slint's software renderer cannot draw such lines, so they are painted here,
-//! with the library that Slint uses for its drawings.
 
 use std::f32::consts::{PI, TAU};
 use std::time::{Duration, Instant};
 
 use slint::{Color, Image, Rgba8Pixel, SharedPixelBuffer};
-use tiny_skia::{
-    FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, PixmapMut, Stroke, Transform,
-};
+use tiny_skia::{PixmapMut, Transform};
+
+use crate::paint::{Painter, Point, arc, circle, frame, mix, rounded, smooth};
 
 /// Icons are designed on a square of this size.
 const GRID: f32 = 24.0;
@@ -26,7 +23,6 @@ const FLIGHT: f32 = 2.6;
 /// Largest picture, for very large windows.
 const MOST_PIXELS: f32 = 4000.0;
 
-type Point = (f32, f32);
 type Icon = Vec<Vec<Point>>;
 
 /// What the scene tells.
@@ -280,7 +276,7 @@ fn photos(painter: &mut Painter, age: f32, palette: &Palette, direction: f32) {
 }
 
 /// A short burst, like the sun of the app's title bar.
-fn rays(painter: &mut Painter, age: f32, colour: Color) {
+pub(crate) fn rays(painter: &mut Painter, age: f32, colour: Color) {
     let part = age / 0.9;
     if part >= 1.0 {
         return;
@@ -293,74 +289,6 @@ fn rays(painter: &mut Painter, age: f32, colour: Color) {
         let ray = [(cosine * from, sine * from), (cosine * to, sine * to)];
         painter.line(&ray, colour, 4.0, 1.0 - part);
     }
-}
-
-struct Painter<'a> {
-    canvas: PixmapMut<'a>,
-    place: Transform,
-}
-
-impl Painter<'_> {
-    fn paint(colour: Color, opacity: f32) -> Paint<'static> {
-        let mut paint = Paint {
-            anti_alias: true,
-            ..Paint::default()
-        };
-        let alpha = f32::from(colour.alpha()) * opacity.clamp(0.0, 1.0);
-        paint.set_color_rgba8(colour.red(), colour.green(), colour.blue(), alpha as u8);
-        paint
-    }
-
-    fn fill(&mut self, path: Option<Path>, colour: Color, opacity: f32) {
-        if let Some(path) = path {
-            let paint = Self::paint(colour, opacity);
-            self.canvas
-                .fill_path(&path, &paint, FillRule::Winding, self.place, None);
-        }
-    }
-
-    fn stroke(&mut self, path: Option<Path>, colour: Color, width: f32, opacity: f32) {
-        if let Some(path) = path {
-            let stroke = Stroke {
-                width,
-                line_cap: LineCap::Round,
-                line_join: LineJoin::Round,
-                ..Stroke::default()
-            };
-            let paint = Self::paint(colour, opacity);
-            self.canvas
-                .stroke_path(&path, &paint, &stroke, self.place, None);
-        }
-    }
-
-    fn line(&mut self, points: &[Point], colour: Color, width: f32, opacity: f32) {
-        let mut path = PathBuilder::new();
-        for (index, (x, y)) in points.iter().enumerate() {
-            if index == 0 {
-                path.move_to(*x, *y);
-            } else {
-                path.line_to(*x, *y);
-            }
-        }
-        self.stroke(path.finish(), colour, width, opacity);
-    }
-}
-
-fn circle(x: f32, y: f32, radius: f32) -> Option<Path> {
-    PathBuilder::from_circle(x, y, radius)
-}
-
-fn rounded(x: f32, y: f32, width: f32, height: f32, radius: f32) -> Option<Path> {
-    let mut path = PathBuilder::new();
-    for (index, (x, y)) in frame(x, y, width, height, radius).into_iter().enumerate() {
-        if index == 0 {
-            path.move_to(x, y);
-        } else {
-            path.line_to(x, y);
-        }
-    }
-    path.close();
-    path.finish()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -455,45 +383,6 @@ impl Shape {
             }
         }
     }
-}
-
-fn arc(x: f32, y: f32, radius: f32, from: f32, to: f32) -> Vec<Point> {
-    const STEPS: u8 = 72;
-    (0..=STEPS)
-        .map(|step| {
-            let angle = mix(from, to, f32::from(step) / f32::from(STEPS));
-            (x + radius * angle.cos(), y + radius * angle.sin())
-        })
-        .collect()
-}
-
-/// A rectangle with round corners that ends where it starts.
-fn frame(x: f32, y: f32, width: f32, height: f32, radius: f32) -> Vec<Point> {
-    let (left, top) = (x + radius, y + radius);
-    let (right, bottom) = (x + width - radius, y + height - radius);
-    let corners = [(left, top), (right, top), (right, bottom), (left, bottom)];
-    let mut points = Vec::new();
-    for (corner, turn) in corners.into_iter().zip([2.0_f32, 3.0, 4.0, 5.0]) {
-        for step in 0..=6_u8 {
-            let angle = (turn + f32::from(step) / 6.0) * PI / 2.0;
-            points.push((
-                corner.0 + radius * angle.cos(),
-                corner.1 + radius * angle.sin(),
-            ));
-        }
-    }
-    points.push((x, top));
-    points
-}
-
-fn mix(from: f32, to: f32, part: f32) -> f32 {
-    from + (to - from) * part
-}
-
-/// Starts and ends slowly.
-fn smooth(part: f32) -> f32 {
-    let part = part.clamp(0.0, 1.0);
-    part * part * (3.0 - 2.0 * part)
 }
 
 #[cfg(test)]

@@ -9,8 +9,19 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("ports", &[]),
     ("core", &["flashback-ports"]),
     ("adapters", &["flashback-ports"]),
+    ("platform-android", &["flashback-ports"]),
     ("platform-windows", &["flashback-ports"]),
     ("ui", &["flashback-core"]),
+    (
+        "app-android",
+        &[
+            "flashback-adapters",
+            "flashback-core",
+            "flashback-platform-android",
+            "flashback-ports",
+            "flashback-ui",
+        ],
+    ),
     (
         "app-desktop",
         &[

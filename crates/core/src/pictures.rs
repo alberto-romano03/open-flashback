@@ -15,15 +15,16 @@ use flashback_ports::library::{RollStore, StoreError};
 use flashback_ports::thumbnails::ThumbnailCache;
 
 use crate::app::Services;
-use crate::film::{Film, Look, LookError};
+use crate::develop::develop_picture;
+use crate::film::{Film, Look, LookError, Trial, needs_small, small_copy};
 
 const WORKERS: usize = 3;
 /// More than fits on a screen. Older requests have scrolled out of view.
 const LONGEST_QUEUE: usize = 512;
 /// Length of the short side of a stored thumbnail, in pixels.
 const THUMBNAIL_SIDE: u32 = 512;
-/// Drawn for this app, to show what a film does.
-const SCENE: &[u8] = include_bytes!("../assets/scene.jpg");
+/// Shows what a film does.
+pub(crate) const SCENE: &[u8] = include_bytes!("../assets/scene.jpg");
 
 /// A picture to prepare. Sizes are in screen pixels.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -39,8 +40,12 @@ pub enum Source {
         /// Tells versions of the same file apart after it was replaced.
         version: u32,
     },
+    /// The scene as it is.
+    Scene,
     /// The scene, developed with a film.
     Sample(Film),
+    /// The scene with a filter that is not saved yet.
+    Trial(Trial),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -108,6 +113,8 @@ enum PictureError {
     Image(#[from] ImageError),
     #[error(transparent)]
     Look(#[from] LookError),
+    #[error("this picture is not a filter")]
+    NoFilter,
 }
 
 impl Pictures {
@@ -218,7 +225,7 @@ impl Worker {
     fn read(&self, source: &Source) -> Result<Cow<'static, [u8]>, PictureError> {
         Ok(match source {
             Source::Photo { path, .. } => self.store.read(path)?.into(),
-            Source::Sample(_) => SCENE.into(),
+            Source::Scene | Source::Sample(_) | Source::Trial(_) => SCENE.into(),
         })
     }
 
@@ -229,17 +236,23 @@ impl Worker {
         jpeg: &[u8],
         at_least: (u32, u32),
     ) -> Result<Picture, PictureError> {
-        let mut picture = self.codec.decode(jpeg, Some(at_least))?;
-        if let Source::Sample(film) = source {
-            Look::load(*film, &*self.filters)?.apply(&mut picture.rgb);
-        }
-        Ok(picture)
+        let picture = self.codec.decode(jpeg, Some(at_least))?;
+        let look = match source {
+            Source::Photo { .. } | Source::Scene => return Ok(picture),
+            Source::Sample(film) => Look::load(film, &*self.filters)?,
+            Source::Trial(trial) => Look::of_trial(trial).ok_or(PictureError::NoFilter)?,
+        };
+        let small = needs_small(look.effects()).then(|| small_copy(&*self.codec, &picture));
+        let small = small.transpose()?;
+        Ok(develop_picture(&look, &picture, small.as_ref(), jpeg.len()))
     }
 
     fn square(&self, source: &Source, side: u32) -> Result<Picture, PictureError> {
         let picture = match source {
             Source::Photo { path, .. } => self.thumbnail(path, side)?,
-            Source::Sample(_) => self.decode(source, SCENE, (side, side))?,
+            Source::Scene | Source::Sample(_) | Source::Trial(_) => {
+                self.decode(source, SCENE, (side, side))?
+            }
         };
         let edge = f64::from(picture.width.min(picture.height));
         let centre = Area {
@@ -279,15 +292,11 @@ impl Worker {
         Ok(photo)
     }
 
-    fn fit(&self, source: &Source, (width, height): (u32, u32)) -> Result<Picture, PictureError> {
+    fn fit(&self, source: &Source, space: (u32, u32)) -> Result<Picture, PictureError> {
         let jpeg = self.read(source)?;
-        let (photo_width, photo_height) = self.codec.size(&jpeg)?;
-        let scale = (f64::from(width) / f64::from(photo_width))
-            .min(f64::from(height) / f64::from(photo_height));
-        let side = |length: u32| ((f64::from(length) * scale).round() as u32).max(1);
-        let wanted = (side(photo_width).min(width), side(photo_height).min(height));
+        let wanted = fitting(self.codec.size(&jpeg)?, space);
         let photo = self.decode(source, &jpeg, wanted)?;
-        Ok(self.codec.resize(&photo, whole(&photo), wanted)?)
+        Ok(fit(&*self.codec, photo, wanted)?)
     }
 
     fn prepare_zooms(&self) {
@@ -331,6 +340,25 @@ impl Worker {
         let (_, photo) = open.insert((zoom.path.clone(), photo));
         Ok(self.codec.resize(photo, area, zoom.pixels)?)
     }
+}
+
+/// The largest size with the shape of a photo in this space.
+pub(crate) fn fitting(photo: (u32, u32), (width, height): (u32, u32)) -> (u32, u32) {
+    let (width, height) = (width.max(1), height.max(1));
+    let scale = (f64::from(width) / f64::from(photo.0)).min(f64::from(height) / f64::from(photo.1));
+    let side = |length: u32| ((f64::from(length) * scale).round() as u32).max(1);
+    (side(photo.0).min(width), side(photo.1).min(height))
+}
+
+pub(crate) fn fit(
+    codec: &dyn ImageCodec,
+    photo: Picture,
+    size: (u32, u32),
+) -> Result<Picture, ImageError> {
+    if (photo.width, photo.height) == size {
+        return Ok(photo);
+    }
+    codec.resize(&photo, whole(&photo), size)
 }
 
 fn whole(picture: &Picture) -> Area {

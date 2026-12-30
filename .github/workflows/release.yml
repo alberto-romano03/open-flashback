@@ -1,24 +1,50 @@
-# Builds the app when a tag like v1.0.0 is pushed, and prepares a release as a
-# draft. Nobody sees it until it is published by hand.
+# Runs all checks and builds the app when a tag like v1.0.0 is pushed, and
+# prepares a release as a draft. Nobody sees it until it is published by hand.
 name: Release
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  windows:
+  checks:
+    uses: ./.github/workflows/ci.yml
+    with:
+      all-tests: true
+
+  android:
+    uses: ./.github/workflows/android.yml
+
+  # At the same time as the checks, and without anything from earlier runs.
+  package:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - run: rustup update stable --no-self-update
-      - run: cargo test --workspace --locked
       - run: ./scripts/package.ps1
         shell: pwsh
-      - run: gh release create $env:GITHUB_REF_NAME --draft --title "OpenFlashback $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md (Get-Item target/dist/*.zip)
-        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: target/dist/*.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  draft:
+    needs: [checks, android, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" --draft --title "OpenFlashback $GITHUB_REF_NAME" --notes-file CHANGELOG.md dist/*.zip
         env:
           GH_TOKEN: ${{ github.token }}

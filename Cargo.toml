@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -13,6 +13,7 @@ publish = false
 flashback-ports = { path = "crates/ports" }
 flashback-core = { path = "crates/core" }
 flashback-adapters = { path = "crates/adapters" }
+flashback-platform-android = { path = "crates/platform-android" }
 flashback-platform-windows = { path = "crates/platform-windows" }
 flashback-ui = { path = "crates/ui" }
 
@@ -31,6 +32,9 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 thiserror = "2.0.24"
 getrandom = "0.4.4"
+# Only for Android: calls to the system, and the clock. Slint uses both too.
+jni = { version = "0.22.5", default-features = false }
+libc = "0.2.192"
 tracing = "0.1.45"
 # Without TLS: the camera has none, and the app talks to nobody else.
 ureq = { version = "3.6.1", default-features = false }
@@ -101,6 +105,71 @@ trim-paths = "all"
 
 # Mostly generated descriptions of the pages; small matters more than fast.
 [profile.release.package.flashback-ui]
+opt-level = "s"
+
+# The same for libraries that neither draw nor change photos: window, screen
+# readers, icons, network and log.
+[profile.release.package.accesskit]
+opt-level = "s"
+
+[profile.release.package.accesskit_consumer]
+opt-level = "s"
+
+[profile.release.package.accesskit_windows]
+opt-level = "s"
+
+[profile.release.package.accesskit_winit]
+opt-level = "s"
+
+[profile.release.package.arboard]
+opt-level = "s"
+
+[profile.release.package.httparse]
+opt-level = "s"
+
+[profile.release.package.i-slint-backend-winit]
+opt-level = "s"
+
+[profile.release.package.kurbo]
+opt-level = "s"
+
+[profile.release.package.muda]
+opt-level = "s"
+
+[profile.release.package.pulldown-cmark]
+opt-level = "s"
+
+[profile.release.package.regex-automata]
+opt-level = "s"
+
+[profile.release.package.regex-syntax]
+opt-level = "s"
+
+[profile.release.package.resvg]
+opt-level = "s"
+
+[profile.release.package.roxmltree]
+opt-level = "s"
+
+[profile.release.package.simplecss]
+opt-level = "s"
+
+[profile.release.package.svgtypes]
+opt-level = "s"
+
+[profile.release.package.tracing-subscriber]
+opt-level = "s"
+
+[profile.release.package.ureq]
+opt-level = "s"
+
+[profile.release.package.ureq-proto]
+opt-level = "s"
+
+[profile.release.package.usvg]
+opt-level = "s"
+
+[profile.release.package.winit]
 opt-level = "s"
 
 # Nearly as fast as release, but quick to build again. For trying things out.

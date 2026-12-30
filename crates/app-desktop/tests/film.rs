@@ -51,7 +51,7 @@ fn mean_difference(a: &[u8], b: &[u8]) -> f64 {
 fn developing_changes_only_the_colours() {
     let scene = fs::read(golden("scene1.jpg")).unwrap();
     for film in Film::ALL {
-        let look = Look::load(film, &FakeFilters).unwrap();
+        let look = Look::load(&film, &FakeFilters).unwrap();
         let mut ideal = pixels(&scene);
         let before = ideal.clone();
         look.apply(&mut ideal);
@@ -83,7 +83,9 @@ fn colours_match_the_flutter_app() {
     let input = png_pixels("colours.png");
     for film in original_films() {
         let mut ours = input.clone();
-        Look::load(film, &local_filters()).unwrap().apply(&mut ours);
+        Look::load(&film, &local_filters())
+            .unwrap()
+            .apply(&mut ours);
         let flutter = png_pixels(&format!("local/colours.{}.png", film.key()));
         assert_eq!(ours.len(), flutter.len());
 
@@ -105,7 +107,7 @@ fn colours_match_the_flutter_app() {
 fn developed_photos_are_as_good_as_those_of_the_flutter_app() {
     let scene = fs::read(golden("scene1.jpg")).unwrap();
     for film in original_films() {
-        let look = Look::load(film, &local_filters()).unwrap();
+        let look = Look::load(&film, &local_filters()).unwrap();
         let mut ideal = pixels(&scene);
         look.apply(&mut ideal);
 

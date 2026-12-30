@@ -1,4 +1,4 @@
-# Runs the same checks as CI, side by side. Usage: ./scripts/check.ps1
+# Runs all checks of GitHub on this PC, side by side. Usage: ./scripts/check.ps1
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 # Terminals opened before Rust was installed do not know cargo yet.
@@ -14,7 +14,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Format failed' }
 $steps = [ordered]@{
     'Clippy'        = 'clippy --workspace --all-targets --features app-desktop/fake-camera --locked --target-dir target/clippy -- -D warnings'
     'Tests'         = 'test --workspace --locked'
-    'Android check' = 'check -p flashback-ports -p flashback-core -p flashback-adapters --target aarch64-linux-android --locked --target-dir target/android'
+    'Android check' = 'check -p flashback-ports -p flashback-core -p flashback-adapters -p flashback-platform-android --target aarch64-linux-android --locked --target-dir target/android'
 }
 $logs = New-Item -ItemType Directory -Force 'target/check-logs'
 $running = foreach ($name in $steps.Keys) {

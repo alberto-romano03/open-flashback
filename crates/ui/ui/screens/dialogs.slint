@@ -1,9 +1,13 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { Camera, Developing, DialogKind, Exporting, Library, Owner, Roll, SelfTimer, Shell, Unload } from "../state.slint";
+import { Camera, Developing, DialogKind, Editor, Exporting, FilterForm, Library, Owner, Roll, SelfTimer, Shell, Unload } from "../state.slint";
 import { ButtonKind, PillButton } from "../widgets/button.slint";
 import { ProgressBar } from "../widgets/feedback.slint";
-import { Switch, TextField } from "../widgets/field.slint";
+import { PercentSlider, Switch, TextField } from "../widgets/field.slint";
+import { RollingFilm } from "../widgets/film.slint";
+import { Line } from "../widgets/line.slint";
+import { PhotoTile } from "../widgets/photo_tile.slint";
+import { Sheet } from "../widgets/sheet.slint";
 
 // A card in front of everything else.
 component Dialog inherits Rectangle {
@@ -81,7 +85,7 @@ export component DeleteDialog inherits Dialog {
     }
 
     Text {
-        text: @tr("{} and all its photos ({}) will be moved to the Recycle Bin.", Shell.dialog-roll.title, Shell.dialog-roll.photos);
+        text: (Theme.mobile ? @tr("{} and all its photos ({}) will be deleted after 30 days. Until then they are in the folder Deleted.", Shell.dialog-roll.title, Shell.dialog-roll.photos) : @tr("{} and all its photos ({}) will be moved to the Recycle Bin.", Shell.dialog-roll.title, Shell.dialog-roll.photos));
         color: Theme.text-secondary;
         font-size: Theme.size-body;
         wrap: word-wrap;
@@ -172,19 +176,113 @@ component ProgressDialog inherits Dialog {
     }
 }
 
-export component DevelopingDialog inherits ProgressDialog {
-    work: @tr("Developing…");
-    count: @tr("{0}/{n} frame" | "{0}/{n} frames" % root.total, root.done);
-    cancelling: Developing.cancelling;
-    done: Developing.done;
-    total: Developing.total;
-    cancelled => {
-        Developing.cancel();
+// A film rolls while the photos are developed. When the roll is ready, all its
+// pictures are there and the card leaves; a click sends it away earlier.
+export component DevelopingDialog inherits Rectangle {
+    property <bool> ending: Developing.ending;
+    property <float> shown: 1;
+
+    accessible-role: groupbox;
+    accessible-label: words.text;
+    init => {
+        cancel.focus();
+    }
+    changed ending => {
+        if (root.ending) {
+            root.shown = 0;
+        }
+    }
+    animate shown { delay: Theme.ending-time - Theme.normal; duration: Theme.normal; easing: ease-in; }
+
+    Timer {
+        interval: Theme.ending-time;
+        running: root.ending;
+        triggered => {
+            Developing.ending = false;
+        }
+    }
+
+    Rectangle {
+        background: Theme.scrim;
+        opacity: root.shown;
+    }
+
+    TouchArea {
+        clicked => {
+            Developing.ending = false;
+        }
+    }
+
+    card := Rectangle {
+        width: min(440px, root.width - 2 * Theme.space-20);
+        height: content.preferred-height;
+        border-radius: Theme.radius-card;
+        background: Theme.surface;
+        opacity: root.shown;
+
+        content := VerticalLayout {
+            RollingFilm {
+                rolling: !Shell.hidden && !root.ending;
+                backwards: Developing.cancelling;
+                ready: root.ending;
+                border-top-left-radius: Theme.radius-card;
+                border-top-right-radius: Theme.radius-card;
+            }
+
+            VerticalLayout {
+                padding: Theme.space-20;
+                spacing: Theme.space-16;
+
+                ProgressBar {
+                    value: root.ending ? 1 : Developing.total == 0 ? 0 : Developing.done / Developing.total;
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-12;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: Theme.space-4;
+
+                        words := Text {
+                            text: root.ending ? @tr("Your roll is ready") : Developing.cancelling ? @tr("Cancelling…") : @tr("Developing…");
+                            color: Theme.text;
+                            font-family: Theme.font-display;
+                            font-size: Theme.size-title;
+                            font-weight: 700;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: @tr("{0}/{n} frame" | "{0}/{n} frames" % Developing.total, Developing.done);
+                            color: Theme.text-secondary;
+                            font-size: Theme.size-body;
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        cancel := PillButton {
+                            text: @tr("Cancel");
+                            kind: ButtonKind.outline;
+                            in-dialog: true;
+                            enabled: !Developing.cancelling && !root.ending;
+                            opacity: root.ending ? 0 : 1;
+                            clicked => {
+                                Developing.cancel();
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 export component ExportingDialog inherits ProgressDialog {
-    work: Roll.sharing ? @tr("Packing the zip file…") : @tr("Exporting…");
+    work: Roll.sharing ? @tr("Packing the zip file…") : Exporting.to-gallery ? @tr("Saving to the gallery…") : @tr("Exporting…");
     count: @tr("{0}/{n} file" | "{0}/{n} files" % root.total, root.done);
     cancelling: Exporting.cancelling;
     done: Exporting.done;
@@ -197,7 +295,7 @@ export component ExportingDialog inherits ProgressDialog {
 export component ExportDialog inherits Dialog {
     title: @tr("Export roll");
     init => {
-        originals.focus();
+        originals.focus-quietly();
     }
 
     Text {
@@ -207,9 +305,11 @@ export component ExportDialog inherits Dialog {
         wrap: word-wrap;
     }
 
+    Line { }
+
     originals := Switch {
-        text: @tr("Also export the originals (.zip)");
-        note: @tr("The camera's own JPEGs, before the film look.");
+        text: @tr("Also export the negatives (.zip)");
+        note: @tr("Your photos without the filter applied.");
         in-dialog: true;
     }
 
@@ -240,7 +340,7 @@ export component NotOwnerDialog inherits Dialog {
     }
 
     Paragraph {
-        text: SelfTimer.open ? @tr("The camera has another owner, so it doesn't take photos for this PC.") : @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this PC.");
+        text: SelfTimer.open ? (Theme.mobile ? @tr("The camera has another owner, so it doesn't take photos for this phone.") : @tr("The camera has another owner, so it doesn't take photos for this PC.")) : (Theme.mobile ? @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this phone.") : @tr("The camera has another owner, so it keeps these photos private and doesn't give them to this PC."));
     }
 
     Paragraph {
@@ -254,7 +354,7 @@ export component NotOwnerDialog inherits Dialog {
     }
 
     buttons := Buttons {
-        accept-text: @tr("I've reset it — retry");
+        accept-text: @tr("I've reset it, try again");
         cancelled => {
             Shell.dialog = DialogKind.none;
         }
@@ -289,7 +389,7 @@ export component ShareKeyDialog inherits Dialog {
     }
 
     Paragraph {
-        text: @tr("Copy this key into OpenFlashback on the other PC, or enter the key of the other PC here. Then both can use the same camera.");
+        text: (Theme.mobile ? @tr("Copy this key into OpenFlashback on the other device, or enter the key of the other device here. Then both can use the same camera.") : @tr("Copy this key into OpenFlashback on the other PC, or enter the key of the other PC here. Then both can use the same camera."));
     }
 
     input := TextField {
@@ -355,7 +455,7 @@ export component NewKeyDialog inherits Dialog {
     }
 }
 
-// The free Slint licence requires this widget in a dialog like this one.
+// The free Slint license requires this widget in a dialog like this one.
 export component AboutDialog inherits Dialog {
     title: @tr("About OpenFlashback");
     init => {
@@ -363,7 +463,7 @@ export component AboutDialog inherits Dialog {
     }
 
     Text {
-        text: @tr("Version {}. A free, unofficial app for Flashback cameras. It is not made or supported by Flashback. Your photos stay on this PC, and no usage data is sent.", Shell.app-version);
+        text: (Theme.mobile ? @tr("Version {}. A free, unofficial app for Flashback cameras. It is not made or supported by Flashback. Your photos stay on this phone, and no usage data is sent.", Shell.app-version) : @tr("Version {}. A free, unofficial app for Flashback cameras. It is not made or supported by Flashback. Your photos stay on this PC, and no usage data is sent.", Shell.app-version));
         color: Theme.text-secondary;
         font-size: Theme.size-body;
         wrap: word-wrap;
@@ -404,10 +504,8 @@ export component CameraInfoDialog inherits Dialog {
             accessible-role: AccessibleRole.text;
             accessible-label: "\{field.label}: \{field.value}";
 
-            if index > 0: Rectangle {
+            if index > 0: Line {
                 y: 0;
-                height: 1px;
-                background: Theme.border;
             }
 
             HorizontalLayout {
@@ -444,6 +542,268 @@ export component CameraInfoDialog inherits Dialog {
             clicked => {
                 Shell.dialog = DialogKind.none;
             }
+        }
+    }
+}
+
+// Takes the picture and the details of a filter. Taller than the other dialogs,
+// so its middle scrolls in a low window.
+export component FilterDialog inherits Rectangle {
+    property <string> title: FilterForm.editing ? @tr("Edit filter") : FilterForm.made-here ? @tr("Save filter") : @tr("Add new filter");
+    property <bool> ready: FilterForm.file != "" || FilterForm.made-here;
+    property <bool> can-choose: !FilterForm.editing && !FilterForm.made-here;
+    property <bool> was-ready;
+
+    function save() {
+        if (root.ready) {
+            FilterForm.save();
+        }
+    }
+
+    background: Theme.scrim;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    init => {
+        root.was-ready = root.ready;
+        if (root.ready) {
+            name.focus();
+            name.select-all();
+        } else {
+            choose.focus();
+        }
+    }
+    changed ready => {
+        if (root.ready && !root.was-ready) {
+            name.focus();
+            name.select-all();
+        }
+        root.was-ready = root.ready;
+    }
+
+    // In a low window, Tab must not lead to something that is out of sight.
+    property <bool> at-start: name.has-focus || choose.has-focus;
+    changed at-start => {
+        if (root.at-start) {
+            sheet.position = 0px;
+        }
+    }
+
+    function show-end() {
+        sheet.position = min(0px, sheet.height - sheet.content-height);
+    }
+
+    TouchArea { }
+
+    Rectangle {
+        width: min(440px, root.width - 2 * Theme.space-20);
+        height: min(heading.preferred-height + form.preferred-height + buttons.preferred-height, root.height - 2 * Theme.space-12);
+        border-radius: Theme.radius-card;
+        background: Theme.surface;
+
+        VerticalLayout {
+            heading := VerticalLayout {
+                padding: Theme.space-24;
+                padding-bottom: Theme.space-16;
+
+                Text {
+                    text: root.title;
+                    color: Theme.text;
+                    font-family: Theme.font-display;
+                    font-size: Theme.size-title;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+            }
+
+            sheet := Sheet {
+                vertical-stretch: 1;
+                min-height: 0px;
+                content-height: form.preferred-height;
+
+                form := VerticalLayout {
+                    width: sheet.width;
+                    padding-left: Theme.space-24;
+                    padding-right: Theme.space-24;
+                    padding-bottom: Theme.space-4;
+                    spacing: Theme.space-12;
+                    alignment: start;
+
+                    HorizontalLayout {
+                        spacing: Theme.space-16;
+
+                        PhotoTile {
+                            width: 112px;
+                            height: 112px;
+                            tile: FilterForm.preview;
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: Theme.space-8;
+
+                            Text {
+                                text: FilterForm.made-here ? @tr("Give it a name") : root.ready ? FilterForm.file : @tr("A filter is a PNG picture of 512 × 512 pixels. The app copies it to your filter folder.");
+                                color: root.ready ? Theme.text : Theme.text-secondary;
+                                font-size: root.ready ? Theme.size-body : Theme.size-label;
+                                font-weight: root.ready ? 600 : 400;
+                                wrap: root.ready ? no-wrap : word-wrap;
+                                overflow: elide;
+                            }
+
+                            if root.ready: Text {
+                                text: @tr("This is what it does to a photo.");
+                                color: Theme.text-secondary;
+                                font-size: Theme.size-label;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                alignment: start;
+
+                                choose := PillButton {
+                                    visible: root.can-choose;
+                                    enabled: root.can-choose;
+                                    text: @tr("Choose file");
+                                    icon: @image-url("../../assets/icons/folder.svg");
+                                    kind: root.ready ? ButtonKind.outline : ButtonKind.soft;
+                                    in-dialog: true;
+                                    height: root.can-choose ? Theme.button-height : 0px;
+                                    clicked => {
+                                        FilterForm.choose-file();
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    name := TextField {
+                        label: @tr("Filter name");
+                        placeholder: FilterForm.made-here ? "" : @tr("As the file is called");
+                        in-dialog: true;
+                        text <=> FilterForm.filter-name;
+                        accepted => {
+                            root.save();
+                        }
+                    }
+
+                    TextField {
+                        label: @tr("Description");
+                        placeholder: @tr("For example: warm evenings, soft shadows");
+                        in-dialog: true;
+                        text <=> FilterForm.description;
+                        accepted => {
+                            root.save();
+                        }
+                    }
+
+                    TextField {
+                        label: @tr("Author");
+                        placeholder: @tr("Who made it");
+                        in-dialog: true;
+                        text <=> FilterForm.author;
+                        accepted => {
+                            root.save();
+                        }
+                    }
+
+                    // The editor has these.
+                    if !FilterForm.made-here: VerticalLayout {
+                        spacing: Theme.space-12;
+
+                        PercentSlider {
+                            label: @tr("Strength");
+                            value: FilterForm.strength;
+                            moved(value) => {
+                                FilterForm.strength = value;
+                                FilterForm.adjusted();
+                            }
+                            reached => {
+                                root.show-end();
+                            }
+                        }
+
+                        Switch {
+                            text: @tr("Black and white");
+                            note: @tr("Takes all colour out of the photos.");
+                            in-dialog: true;
+                            checked <=> FilterForm.black-and-white;
+                            clicked => {
+                                FilterForm.black-and-white = !FilterForm.black-and-white;
+                                FilterForm.adjusted();
+                            }
+                            changed has-focus => {
+                                if (self.has-focus) {
+                                    root.show-end();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            buttons := VerticalLayout {
+                padding: Theme.space-24;
+                padding-top: Theme.space-16;
+
+                Buttons {
+                    accept-text: @tr("Save");
+                    accept-enabled: root.ready;
+                    cancelled => {
+                        Shell.dialog = DialogKind.none;
+                    }
+                    accepted => {
+                        root.save();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component RemoveFilterDialog inherits Dialog {
+    title: @tr("Remove filter?");
+    init => {
+        buttons.focus-cancel();
+    }
+
+    Paragraph {
+        text: (Theme.mobile ? @tr("{} will be deleted after 30 days. Until then it is in the folder Deleted. Photos that you developed with it stay as they are.", FilterForm.doomed) : @tr("{} will be moved to the Recycle Bin. Photos that you developed with it stay as they are.", FilterForm.doomed));
+    }
+
+    buttons := Buttons {
+        accept-text: @tr("Remove");
+        accept-kind: ButtonKind.final-destructive;
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            Shell.dialog = DialogKind.none;
+            FilterForm.remove();
+        }
+    }
+}
+
+// Asks before the editor closes without saving.
+export component DiscardFilterDialog inherits Dialog {
+    title: @tr("Leave without saving?");
+    init => {
+        buttons.focus-cancel();
+    }
+
+    Paragraph {
+        text: @tr("What you changed on this filter will be lost.");
+    }
+
+    buttons := Buttons {
+        accept-text: @tr("Discard");
+        accept-kind: ButtonKind.final-destructive;
+        cancelled => {
+            Shell.dialog = DialogKind.none;
+        }
+        accepted => {
+            Shell.dialog = DialogKind.none;
+            Editor.close();
         }
     }
 }

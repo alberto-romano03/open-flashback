@@ -9,8 +9,7 @@ use std::thread::{self, JoinHandle};
 use flashback_ports::library::{Roll, RollFolder, RollId};
 use flashback_ports::sharing::{Export, ShareError};
 
-use super::{Engine, Event, Message, film_of};
-use crate::film::Film;
+use super::{Engine, Event, Message, shown_film};
 use crate::library::{export_name, title};
 use crate::messages::{Notice, Task};
 use crate::protocol::media::local_name;
@@ -20,6 +19,8 @@ pub(super) enum ExportMessage {
     Progress(usize, usize),
     /// `None` if the user chose no folder.
     Ended(Result<Option<Exported>, ShareError>),
+    /// The gallery has this many photos of the roll.
+    Saved(Result<usize, ShareError>),
     /// The zip file is there, or not.
     Packed(Result<Packed, ShareError>),
 }
@@ -110,11 +111,11 @@ impl Engine {
     }
 
     fn export_files(&self, id: &RollId, roll: &Roll, with_originals: bool) -> Files {
-        let film = roll.developed_film.as_deref().and_then(Film::by_name);
+        let film = shown_film(roll);
         let photos = roll
             .frames
             .iter()
-            .filter_map(|frame| self.best_file(id, frame, film));
+            .filter_map(|frame| self.best_file(id, frame, film.as_deref()));
         let store = &self.services.store;
         let originals = roll.frames.iter().filter_map(|frame| {
             let path = store
@@ -133,12 +134,54 @@ impl Engine {
         }
     }
 
+    pub(super) fn save_to_gallery(&mut self, id: &RollId) {
+        let Some(gallery) = self.services.gallery.clone() else {
+            return;
+        };
+        if self.export.is_some() {
+            return self.emit(Event::Notice(Notice::AlreadyExporting));
+        }
+        let Some(roll) = self.load(id) else { return };
+        let photos = self.export_files(id, &roll, false).photos;
+        if photos.is_empty() {
+            return self.emit(Event::Notice(Notice::PhotosMissing));
+        }
+        let roll = id.to_string();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let thread = thread::spawn({
+            let (messages, cancel) = (self.messages.clone(), cancel.clone());
+            move || {
+                let send = |message| {
+                    let _ = messages.send(Message::Export(message));
+                };
+                let total = photos.len();
+                let save = |(done, photo): (usize, &PathBuf)| {
+                    send(ExportMessage::Progress(done, total));
+                    if cancel.load(Ordering::Relaxed) {
+                        return Err(ShareError::Cancelled);
+                    }
+                    // All rolls are in one album, and photos of two rolls can
+                    // have the same name.
+                    let name = photo.file_name().unwrap_or_default().to_string_lossy();
+                    gallery.add(photo, &format!("{roll}-{name}"))
+                };
+                let result = photos.iter().enumerate().try_for_each(save);
+                send(ExportMessage::Saved(result.map(|()| total)));
+            }
+        });
+        self.export = Some(ExportJob {
+            cancel,
+            thread,
+            writing: true,
+        });
+    }
+
     pub(super) fn share(&mut self, id: &RollId, photos: &[usize], zip: bool) {
         if self.export.is_some() {
             return self.emit(Event::Notice(Notice::AlreadyExporting));
         }
         let Some(roll) = self.load(id) else { return };
-        let shown = self.photos(id, &roll, film_of(&roll));
+        let shown = self.photos(id, &roll);
         let files: Vec<_> = photos
             .iter()
             .filter_map(|index| shown.get(*index)?.path.clone())
@@ -197,6 +240,17 @@ impl Engine {
                 return self.emit(Event::Exporting { done, total });
             }
             ExportMessage::Ended(result) => result,
+            ExportMessage::Saved(result) => {
+                self.export = None;
+                self.emit(Event::ExportEnded);
+                return match result {
+                    Ok(photos) => self.emit(Event::Notice(Notice::SavedToGallery(photos))),
+                    Err(ShareError::Cancelled) => {
+                        self.emit(Event::Notice(Notice::ExportCancelled));
+                    }
+                    Err(error) => self.report(Task::SaveToGallery, &error),
+                };
+            }
             ExportMessage::Packed(result) => {
                 self.export = None;
                 self.emit(Event::ExportEnded);

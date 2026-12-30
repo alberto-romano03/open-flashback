@@ -1,5 +1,7 @@
 //! Puts what the engine reports into words. The words are in `ui/texts.slint`.
 
+use std::path::Path;
+
 use flashback_core::film::Film;
 use flashback_core::library::Day;
 use flashback_core::messages::{Line, Notice, Problem, Step, Task};
@@ -29,7 +31,7 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
             originals,
             folder,
         } => {
-            let (photos, folder) = (as_int(*photos), format!("{}", folder.display()));
+            let (photos, folder) = (as_int(*photos), place(folder));
             if *originals == 0 {
                 t.invoke_exported(photos, folder)
             } else {
@@ -38,19 +40,15 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
         }
         Notice::ExportCancelled => t.invoke_export_cancelled(),
         Notice::SharingCancelled => t.invoke_sharing_cancelled(),
-        Notice::PhotoFolder(folder) => {
-            t.invoke_photo_folder_changed(format!("{}", folder.display()))
-        }
-        Notice::FilterFolder(folder) => {
-            t.invoke_filter_folder_changed(format!("{}", folder.display()))
-        }
+        Notice::PhotoFolder(folder) => t.invoke_photo_folder_changed(place(folder)),
+        Notice::FilterFolder(folder) => t.invoke_filter_folder_changed(place(folder)),
         Notice::FilterAdded(name) => t.invoke_filter_added(name.into()),
         Notice::FilterGone => t.invoke_filter_gone(),
         Notice::FilterExported {
             file,
             without_effects,
         } => {
-            let file = format!("{}", file.display());
+            let file = place(file);
             if *without_effects {
                 t.invoke_filter_exported_without_effects(file)
             } else {
@@ -59,6 +57,14 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
         }
         Notice::Failed(failed, reason) => t.invoke_because(task(t, *failed), problem(t, reason)),
     }
+}
+
+/// A path the way the user knows it. Phones put the folders of the user into
+/// one that no app for files ever mentions.
+pub(crate) fn place(path: impl AsRef<Path>) -> SharedString {
+    const PHONE: &str = "/storage/emulated/0/";
+    let path = path.as_ref().to_string_lossy();
+    path.strip_prefix(PHONE).unwrap_or(&path).into()
 }
 
 fn task(t: &Texts, task: Task) -> SharedString {
@@ -85,8 +91,8 @@ fn task(t: &Texts, task: Task) -> SharedString {
 
 pub(crate) fn problem(t: &Texts, problem: &Problem) -> SharedString {
     match problem {
-        Problem::NoAccess { path, reason } => t.invoke_no_access(path.into(), reason.into()),
-        Problem::Damaged { path, reason } => t.invoke_damaged(path.into(), reason.into()),
+        Problem::NoAccess { path, reason } => t.invoke_no_access(place(path), reason.into()),
+        Problem::Damaged { path, reason } => t.invoke_damaged(place(path), reason.into()),
         Problem::BadName(name) => t.invoke_bad_name(name.into()),
         Problem::FormIncomplete => t.invoke_form_incomplete(),
         Problem::PasswordTooShort => t.invoke_password_too_short(),
@@ -209,5 +215,17 @@ pub(crate) fn date(day: Day) -> crate::Date {
         month: day.month.into(),
         // Text, because a number would get separators in some languages.
         year: format!("{}", day.year),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::place;
+
+    #[test]
+    fn folders_of_a_phone_look_like_in_its_app_for_files() {
+        let folder = "Documents/OpenFlashback";
+        assert_eq!(place(format!("/storage/emulated/0/{folder}")), folder);
+        assert_eq!(place("C:\\Users\\me\\Pictures"), "C:\\Users\\me\\Pictures");
     }
 }

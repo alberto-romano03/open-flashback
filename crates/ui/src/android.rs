@@ -10,7 +10,7 @@ use slint::{ComponentHandle as _, PlatformError, Timer, Weak};
 
 pub use slint::android::AndroidApp;
 
-use crate::{AppWindow, Theme, connect, main_window};
+use crate::{AppWindow, Camera, Theme, connect, main_window};
 
 /// What Slint does not do itself.
 pub trait System {
@@ -18,6 +18,12 @@ pub trait System {
     fn to_background(&self);
     /// Whether the status bar and the navigation bar need dark icons.
     fn set_dark_icons(&self, status: bool, navigation: bool);
+    /// Whether the app has work that must go on in the background.
+    fn set_busy(&self, busy: bool);
+    /// Gives back what was only kept in case it is drawn again.
+    fn free_memory(&self);
+    /// Shows what the user allowed this app to do.
+    fn open_settings(&self);
 }
 
 /// Shows the app until Android takes its window away for good. Every start gets
@@ -49,6 +55,22 @@ pub fn run(
     window.on_left({
         let system = system.clone();
         move || system.to_background()
+    });
+    window.on_busy_changed({
+        let (window, system) = (window.as_weak(), system.clone());
+        move || {
+            if let Some(window) = window.upgrade() {
+                system.set_busy(window.get_busy());
+            }
+        }
+    });
+    window.on_photos_closed({
+        let system = system.clone();
+        move || system.free_memory()
+    });
+    window.global::<Camera>().on_open_settings({
+        let system = system.clone();
+        move || system.open_settings()
     });
     window.on_bars_changed({
         let window = window.as_weak();

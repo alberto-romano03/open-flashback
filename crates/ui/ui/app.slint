@@ -41,6 +41,20 @@ export component AppWindow inherits Window {
 
     // On a phone: the user wants to leave the app.
     callback left();
+    // On a phone: the system has to know, or it would stop the work once the
+    // user looks at something else.
+    callback busy-changed();
+    changed busy => {
+        root.busy-changed();
+    }
+    // On a phone: large pictures are not needed any more.
+    callback photos-closed();
+    property <bool> photos-open: Viewer.open || Editor.open;
+    changed photos-open => {
+        if (!root.photos-open) {
+            root.photos-closed();
+        }
+    }
     // The bars of a phone's system need icons in other colours.
     callback bars-changed();
     property <color> bar-ink: Theme.on-bar;

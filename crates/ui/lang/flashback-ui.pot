@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2026-12-29 16:17+0000\n"
+"POT-Creation-Date: 2026-12-30 09:44+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,11 +22,11 @@ msgid_plural "{n} shots left"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/camera.slint:101 ui/texts.slint:179
+#: ui/screens/camera.slint:101 ui/texts.slint:182
 msgid "Armed"
 msgstr ""
 
-#: ui/screens/camera.slint:101 ui/texts.slint:179
+#: ui/screens/camera.slint:101 ui/texts.slint:182
 msgid "Fired"
 msgstr ""
 
@@ -44,22 +44,26 @@ msgstr ""
 msgid "Camera"
 msgstr ""
 
-#: ui/screens/camera.slint:149 ui/screens/library.slint:32
-#: ui/screens/camera.slint:149 ui/screens/library.slint:32
+#: ui/screens/camera.slint:150 ui/screens/library.slint:32
+#: ui/screens/camera.slint:150 ui/screens/library.slint:32
 msgid "Try again"
 msgstr ""
 
-#: ui/screens/camera.slint:180 ui/screens/self_timer.slint:110
+#: ui/screens/camera.slint:158
+msgid "Open settings"
+msgstr ""
+
+#: ui/screens/camera.slint:189 ui/screens/self_timer.slint:110
 msgid "Looking for your camera…"
 msgstr ""
 
-#: ui/screens/camera.slint:181
+#: ui/screens/camera.slint:190
 msgid ""
 "Switch the camera on and wind the shutter. Then it can be found over "
 "Bluetooth."
 msgstr ""
 
-#: ui/screens/camera.slint:188
+#: ui/screens/camera.slint:197
 msgid "{n} camera nearby"
 msgid_plural "{n} cameras nearby"
 msgstr[0] ""
@@ -784,6 +788,12 @@ msgstr ""
 
 #: ui/screens/settings.slint:306
 msgid ""
+"The filters that you add are kept here. Android hides files from the app "
+"that other apps put there, so use the button below."
+msgstr ""
+
+#: ui/screens/settings.slint:306
+msgid ""
 "Every filter in this folder is a film you can choose. You can add them while "
 "the app is open."
 msgstr ""
@@ -1154,6 +1164,13 @@ msgstr ""
 #. The user asked for a film without a filter, so the sample was used.
 #: ui/texts.slint:27
 msgid ""
+"Developed with the sample look, because there is no filter for {0} yet. Add "
+"{1} in Settings, then change the film."
+msgstr ""
+
+#. The user asked for a film without a filter, so the sample was used.
+#: ui/texts.slint:27
+msgid ""
 "Developed with the sample look, because there is no filter for {0} yet. Put "
 "{1} into the filter folder, which you can open in Settings, then change the "
 "film."
@@ -1369,6 +1386,12 @@ msgid "This PC has no Wi-Fi, or it is turned off"
 msgstr ""
 
 #: ui/texts.slint:88
+msgid ""
+"The phone did not join the camera's Wi-Fi network. Choose Connect when "
+"Android asks"
+msgstr ""
+
+#: ui/texts.slint:88
 msgid "The camera's Wi-Fi network was not found"
 msgstr ""
 
@@ -1484,6 +1507,10 @@ msgstr ""
 
 #: ui/texts.slint:123
 msgid "My filter"
+msgstr ""
+
+#: ui/texts.slint:124
+msgid "There is no usable filter for {0}. Add {1} in Settings."
 msgstr ""
 
 #: ui/texts.slint:124
@@ -1634,169 +1661,181 @@ msgid "This PC needs Bluetooth to find your camera."
 msgstr ""
 
 #: ui/texts.slint:167
+msgid "OpenFlashback may not use Bluetooth"
+msgstr ""
+
+#. Android up to version 11 calls it Location.
+#: ui/texts.slint:169
+msgid ""
+"It needs that to find your camera and for nothing else. Try again and allow "
+"it. If Android does not ask any more, open the settings and allow Nearby "
+"devices, or Location on older phones, under Permissions."
+msgstr ""
+
+#: ui/texts.slint:170
 msgid "Bluetooth does not respond"
 msgstr ""
 
 #. Camera details.
-#: ui/texts.slint:170
+#: ui/texts.slint:173
 msgid "{} · {}% · {n} shot left"
 msgid_plural "{} · {}% · {n} shots left"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:171
+#: ui/texts.slint:174
 msgid "Serial number"
 msgstr ""
 
-#: ui/texts.slint:172
+#: ui/texts.slint:175
 msgid "Model"
 msgstr ""
 
-#: ui/texts.slint:173
+#: ui/texts.slint:176
 msgid "Firmware"
 msgstr ""
 
-#: ui/texts.slint:174
+#: ui/texts.slint:177
 msgid "Battery"
 msgstr ""
 
-#: ui/texts.slint:175
+#: ui/texts.slint:178
 msgid "Charging"
 msgstr ""
 
-#: ui/texts.slint:176
+#: ui/texts.slint:179
 msgid "Shutter"
 msgstr ""
 
-#: ui/texts.slint:177
+#: ui/texts.slint:180
 msgid "Signal"
 msgstr ""
 
-#: ui/texts.slint:178
+#: ui/texts.slint:181
 msgid "Yes"
 msgstr ""
 
-#: ui/texts.slint:178
+#: ui/texts.slint:181
 msgid "No"
 msgstr ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "{n} DNG"
 msgid_plural "{n} DNGs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "Unknown film"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:189
 msgid "Sun"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:189
 msgid "Mon"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:189
 msgid "Tue"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:189
 msgid "Wed"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:189
 msgid "Thu"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:189
 msgid "Fri"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:189
 msgid "Sat"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:191
 msgid "Jan"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:191
 msgid "Feb"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:191
 msgid "Mar"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:191
 msgid "Apr"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:191
 msgid "May"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:191
 msgid "Jun"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:192
 msgid "Jul"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:192
 msgid "Aug"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:192
 msgid "Sep"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:192
 msgid "Oct"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:192
 msgid "Nov"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:192
 msgid "Dec"
 msgstr ""
 
-#: ui/texts.slint:193
+#: ui/texts.slint:196
 msgid "{0} {1} {2} {3}"
 msgstr ""
 
 #. The windows that ask for a folder.
-#: ui/texts.slint:197
+#: ui/texts.slint:200
 msgid "Save new photos in…"
 msgstr ""
 
-#: ui/texts.slint:198
+#: ui/texts.slint:201
 msgid "Choose a filter"
 msgstr ""
 
-#: ui/texts.slint:199
+#: ui/texts.slint:202
 msgid "Where are your filters?"
 msgstr ""
 
-#: ui/texts.slint:200
+#: ui/texts.slint:203
 msgid "Export roll to…"
 msgstr ""
 

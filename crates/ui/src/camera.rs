@@ -162,6 +162,10 @@ impl CameraPages {
                         BluetoothError::Missing => {
                             (texts.invoke_no_bluetooth(), texts.invoke_bluetooth_needed())
                         }
+                        BluetoothError::NotAllowed => (
+                            texts.invoke_bluetooth_not_allowed(),
+                            texts.invoke_allow_bluetooth(),
+                        ),
                         BluetoothError::Other(reason) => {
                             (texts.invoke_bluetooth_silent(), reason.into())
                         }
@@ -169,6 +173,7 @@ impl CameraPages {
                     let camera = window.global::<Camera>();
                     camera.set_problem(problem);
                     camera.set_advice(advice);
+                    camera.set_not_allowed(error == BluetoothError::NotAllowed);
                     camera.set_search(CameraSearch::Failed);
                 });
                 Vec::new()

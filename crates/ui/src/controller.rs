@@ -24,7 +24,7 @@ use crate::editor::FilterEditor;
 use crate::filter_form::Form;
 use crate::rows::{CardRows, PhotoRows, as_int, tiles};
 use crate::sharing::Sharing;
-use crate::texts;
+use crate::texts::{self, place};
 use crate::viewer::{PhotoViewer, Shown};
 use crate::{
     AppWindow, Developing, Exporting, FilmCard, FilterForm, Library, Picker, Preferences, Roll,
@@ -490,7 +490,7 @@ impl Controller {
             Event::TransferEnded(outcome) => self.camera.transfer_ended(outcome),
             Event::SelfTimer(update) => self.camera.show_self_timer(update),
             Event::PhotoFolder(folder) => self.with(|window| {
-                let folder = slint::format!("{}", folder.display());
+                let folder = place(&folder);
                 window.global::<Preferences>().set_photo_folder(folder);
             }),
             Event::FilterFolder(folder) => {
@@ -499,7 +499,7 @@ impl Controller {
                 self.album.clear();
                 self.gallery.reset();
                 self.with(|window| {
-                    let folder = slint::format!("{}", folder.display());
+                    let folder = place(&folder);
                     window.global::<Preferences>().set_filter_folder(folder);
                 });
             }

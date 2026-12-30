@@ -24,7 +24,7 @@ export global Texts {
     public pure function developing-cancelled() -> string { @tr("Developing cancelled. Nothing was changed.") }
 
     // The user asked for a film without a filter, so the sample was used.
-    public pure function developed-with-sample(film: string, file: string) -> string { @tr("Developed with the sample look, because there is no filter for {0} yet. Put {1} into the filter folder, which you can open in Settings, then change the film.", film, file) }
+    public pure function developed-with-sample(film: string, file: string) -> string { (Theme.mobile ? @tr("Developed with the sample look, because there is no filter for {0} yet. Add {1} in Settings, then change the film.", film, file) : @tr("Developed with the sample look, because there is no filter for {0} yet. Put {1} into the filter folder, which you can open in Settings, then change the film.", film, file)) }
     public pure function filter-folder-changed(folder: string) -> string { @tr("Filters are read from {}.", folder) }
     public pure function filter-added(name: string) -> string { @tr("{} is among your films now.", name) }
     public pure function filter-gone() -> string { @tr("This filter is no longer in the folder.") }
@@ -85,7 +85,7 @@ export global Texts {
     public pure function camera-wifi-timeout() -> string { @tr("The camera did not get onto the Wi-Fi in time") }
     public pure function no-joiner() -> string { @tr("The camera's own network cannot be used on this device") }
     public pure function no-wifi() -> string { (Theme.mobile ? @tr("This phone has no Wi-Fi, or it is turned off") : @tr("This PC has no Wi-Fi, or it is turned off")) }
-    public pure function camera-network-missing() -> string { @tr("The camera's Wi-Fi network was not found") }
+    public pure function camera-network-missing() -> string { (Theme.mobile ? @tr("The phone did not join the camera's Wi-Fi network. Choose Connect when Android asks") : @tr("The camera's Wi-Fi network was not found")) }
     public pure function camera-network-refused(reason: string) -> string { @tr("The camera's Wi-Fi network did not accept the connection: {}", reason) }
     public pure function wifi-failed(reason: string) -> string { @tr("Wi-Fi failed: {}", reason) }
     public pure function camera-unreachable() -> string { @tr("The camera cannot be reached over Wi-Fi") }
@@ -121,7 +121,7 @@ export global Texts {
     public pure function sample-photo() -> string { @tr("Sample photo") }
     public pure function no-photos-yet() -> string { @tr("The photos of your developed rolls appear here. Until there are some, try this one.") }
     public pure function my-filter() -> string { @tr("My filter") }
-    public pure function filter-missing(film: string, file: string) -> string { @tr("There is no usable filter for {0}. Put {1} into the filter folder, which you can open in Settings.", film, file) }
+    public pure function filter-missing(film: string, file: string) -> string { (Theme.mobile ? @tr("There is no usable filter for {0}. Add {1} in Settings.", film, file) : @tr("There is no usable filter for {0}. Put {1} into the filter folder, which you can open in Settings.", film, file)) }
     public pure function filter-unusable(film: string) -> string { @tr("The filter for {} is not a PNG picture of 512 × 512 pixels.", film) }
 
     public pure function not-a-filter() -> string { @tr("a filter is a PNG picture of 512 × 512 pixels") }
@@ -164,6 +164,9 @@ export global Texts {
     public pure function turn-bluetooth-on() -> string { @tr("Turn on Bluetooth to find your camera, then try again.") }
     public pure function no-bluetooth() -> string { @tr("No Bluetooth") }
     public pure function bluetooth-needed() -> string { (Theme.mobile ? @tr("This phone needs Bluetooth to find your camera.") : @tr("This PC needs Bluetooth to find your camera.")) }
+    public pure function bluetooth-not-allowed() -> string { @tr("OpenFlashback may not use Bluetooth") }
+    // Android up to version 11 calls it Location.
+    public pure function allow-bluetooth() -> string { @tr("It needs that to find your camera and for nothing else. Try again and allow it. If Android does not ask any more, open the settings and allow Nearby devices, or Location on older phones, under Permissions.") }
     public pure function bluetooth-silent() -> string { @tr("Bluetooth does not respond") }
 
     // Camera details.

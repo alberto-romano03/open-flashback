@@ -303,7 +303,7 @@ export component SettingsPage inherits Page {
             FolderSection {
                 title: @tr("FILTER FOLDER");
                 folder: Preferences.filter-folder;
-                note: @tr("Every filter in this folder is a film you can choose. You can add them while the app is open.");
+                note: (Theme.mobile ? @tr("The filters that you add are kept here. Android hides files from the app that other apps put there, so use the button below.") : @tr("Every filter in this folder is a film you can choose. You can add them while the app is open."));
                 show => {
                     Preferences.show-filter-folder();
                 }

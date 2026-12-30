@@ -115,12 +115,15 @@ export global Camera {
     in property <CameraSearch> search: CameraSearch.looking;
     in property <string> problem;
     in property <string> advice;
+    // The user has to allow Bluetooth in the settings of the phone.
+    in property <bool> not-allowed;
     in property <[CameraCard]> cameras;
     // The camera whose details are shown.
     in-out property <int> chosen;
     // Somebody can see the list of cameras.
     callback look(looking: bool);
     callback retry();
+    callback open-settings();
     callback unload(index: int);
     callback self-timer(index: int);
 }

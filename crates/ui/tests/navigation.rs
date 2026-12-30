@@ -289,10 +289,9 @@ fn photos_follow_the_finger_and_glide() {
     assert_eq!(seen(&window), [RED, RED]);
     assert_eq!(steps.get(), 0);
 
-    // The same without a rest.
+    // The same without a rest. Drawing in between could be one.
     finger(&window, down, 300.0);
     finger(&window, to, 200.0);
-    assert_eq!(seen(&window), [RED, BLUE]);
     finger(&window, up, 200.0);
     assert_eq!(steps.get(), 1);
     assert_eq!(seen(&window), [RED, BLUE], "it does not jump forward");
@@ -329,11 +328,17 @@ fn keys_scroll_a_list_without_a_jump() {
         }
     }
     assert_eq!(place(), -80.0);
+    // Drawing in between could take longer than the whole way.
+    let look = || {
+        slint::platform::update_timers_and_animations();
+        library.get_lab_position()
+    };
+    look();
     press(&window, Key::DownArrow);
     press(&window, Key::DownArrow);
-    place();
+    look();
     thread::sleep(Duration::from_millis(50));
-    let on_the_way = place();
+    let on_the_way = look();
     assert!(on_the_way < -80.0 && on_the_way > -240.0, "{on_the_way}");
     thread::sleep(Duration::from_millis(250));
     assert_eq!(place(), -240.0, "both keys count");

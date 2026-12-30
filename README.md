@@ -2,17 +2,25 @@
 
 # OpenFlashback
 
-OpenFlashback is an unofficial Windows app for the Flashback ONE35 V2 camera. It copies the photos from the camera to your PC,
-applies a film look to them and keeps them in a gallery of rolls. It is written in Rust and free under the MIT licence.
+OpenFlashback is an unofficial Windows and Android app for the Flashback ONE35 V2 camera. It copies the photos from the camera to
+your PC or phone, applies a film look to them and keeps them in a gallery of rolls. It is written in Rust and free under the MIT
+licence.
 
-![Gallery with four rolls](docs/images/gallery.png)
+![The Gallery on Windows, with five rolls](docs/images/gallery.png)
+
+![The app on a phone: Camera, Lab, Gallery and an open roll](docs/images/android.png)
 
 This project is not affiliated with, endorsed by or supported by Flashback. "Flashback" and "ONE35" belong to their owner and
 are used here only to say which camera the app works with.
 
 ## Status
 
-The current version is 1.2.0. Everything in it that uses the camera has been tested with a real ONE35 V2.
+The current version is 1.2.0.
+
+| System | |
+|---|---|
+| Windows 10 and 11 | Everything that uses the camera has been tested with a real ONE35 V2 |
+| Android 8 and later | New, and tested on one phone with Android 13. There is no download yet, so you [build it yourself](#android-1). [ANDROID.md](docs/ANDROID.md) lists what has been tested |
 
 | Camera | |
 |---|---|
@@ -36,25 +44,31 @@ JPEG", the DNGs on the camera are deleted too, without being downloaded.
 - Changes the film of a roll at any time. The original files are never altered.
 - Can print the month and year on photos, and can make new rolls wait 24 hours before they can be developed.
 - Shows photos full screen with zoom, and exports a roll to a folder, with the originals in a zip file if you want them.
-- Sends all photos of a roll, or the ones you pick, to other apps through the share window of Windows, as single photos or as one
-  zip file.
-- Works in windows from phone width to full screen, with mouse or keyboard, in eight colour themes with a dark mode.
+- Saves a roll to the gallery of the phone (Android).
+- Sends all photos of a roll, or the ones you pick, to other apps through the share window of Windows or Android, as single photos or
+  as one zip file.
+- Works on phones and in windows of any size, with touch, mouse or keyboard, in eight colour themes with a dark mode.
 
 ![Choosing a film](docs/images/films.png)
+
+![Making a filter from a photo](docs/images/editor.png)
 
 ![Setting up a transfer, during the transfer, and after it](docs/images/transfer.png)
 
 ![Three of the colour themes](docs/images/themes.png)
 
-The screenshots show the app with drawn sample pictures and a simulated camera.
+The screenshots show the app with drawn sample pictures, a simulated camera and made-up film looks. They were made on a PC, those of
+the phone too.
 
 ## Requirements
 
-- Windows 10 or 11, 64-bit
+- Windows 10 or 11, 64-bit, or a 64-bit phone (`arm64-v8a`) with Android 8 or later
 - Bluetooth and Wi-Fi
 - A Flashback ONE35 V2
 
 ## Installation
+
+### Windows
 
 1. Download the zip file from [Releases](../../releases) and unpack it to a folder of your choice.
 2. Start `OpenFlashback.exe`. The program is not signed, so Windows may show a warning the first time.
@@ -65,10 +79,19 @@ New rolls appear in the **Lab**. Once developed, they move to the **Gallery**.
 
 To remove the app, delete its folder and `%LOCALAPPDATA%\OpenFlashback`. Your photos are stored elsewhere and are not affected.
 
+### Android
+
+There is no download yet. [Build the app](#android-1), copy the APK file to the phone and open it there. Android asks whether you allow
+apps from this source. The first time you use the **Camera** page, it also asks for the permission to find devices nearby. From there on
+it works as on Windows.
+
+Photos stay on the phone when you uninstall the app. [ANDROID.md](docs/ANDROID.md) explains the permissions and what differs from
+Windows.
+
 ### Who owns the camera
 
 A camera gives its photos to one owner. It remembers the owner as a key of 16 bytes and refuses every other key. OpenFlashback
-makes a random key at its first start and keeps it on your PC, encrypted by Windows. No account is involved.
+makes a random key at its first start and keeps it on your PC or phone, encrypted by the system. No account is involved.
 
 - A camera without an owner takes the key of the app that connects to it first.
 - A camera that has another owner, such as the official app or another person, refuses the key. The app then shows a warning.
@@ -76,8 +99,8 @@ makes a random key at its first start and keeps it on your PC, encrypted by Wind
 - **Do not hold the reset button down.** A long press also erases the photos on the camera. After a short press they are still
   there, and this app can download them.
 - After that, the other app no longer owns the camera. To go back to it, press the reset button briefly again.
-- To use one camera with several PCs, copy the key from **Settings > Share key** to the other PC.
-- If you lose the key, for example with a new Windows installation, you need the reset button again.
+- To use one camera with several PCs and phones, copy the key from **Settings > Share key** to the other device.
+- If you lose the key, for example with a new installation of Windows or of the Android app, you need the reset button again.
 
 If you used an earlier version of this app or its Flutter predecessor, it keeps the key you had, and no reset is needed.
 
@@ -89,7 +112,8 @@ Flashback and are not included. You can export them from the official app for yo
 1. Open **Lab > Film Types**.
 2. Choose a photo that uses the filter you want.
 3. Open **Finishing Look > Advanced > Export > LUT template**. The result is a PNG file.
-4. Copy the file into `Documents\OpenFlashback\filters`. **Settings > Filter folder > Open** creates and shows this folder.
+4. Copy the file into `Documents\OpenFlashback\filters`. **Settings > Filter folder > Open** creates and shows this folder. On Android,
+   use **Add new filter** instead, because the app cannot see files that something else put into its folder.
 5. Rename it so that the name contains the film: `classic.lut.png`, `cine.lut.png`, `beta.lut.png`, `mono.lut.png`,
    `gold.lut.png` or `haze.lut.png`.
 
@@ -108,11 +132,12 @@ from a film, move the sliders until you like the photo, then save the filter und
 
 ## Files and privacy
 
-| | Location |
-|---|---|
-| Photos | `Pictures\OpenFlashback`, or the folder chosen in Settings |
-| Settings, camera key, saved networks, thumbnails, logs | `%LOCALAPPDATA%\OpenFlashback` |
-| Filters | `Documents\OpenFlashback\filters`, or the folder chosen in Settings |
+| | Windows | Android |
+|---|---|---|
+| Photos | `Pictures\OpenFlashback`, or the folder chosen in Settings | `Documents/OpenFlashback`, or the folder chosen in Settings |
+| Settings, camera key, saved networks, thumbnails | `%LOCALAPPDATA%\OpenFlashback` | Inside the app, where other apps cannot read them |
+| Logs | `%LOCALAPPDATA%\OpenFlashback` | The log of the system |
+| Filters | `Documents\OpenFlashback\filters`, or the folder chosen in Settings | `Documents/OpenFlashback/Filters`, or the folder chosen in Settings |
 
 Every roll has a folder of its own, named after the day of the transfer and the serial number of the camera, for example
 `roll-2026-08-12-123456789`. These three are inside:
@@ -127,14 +152,17 @@ Every roll has a folder of its own, named after the day of the transfer and the 
   the same order as above. To get the new names, close the app and rename them.
 - Choosing another photo folder affects new rolls only. Existing rolls stay where they are and remain visible in the app,
   including those in `Documents\rolls`, which earlier versions used.
-- Deleted rolls go to the Recycle Bin.
-- A zip file made for sharing is kept in `%LOCALAPPDATA%\OpenFlashback\shared` until you share again or start the app the next time.
+- Deleted rolls go to the Recycle Bin. On Android they go to the folder `Deleted` beside the rolls, and are erased after 30 days.
+- On Windows, a zip file made for sharing is kept in `%LOCALAPPDATA%\OpenFlashback\shared` until you share again or start the app the
+  next time.
 - The app has no analytics and no account. It connects to the camera and to nothing else.
-  Photos leave your PC only when you share them, through the app that you choose for it.
-- The camera key and saved Wi-Fi passwords are encrypted for your Windows user.
+  Photos leave your PC or phone only when you share them, through the app that you choose for it.
+- The camera key and saved Wi-Fi passwords are encrypted, for your Windows user or by the key store of the phone.
 - Logs contain the serial number of the camera, but no passwords, keys or network names.
 
 ## Building from source
+
+### Windows
 
 You need [Rust](https://rustup.rs) 1.95 or newer and the Visual Studio C++ build tools.
 
@@ -150,6 +178,13 @@ cargo run -p app-desktop --features fake-camera -- --fake-camera
 
 Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep your own rolls out of it.
 
+### Android
+
+On an x86-64 Linux computer with Rust, a JDK and the Android SDK and NDK, `./scripts/build-android.sh` makes an APK for tests.
+[ANDROID.md](docs/ANDROID.md#building) names the versions and all steps.
+
+### Scripts
+
 | Script | Purpose |
 |---|---|
 | `./scripts/check.ps1` | Formatting, linter, tests and Android check |
@@ -160,7 +195,7 @@ Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep yo
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
-- [Android, unfinished](docs/ANDROID.md)
+- [Android: state, building and differences](docs/ANDROID.md)
 - [Camera protocol](docs/PROTOCOL.md)
 - [Test plan for a real camera](docs/HARDWARE_TEST.md)
 - [Translating](docs/TRANSLATING.md)
@@ -168,8 +203,8 @@ Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep yo
 
 ## Contributing
 
-Bug reports, fixes, translations and new features are welcome. Finishing the version for Android, one for iOS and support for
-other Flashback cameras are the largest open tasks. The transfer and film code does not depend on Windows. See
+Bug reports, fixes, translations and new features are welcome. Tests on more Android phones, a version for iOS and support for other
+Flashback cameras are the largest open tasks. The transfer and film code does not depend on Windows. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Much of the code, text and artwork was produced with AI tools, directed by a person who also tested the app with a real camera.

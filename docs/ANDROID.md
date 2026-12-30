@@ -1,6 +1,6 @@
 # Android
 
-Unfinished. There is no release.
+New, and tested on one phone so far. There is no release.
 
 | Part | State |
 |---|---|

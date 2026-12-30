@@ -66,18 +66,18 @@ export global Theme {
         { name: @tr("Cream & brown"), body: #ecdcc0, strap: #5b4033, bar: #5b4033, on-bar: #ffffff, band: #ecdcc0, on-band: #3d281e, accent: #5b4033, on-accent: #ffffff, night-accent: #e6d0a8, on-night-accent: #3d281e, brand: #6d4a39, night-brand: #dcbf92, soft: #e4c99c, night-soft: #5a4230, paper: 4 },
     ];
 
-    // By day, then by night.
+    // By day, then by night. Lines are the same grey on every paper.
     property <[Paper]> papers: [
-        { background: #efedea, surface: #fcfbf9, surface-cream: #e5e2dd, border: #dcd8d2, outline: #bdb7af },
-        { background: #f2ede5, surface: #fcfaf6, surface-cream: #eae5da, border: #e2dccf, outline: #c9c1b2 },
-        { background: #f7efef, surface: #fffcfb, surface-cream: #f1e4e5, border: #ead9db, outline: #cfb8bc },
-        { background: #eceeee, surface: #fbfcfc, surface-cream: #e1e4e4, border: #d6dada, outline: #b5bbbb },
-        { background: #f5ead8, surface: #fefaf1, surface-cream: #eee0c8, border: #e4d3b5, outline: #c5b18d },
-        { background: #181716, surface: #242221, surface-cream: #312f2d, border: #3b3836, outline: #625d59 },
-        { background: #1d1917, surface: #292321, surface-cream: #372f2b, border: #423934, outline: #695c54 },
-        { background: #1e181a, surface: #2a2225, surface-cream: #392e32, border: #45383c, outline: #6d5a60 },
-        { background: #16191a, surface: #212526, surface-cream: #2d3233, border: #383e3f, outline: #5b6465 },
-        { background: #211812, surface: #2e221a, surface-cream: #3d2e23, border: #49382b, outline: #725a46 },
+        { background: #efedea, surface: #fcfbf9, surface-cream: #e5e2dd, border: #dedede, outline: #c4c4c4 },
+        { background: #f2ede5, surface: #fcfaf6, surface-cream: #eae5da, border: #dedede, outline: #c4c4c4 },
+        { background: #f7efef, surface: #fffcfb, surface-cream: #f1e4e5, border: #dedede, outline: #c4c4c4 },
+        { background: #eceeee, surface: #fbfcfc, surface-cream: #e1e4e4, border: #dedede, outline: #c4c4c4 },
+        { background: #f5ead8, surface: #fefaf1, surface-cream: #eee0c8, border: #dedede, outline: #c4c4c4 },
+        { background: #181716, surface: #242221, surface-cream: #312f2d, border: #3d3d3d, outline: #636363 },
+        { background: #1d1917, surface: #292321, surface-cream: #372f2b, border: #3d3d3d, outline: #636363 },
+        { background: #1e181a, surface: #2a2225, surface-cream: #392e32, border: #3d3d3d, outline: #636363 },
+        { background: #16191a, surface: #212526, surface-cream: #2d3233, border: #3d3d3d, outline: #636363 },
+        { background: #211812, surface: #2e221a, surface-cream: #3d2e23, border: #3d3d3d, outline: #636363 },
     ];
     out property <Look> look: self.looks[self.camera];
     property <Paper> paper: self.papers[self.look.paper + (self.night ? 5 : 0)];

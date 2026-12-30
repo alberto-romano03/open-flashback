@@ -5,6 +5,7 @@ import { ButtonKind, PillButton } from "../widgets/button.slint";
 import { ProgressBar } from "../widgets/feedback.slint";
 import { PercentSlider, Switch, TextField } from "../widgets/field.slint";
 import { RollingFilm } from "../widgets/film.slint";
+import { Line } from "../widgets/line.slint";
 import { PhotoTile } from "../widgets/photo_tile.slint";
 import { Sheet } from "../widgets/sheet.slint";
 
@@ -294,7 +295,7 @@ export component ExportingDialog inherits ProgressDialog {
 export component ExportDialog inherits Dialog {
     title: @tr("Export roll");
     init => {
-        originals.focus();
+        originals.focus-quietly();
     }
 
     Text {
@@ -304,9 +305,11 @@ export component ExportDialog inherits Dialog {
         wrap: word-wrap;
     }
 
+    Line { }
+
     originals := Switch {
-        text: @tr("Also export the originals (.zip)");
-        note: @tr("The camera's own JPEGs, before the film look.");
+        text: @tr("Also export the negatives (.zip)");
+        note: @tr("Your photos without the filter applied.");
         in-dialog: true;
     }
 
@@ -351,7 +354,7 @@ export component NotOwnerDialog inherits Dialog {
     }
 
     buttons := Buttons {
-        accept-text: @tr("I've reset it — retry");
+        accept-text: @tr("I've reset it, try again");
         cancelled => {
             Shell.dialog = DialogKind.none;
         }
@@ -501,10 +504,8 @@ export component CameraInfoDialog inherits Dialog {
             accessible-role: AccessibleRole.text;
             accessible-label: "\{field.label}: \{field.value}";
 
-            if index > 0: Rectangle {
+            if index > 0: Line {
                 y: 0;
-                height: 1px;
-                background: Theme.border;
             }
 
             HorizontalLayout {

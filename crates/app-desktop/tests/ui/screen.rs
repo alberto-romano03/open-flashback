@@ -111,18 +111,26 @@ fn develop_a_roll_and_look_at_it() {
     screen.press(Key::RightArrow);
     screen.press(Key::Return);
     let viewer = screen.0.global::<Viewer>();
-    assert_eq!(photo(&screen), "SN 123456789, 5 / 7");
+    assert_eq!(photo(&screen), "#roll-123456789, 5 / 7");
     screen.press(Key::RightArrow);
     screen.press(Key::RightArrow);
     screen.press(Key::RightArrow);
-    assert_eq!(photo(&screen), "SN 123456789, 7 / 7");
+    assert_eq!(photo(&screen), "#roll-123456789, 7 / 7");
     screen.drag((150.0, 400.0), (300.0, 400.0));
-    assert_eq!(photo(&screen), "SN 123456789, 6 / 7", "swiping goes back");
+    assert_eq!(
+        photo(&screen),
+        "#roll-123456789, 6 / 7",
+        "swiping goes back"
+    );
 
     screen.press(Key::Escape);
     assert!(!viewer.get_open() && roll.get_open());
     screen.press(Key::Return);
-    assert_eq!(photo(&screen), "SN 123456789, 5 / 7", "the keys work again");
+    assert_eq!(
+        photo(&screen),
+        "#roll-123456789, 5 / 7",
+        "the keys work again"
+    );
     screen.press(Key::Escape);
     screen.press(Key::Escape);
     assert!(!roll.get_open());
@@ -158,12 +166,12 @@ fn zooming_shows_the_part_that_is_visible() {
     screen.drag((400.0, 550.0), (100.0, 550.0));
     screen.settle();
     assert!(viewer.get_detail_left() > 0.2, "dragging moves the photo");
-    assert_eq!(photo(&screen), "SN 123456789, 1 / 2");
+    assert_eq!(photo(&screen), "#roll-123456789, 1 / 2");
 
     screen.press("0");
     assert!(!sharp(&screen.0));
     screen.press(Key::RightArrow);
-    assert_eq!(photo(&screen), "SN 123456789, 2 / 2");
+    assert_eq!(photo(&screen), "#roll-123456789, 2 / 2");
 }
 
 #[test]
@@ -300,7 +308,7 @@ fn rename_a_roll() {
         let row = app.global::<Library>().get_gallery().row_data(0).unwrap();
         row.cards
             .row_data(0)
-            .is_some_and(|card| card.title == "SN 123456789")
+            .is_some_and(|card| card.title == "#roll-123456789")
     });
     assert_eq!(setup.roll(&id).name, None);
 }
@@ -353,7 +361,7 @@ fn export_a_roll_with_the_keyboard() {
     });
     let text = message(&screen);
     assert!(
-        text.starts_with("Exported 2 photos and their originals (.zip) to"),
+        text.starts_with("Exported 2 photos and their negatives (.zip) to"),
         "{text}"
     );
     let folder = chosen.join("SN123456789");
@@ -405,7 +413,7 @@ fn pick_and_share_photos() {
     });
     screen.settle();
     let (title, files) = shared().unwrap();
-    assert_eq!(title, "SN 123456789");
+    assert_eq!(title, "#roll-123456789");
     assert_eq!(names(files), ["3.JPG", "5.JPG"]);
 
     // "Select none", then one photo as a zip file.
@@ -555,7 +563,7 @@ fn photos_without_a_file_cannot_be_opened() {
     let viewer = screen.0.global::<Viewer>();
     assert!(!viewer.get_open());
     screen.click(350.0, 150.0);
-    assert_eq!(photo(&screen), "SN 123456789, 1 / 1");
+    assert_eq!(photo(&screen), "#roll-123456789, 1 / 1");
 }
 
 #[test]
@@ -584,7 +592,7 @@ fn only_visible_photos_are_loaded() {
     screen.settle();
     assert!(thumbnails() < 60, "the photos in between were skipped");
     screen.press(Key::Return);
-    assert_eq!(photo(&screen), "SN 123456789, 120 / 120");
+    assert_eq!(photo(&screen), "#roll-123456789, 120 / 120");
 }
 
 #[test]

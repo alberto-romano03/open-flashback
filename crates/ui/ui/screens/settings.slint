@@ -3,6 +3,7 @@ import { DialogKind, FilterForm, Library, Owner, Preferences, Reveal, Shell } fr
 import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
 import { Chip } from "../widgets/chip.slint";
 import { Switch } from "../widgets/field.slint";
+import { Line } from "../widgets/line.slint";
 import { Page, Section } from "../widgets/page.slint";
 
 // A camera in the colours of a theme.
@@ -216,11 +217,6 @@ component Note inherits Text {
     color: Theme.text-secondary;
     font-size: Theme.size-body;
     wrap: word-wrap;
-}
-
-component Line inherits Rectangle {
-    height: 1px;
-    background: Theme.border;
 }
 
 // Ends the wait of the rolls in the Lab.

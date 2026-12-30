@@ -26,6 +26,13 @@ export component Pressable inherits Rectangle {
         root.press();
     }
 
+    // For a dialog that gives the keys a place to start. The mark comes with
+    // the first key.
+    public function focus-quietly() {
+        root.by-touch = true;
+        focus.focus();
+    }
+
     function press() {
         if (root.enabled) {
             // The keyboard of a phone holds back the last word until the field
@@ -45,6 +52,7 @@ export component Pressable inherits Rectangle {
             root.by-touch = false;
         }
         key-pressed(event) => {
+            root.by-touch = false;
             if (event.text == Key.Return || event.text == Key.Space) {
                 // Holding the key is not pressing it many times.
                 if (!event.repeat) {

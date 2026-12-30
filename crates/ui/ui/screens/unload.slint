@@ -384,7 +384,7 @@ component Form inherits VerticalLayout {
         }
 
         Text {
-            text: Unload.wanted == Wanted.both ? @tr("The JPEGs get the film look in the Lab. The DNGs are your negatives.") : Unload.wanted == Wanted.raw ? @tr("The raw files, to edit yourself. The Lab cannot develop a roll without its JPEGs.") : @tr("Quicker, and all that the Lab needs.");
+            text: Unload.wanted == Wanted.both ? @tr("The JPEGs get the film look in the Lab. The DNGs are raw files to edit yourself.") : Unload.wanted == Wanted.raw ? @tr("The raw files, to edit yourself. The Lab cannot develop a roll without its JPEGs.") : @tr("Quicker, and all that the Lab needs.");
             color: Theme.text-secondary;
             font-size: Theme.size-label;
             wrap: word-wrap;

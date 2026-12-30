@@ -85,7 +85,7 @@ fn a_roll_goes_from_the_lab_to_the_gallery() {
     );
     assert_eq!(
         (&*rolls[0].title, rolls[0].film.as_deref()),
-        ("SN 123456789", Some("Gold"))
+        ("#roll-123456789", Some("Gold"))
     );
     let date = rolls[0].date;
     assert_eq!((date.day, date.month, date.year), (2, 8, 2026));
@@ -497,7 +497,7 @@ fn photos_get_ready_for_other_apps() {
     // Single photos stay where they are.
     share(&[0, 2], false);
     let (title, files) = shared();
-    assert_eq!(title, "SN 123456789");
+    assert_eq!(title, "#roll-123456789");
     assert_eq!(files, ["1.jpg", "3.jpg"].map(|name| developed.join(name)));
 
     share(&[0, 1, 2], true);
@@ -620,7 +620,7 @@ fn reminders_follow_the_waiting_rolls() {
     };
     app.send(Command::SaveSettings(on));
     settle(&app, &events);
-    assert_eq!(planned(), Some(vec![reminder("SN 123456789")]));
+    assert_eq!(planned(), Some(vec![reminder("#roll-123456789")]));
     app.send(Command::Rename(id.clone(), "Summer".to_owned()));
     settle(&app, &events);
     assert_eq!(planned(), Some(vec![reminder("Summer")]));

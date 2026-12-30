@@ -18,7 +18,7 @@ export global Texts {
     public pure function already-transferring() -> string { @tr("Another transfer is running.") }
     public pure function photos-missing() -> string { @tr("The photos of this roll are missing.") }
     public pure function exported(photos: int, folder: string) -> string { @tr("Exported {n} photo to {}" | "Exported {n} photos to {}" % photos, folder) }
-    public pure function exported-with-originals(photos: int, folder: string) -> string { @tr("Exported {n} photo and its original (.zip) to {}" | "Exported {n} photos and their originals (.zip) to {}" % photos, folder) }
+    public pure function exported-with-originals(photos: int, folder: string) -> string { @tr("Exported {n} photo and its negative (.zip) to {}" | "Exported {n} photos and their negatives (.zip) to {}" % photos, folder) }
     public pure function export-cancelled() -> string { @tr("Export cancelled. Photos that were already copied stay.") }
     public pure function sharing-cancelled() -> string { @tr("Nothing was shared.") }
     public pure function developed-with(film: string) -> string { @tr("Developed with {}", film) }

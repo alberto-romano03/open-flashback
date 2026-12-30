@@ -74,6 +74,8 @@ impl PhotoViewer {
         self.with(|viewer| {
             viewer.set_open(false);
             viewer.set_picture(Image::default());
+            viewer.set_previous(Image::default());
+            viewer.set_next(Image::default());
         });
         self.zoom_ended();
         self.photos.take();
@@ -94,13 +96,29 @@ impl PhotoViewer {
     }
 
     fn show(self: &Rc<Self>, index: usize) {
-        self.index.set(index);
+        let before = self.index.replace(index);
         self.zoom_ended();
         let count = self.photos.borrow().len();
         self.with(|viewer| {
             viewer.set_title(self.title.borrow().as_str().into());
             viewer.set_details(format!("{} / {count}", index + 1).into());
             viewer.set_can_create_filter(self.original().is_some());
+            // The photo that leaves is seen until the other one has its place.
+            let leaving = if viewer.get_open() {
+                viewer.get_picture()
+            } else {
+                Image::default()
+            };
+            let (previous, next) = if index == before + 1 {
+                (leaving, Image::default())
+            } else if index + 1 == before {
+                (Image::default(), leaving)
+            } else {
+                Default::default()
+            };
+            viewer.set_previous(previous);
+            viewer.set_next(next);
+            viewer.set_index(i32::try_from(index).unwrap_or(i32::MAX));
             viewer.set_has_previous(index > 0);
             viewer.set_has_next(index + 1 < count);
             viewer.set_picture(Image::default());
@@ -129,14 +147,12 @@ impl PhotoViewer {
             };
             let this = Rc::downgrade(self);
             let found = self.album.get(request, move |picture| {
-                if let Some(this) = this.upgrade()
-                    && this.index.get() == index
-                {
-                    this.present(picture);
+                if let Some(this) = this.upgrade() {
+                    this.present(index, picture);
                 }
             });
-            if index == self.index.get() && found.is_some() {
-                self.present(found);
+            if found.is_some() {
+                self.present(index, found);
             }
         }
     }
@@ -153,8 +169,19 @@ impl PhotoViewer {
         })
     }
 
-    fn present(&self, picture: Option<Image>) {
+    /// Shows a picture if its photo is still the one on screen or beside it.
+    fn present(&self, index: usize, picture: Option<Image>) {
+        let current = self.index.get();
         self.with(|viewer| {
+            if index + 1 == current {
+                return viewer.set_previous(picture.unwrap_or_default());
+            }
+            if index == current + 1 {
+                return viewer.set_next(picture.unwrap_or_default());
+            }
+            if index != current {
+                return;
+            }
             viewer.set_state(if picture.is_some() {
                 TileState::Ready
             } else {

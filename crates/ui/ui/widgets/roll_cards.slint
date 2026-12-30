@@ -164,7 +164,7 @@ export component GalleryCard inherits Pressable {
     label: root.roll.title;
     height: Theme.gallery-card + Library.preview-size;
     border-radius: Theme.radius-card;
-    background: root.hovered ? Theme.surface.darker(1.5%) : Theme.surface;
+    background: root.pressed ? Theme.surface.darker(4%) : root.hovered ? Theme.surface.darker(1.5%) : Theme.surface;
     border-width: root.has-focus ? Theme.focus-ring : 1px;
     border-color: root.has-focus ? Theme.brand : Theme.border;
     clicked => {

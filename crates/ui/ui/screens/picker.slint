@@ -117,7 +117,9 @@ export component FilmPicker inherits Rectangle {
                     handle-swipe-right: true;
                     swiped => {
                         let moved = self.current-position.x - self.pressed-position.x;
-                        root.select(Picker.current + (moved < -40px ? 1 : moved > 40px ? -1 : 0));
+                        // A long way can pass more than one film.
+                        let films = max(1, round(abs(moved) / (root.card + Theme.space-16)));
+                        root.select(Picker.current + (moved < -40px ? films : moved > 40px ? -films : 0));
                     }
 
                     for film[index] in Picker.films: Rectangle {
@@ -129,7 +131,7 @@ export component FilmPicker inherits Rectangle {
                         accessible-label: film.label;
                         accessible-item-selectable: true;
                         accessible-item-selected: index == Picker.current;
-                        animate x { duration: swipe.swiping ? 0ms : Theme.normal; easing: ease-out; }
+                        animate x { duration: swipe.swiping ? 0ms : Theme.glide; easing: ease-out-quart; }
 
                         PhotoTile {
                             width: 100%;

@@ -413,10 +413,14 @@ export global Viewer {
     in property <string> title;
     // Which photo of how many.
     in property <string> details;
+    in property <int> index;
     in property <bool> has-previous;
     in property <bool> has-next;
     in property <TileState> state;
     in property <image> picture;
+    // The photos beside it. Empty until they are ready.
+    in property <image> previous;
+    in property <image> next;
     // Changes with every photo, so that zooming starts again.
     in property <int> photo-number;
 

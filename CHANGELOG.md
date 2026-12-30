@@ -14,6 +14,8 @@
 - While a roll is developed, a film comes out of its cassette and its pictures appear
 - Dark mode spreads in a circle from its switch, which is only in the settings now
 - A new logo in the title bar; its sun turns when something happens
+- Photos glide from one to the next instead of jumping. They follow the finger or the mouse, and a short swipe is enough. Zooming with
+  a button, the wheel or a double click and scrolling with the keyboard are smooth too
 
 ## 1.1.0 (2026-12-28)
 

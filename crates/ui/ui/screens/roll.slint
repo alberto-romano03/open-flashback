@@ -280,6 +280,8 @@ export component RollPage inherits Rectangle {
                 }
 
                 list := ListView {
+                    animate content-y { duration: Theme.quick; easing: ease-out; }
+
                     for row in Roll.rows: Rectangle {
                         height: row.end ? Theme.floating-clearance : grid.row-height;
 
@@ -302,7 +304,11 @@ export component RollPage inherits Rectangle {
                                 picked: Roll.picked[row.first + index];
                             }
 
-                            TouchArea {
+                            if touch.pressed: Rectangle {
+                                background: Theme.pressed;
+                            }
+
+                            touch := TouchArea {
                                 enabled: tile.state != TileState.missing;
                                 mouse-cursor: pointer;
                                 clicked => {

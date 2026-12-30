@@ -9,21 +9,41 @@ export component KeyScroller inherits FocusScope {
     in property <length> content;
     in-out property <length> position;
 
+    // Where the list is going, for keys that come before it is there.
+    property <length> goal;
+
     function go(to: length) {
-        root.position = min(0px, max(root.page - root.content, to));
+        root.goal = min(0px, max(root.page - root.content, to));
+        root.position = root.goal;
+        moving.running = true;
+        moving.restart();
+    }
+
+    function go-by(step: length) {
+        root.go((moving.running ? root.goal : root.position) + step);
+    }
+
+    animate position { duration: Theme.quick; easing: ease-out; }
+
+    moving := Timer {
+        interval: Theme.quick;
+        running: false;
+        triggered => {
+            self.running = false;
+        }
     }
 
     enabled: !Shell.modal;
     focus-on-tab-navigation: false;
     key-pressed(event) => {
         if (event.text == Key.DownArrow) {
-            root.go(root.position - 80px);
+            root.go-by(-80px);
         } else if (event.text == Key.UpArrow) {
-            root.go(root.position + 80px);
+            root.go-by(80px);
         } else if (event.text == Key.PageDown) {
-            root.go(root.position - root.page * 0.9);
+            root.go-by(-0.9 * root.page);
         } else if (event.text == Key.PageUp) {
-            root.go(root.position + root.page * 0.9);
+            root.go-by(0.9 * root.page);
         } else if (event.text == Key.Home) {
             root.go(0px);
         } else if (event.text == Key.End) {

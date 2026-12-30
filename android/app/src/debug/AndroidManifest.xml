@@ -20,5 +20,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- A third icon: shows a made-up reminder after ten seconds. -->
+        <activity
+            android:name=".TestReminderActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/test_reminder_name"
+            android:taskAffinity=".test"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

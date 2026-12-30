@@ -8,8 +8,8 @@ Unfinished. There is no release.
 | Photos in `Documents/OpenFlashback` | Work on Android 13. Not tested on Android 10 and earlier, where the app asks for a permission first |
 | Finding the camera, transfer over the own Wi-Fi, "Delete from camera after", self-timer | Work on Android 13 with a ONE35 V2 |
 | Joining the camera's own Wi-Fi | Works on Android 13. Not tested on Android 8 and 9, which do it in another way |
-| Exporting filters, Pick and Share | Work on Android 13 |
-| Choosing and showing folders, adding filters | Written, not tested on a phone |
+| Choosing a folder, adding and exporting filters, Pick and Share | Work on Android 13 |
+| Showing folders | Written, not tested on a phone |
 | Reminders, work in the background | Written, not tested on a phone |
 | Encrypted camera key and Wi-Fi passwords | The key works on Android 13 and stays after an update. Passwords not checked |
 
@@ -36,8 +36,9 @@ On Linux, x86-64:
 The script downloads Gradle 9.6.0 and checks it. It leaves `target/OpenFlashback-<version>-debug.apk`, checks it and lists its
 contents. Install it with `adb install -r <file>`. It is called `app.openflashback.debug`, so it does not replace a release.
 
-A test build has two icons. **OpenFlashback** is the app. **OpenFlashback demo** has a simulated camera, a process and photos of its
-own, and touches neither your camera nor your photos.
+A test build has three icons. **OpenFlashback** is the app. **OpenFlashback demo** has a simulated camera, a process and photos of its
+own, and touches neither your camera nor your photos. **Test notification** shows a made-up reminder after about ten seconds, in the
+same way as for a real roll.
 
 `adb logcat -s RustStdoutStderr` shows the log of the app.
 

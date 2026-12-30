@@ -6,10 +6,10 @@ Unfinished. There is no release.
 |---|---|
 | Pages, themes, developing | Work |
 | Photos in `Documents/OpenFlashback` | Work on Android 13. Not tested on Android 10 and earlier, where the app asks for a permission first |
-| Finding the camera, transfer over the own Wi-Fi, "Delete from camera after" | Work on Android 13 with a ONE35 V2 and "Only JPEG" |
-| Self-timer | Works with a simulated camera, not tested with a real one |
+| Finding the camera, transfer over the own Wi-Fi, "Delete from camera after", self-timer | Work on Android 13 with a ONE35 V2 |
 | Joining the camera's own Wi-Fi | Works on Android 13. Not tested on Android 8 and 9, which do it in another way |
-| Choosing and showing folders, adding and exporting filters, Pick and Share | Written, not tested on a phone |
+| Exporting filters, Pick and Share | Work on Android 13 |
+| Choosing and showing folders, adding filters | Written, not tested on a phone |
 | Reminders, work in the background | Written, not tested on a phone |
 | Encrypted camera key and Wi-Fi passwords | The key works on Android 13 and stays after an update. Passwords not checked |
 

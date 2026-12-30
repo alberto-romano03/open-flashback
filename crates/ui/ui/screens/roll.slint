@@ -201,6 +201,7 @@ export component RollPage inherits Rectangle {
                 IconButton {
                     icon: @image-url("../../assets/icons/image-down.svg");
                     ink: Theme.text;
+                    fill: Theme.soft;
                     label: @tr("Save to gallery");
                     clicked => {
                         Roll.save-to-gallery();

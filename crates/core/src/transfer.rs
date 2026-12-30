@@ -441,8 +441,8 @@ impl Run<'_> {
         if wanted.includes(MediaKind::Raw) {
             match list(MediaKind::Raw) {
                 Ok(raws) => files = raws,
-                // The official app expects this from full cameras. The JPEGs
-                // can still be fetched, and then nothing is deleted.
+                // The official app expects this from a ONE35 V2. The JPEGs can
+                // still be fetched, and then nothing is deleted.
                 Err(TransferError::Web(error @ WebError::Status(_))) if wanted == Wanted::Both => {
                     tracing::warn!(%error, "no list of DNGs");
                     report.failed.push(("DNG".to_owned(), Problem::Web(error)));

@@ -120,7 +120,10 @@ fn the_choice_is_remembered() {
     assert_eq!(paper(5, 60), day, "the old colours are still there");
     let mut spread = false;
     screen.until("the new colours", |_| {
-        spread |= paper(435, 60) != corner && paper(5, 60) == day;
+        // One drawing for both, or a busy computer misses the moment.
+        let picture = screen.draw();
+        let row = &picture.as_slice()[60 * 440..];
+        spread |= row[435] != corner && row[5] == day;
         !reveal.get_running()
     });
     assert!(spread, "they come from the switch");

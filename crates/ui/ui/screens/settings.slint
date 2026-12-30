@@ -1,5 +1,5 @@
 import { Look, Theme } from "../theme.slint";
-import { DialogKind, FilterForm, Owner, Preferences, Reveal, Shell } from "../state.slint";
+import { DialogKind, FilterForm, Library, Owner, Preferences, Reveal, Shell } from "../state.slint";
 import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
 import { Chip } from "../widgets/chip.slint";
 import { Switch } from "../widgets/field.slint";
@@ -223,6 +223,49 @@ component Line inherits Rectangle {
     background: Theme.border;
 }
 
+// Ends the wait of the rolls in the Lab.
+component Bribe inherits Rectangle {
+    property <bool> waiting: Library.waiting-count > 0;
+
+    height: content.preferred-height;
+    border-radius: Theme.radius-tile;
+    background: Theme.surface-cream;
+
+    content := VerticalLayout {
+        padding: Theme.space-16;
+        spacing: Theme.space-12;
+
+        VerticalLayout {
+            spacing: Theme.space-4;
+
+            Text {
+                text: @tr("Can't wait?");
+                color: Theme.text;
+                font-size: Theme.size-body;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+
+            Text {
+                text: root.waiting ? @tr("{n} roll is still hanging up to dry. Bring the person in the lab a coffee, and it is ready right now." | "{n} rolls are still hanging up to dry. Bring the person in the lab a coffee, and they are ready right now." % Library.waiting-count) : @tr("No roll is waiting right now. When one is, a coffee for the person in the lab gets it out early.");
+                color: Theme.text-secondary;
+                font-size: Theme.size-label;
+                wrap: word-wrap;
+            }
+        }
+
+        PillButton {
+            text: @tr("Bribe the lab with coffee");
+            icon: @image-url("../../assets/icons/zap.svg");
+            kind: ButtonKind.soft;
+            enabled: root.waiting;
+            clicked => {
+                Library.release();
+            }
+        }
+    }
+}
+
 export component SettingsPage inherits Page {
     in property <length> end-space;
 
@@ -361,6 +404,9 @@ export component SettingsPage inherits Page {
                     font-size: Theme.size-label;
                     wrap: word-wrap;
                 }
+
+                // Rolls go on waiting when the choice is another one now.
+                if Preferences.film-mode || Library.waiting-count > 0: Bribe { }
 
                 Line { }
 

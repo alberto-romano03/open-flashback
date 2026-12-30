@@ -8,7 +8,6 @@ mod android;
 mod backend;
 mod camera;
 mod controller;
-mod darkroom;
 mod editor;
 mod filter_form;
 mod paint;

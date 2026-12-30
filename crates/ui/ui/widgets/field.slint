@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Shell } from "../state.slint";
 import { Pressable } from "button.slint";
+import { Grip } from "sheet.slint";
 
 // A line of text to fill in, with its label.
 export component TextField inherits VerticalLayout {
@@ -157,6 +158,8 @@ export component ValueSlider inherits Rectangle {
     in property <int> value;
     out property <bool> has-focus: keys.has-focus;
     callback moved(value: int);
+    // The Tab key came here.
+    callback reached();
 
     property <length> knob: 22px;
     // The coloured part starts here.
@@ -192,6 +195,11 @@ export component ValueSlider inherits Rectangle {
 
     keys := FocusScope {
         enabled: root.enabled;
+        focus-gained(reason) => {
+            if (reason == FocusReason.tab-navigation) {
+                root.reached();
+            }
+        }
         key-pressed(event) => {
             let step = event.modifiers.shift ? 1 : 5;
             if (event.text == Key.RightArrow || event.text == Key.UpArrow) {
@@ -275,6 +283,15 @@ export component ValueSlider inherits Rectangle {
         }
 
         TouchArea {
+            property <bool> gripped;
+
+            function grip() {
+                self.gripped = true;
+                Grip.held = true;
+                keys.focus();
+                self.follow();
+            }
+
             function follow() {
                 let share = (self.mouse-x - root.knob / 2) / (self.width - root.knob);
                 root.set(root.minimum + round(share * (root.maximum - root.minimum)));
@@ -284,12 +301,26 @@ export component ValueSlider inherits Rectangle {
             mouse-cursor: pointer;
             pointer-event(event) => {
                 if (event.kind == PointerEventKind.down) {
-                    keys.focus();
-                    self.follow();
+                    // A finger may only want to scroll the page.
+                    if (event.touch-finger-id == 0) {
+                        self.grip();
+                    }
+                } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                    self.gripped = false;
+                    Grip.held = false;
                 }
             }
             moved => {
-                self.follow();
+                if (self.gripped) {
+                    self.follow();
+                } else if (abs(self.mouse-x - self.pressed-x) > max(4px, abs(self.mouse-y - self.pressed-y))) {
+                    self.grip();
+                }
+            }
+            clicked => {
+                if (!self.gripped) {
+                    self.grip();
+                }
             }
             double-clicked => {
                 root.set(root.usual);

@@ -6,12 +6,14 @@
   settings open this folder and can choose another. Move the filters you have there
 - Your own filters: every PNG filter in the folder is a film you can choose. **Add new filter** gives it a name, a description, an
   author and a strength, or makes it black and white
-- A filter editor: **Create filter** in the Lab or below an open photo. It has sliders for light and colour, lens and film effects, and
+- A filter editor: **Create filter** at the top of the Lab or below an open photo. It has sliders for light and colour, lens and film effects, and
   shows the result while you move them. Save the filter as a film of your own, or export its colours as a PNG file
 - The films are shown on a real photo instead of a drawing
 - A message no longer disappears at once if it comes just when the one before ends
 - An open roll shows the film it was developed with
-- While a roll is developed, a film comes out of its cassette and its pictures appear
+- While a roll is developed, a film rolls out of its cassette. The animation is simple, so that the computer has time for the photos
+- Rolls that wait 24 hours can be set free early: **Bribe the lab with coffee** in the settings. They stay in the Lab until you develop
+  them
 - Dark mode spreads in a circle from its switch, which is only in the settings now
 - A new logo in the title bar; its sun turns when something happens
 - Photos glide from one to the next instead of jumping. They follow the finger or the mouse, and a short swipe is enough. Zooming with

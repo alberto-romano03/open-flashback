@@ -11,6 +11,7 @@ export global Texts {
     public pure function roll-busy() -> string { @tr("This roll is being developed.") }
     public pure function roll-incomplete() -> string { @tr("Photos are still arriving in this roll.") }
     public pure function roll-waiting() -> string { @tr("This roll is not ready yet.") }
+    public pure function rolls-released(count: int) -> string { @tr("The coffee worked: {n} roll is ready in the Lab." | "The coffee worked: {n} rolls are ready in the Lab." % count) }
     public pure function recycled() -> string { (Theme.mobile ? @tr("Moved to the folder Deleted") : @tr("Moved to the Recycle Bin")) }
     public pure function already-developing() -> string { @tr("Another roll is being developed.") }
     public pure function already-exporting() -> string { @tr("Another export is running.") }
@@ -38,6 +39,7 @@ export global Texts {
     public pure function save-networks() -> string { @tr("The list of Wi-Fi networks was not changed") }
     public pure function save-settings() -> string { @tr("Your choice could not be saved") }
     public pure function read-roll() -> string { @tr("The roll could not be read") }
+    public pure function release-rolls() -> string { @tr("The rolls still have to wait") }
     public pure function rename() -> string { @tr("The name could not be saved") }
     public pure function delete() -> string { @tr("The roll could not be deleted") }
     public pure function show-folder() -> string { @tr("The folder could not be opened") }

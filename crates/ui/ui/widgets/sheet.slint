@@ -1,0 +1,101 @@
+import { Theme } from "../theme.slint";
+
+// The knob of a slider is held, so nothing else may follow the finger.
+export global Grip {
+    in-out property <bool> held;
+}
+
+// A form that scrolls. A finger that starts sideways means a slider in it: the
+// form then stands still until the finger is lifted, wherever it goes.
+export component Sheet inherits Rectangle {
+    in property <length> content-height;
+    in-out property <length> position <=> area.content-y;
+    in property <bool> bar;
+
+    // The way that a finger has to go before it is clear what it wants. The
+    // page starts to scroll after the same way.
+    property <length> clear: 8px;
+    property <bool> begun;
+    property <length> start-x;
+    property <length> start-y;
+    property <length> across: abs(touch.mouse-x - root.start-x);
+    property <length> along: abs(touch.mouse-y - root.start-y);
+    property <bool> decided;
+    property <bool> sideways;
+    property <bool> goes-sideways: root.across > max(root.clear, root.along);
+
+    function decide() {
+        if (root.begun && !root.decided && max(root.across, root.along) > root.clear) {
+            root.sideways = root.goes-sideways;
+            root.decided = true;
+        }
+    }
+
+    init => {
+        Grip.held = false;
+    }
+
+    // Sees every movement before the page and the sliders do.
+    touch := TouchArea {
+        changed has-hover => {
+            root.start-x = self.mouse-x;
+            root.start-y = self.mouse-y;
+            root.decided = false;
+            root.begun = self.has-hover;
+        }
+        changed mouse-x => {
+            root.decide();
+        }
+        changed mouse-y => {
+            root.decide();
+        }
+
+        area := Flickable {
+            width: 100%;
+            height: 100%;
+            content-width: self.width;
+            content-height: max(self.height, root.content-height);
+            mouse-drag-pan-enabled: false;
+            interactive: !Grip.held && !(root.begun && (root.decided ? root.sideways : root.goes-sideways));
+
+            // A finger that leaves the slider before the page has passed on
+            // its press must still be on something, or the press is lost.
+            TouchArea { }
+
+            @children
+        }
+    }
+
+    if root.bar && root.content-height > root.height: Rectangle {
+        property <length> way: self.height - thumb.height;
+        property <length> hidden: root.content-height - root.height;
+
+        x: parent.width - self.width;
+        width: Theme.scroll-bar;
+
+        thumb := Rectangle {
+            x: parent.width - self.width - 3px;
+            y: parent.way * min(1, max(0, -root.position / parent.hidden));
+            width: hold.has-hover || hold.pressed ? 6px : 4px;
+            height: max(Theme.space-32, parent.height * (root.height / root.content-height));
+            border-radius: self.width / 2;
+            background: Theme.outline;
+        }
+
+        hold := TouchArea {
+            property <length> grabbed;
+
+            y: thumb.y;
+            height: thumb.height;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.grabbed = self.mouse-y;
+                }
+            }
+            moved => {
+                let top = min(parent.way, max(0px, self.y + self.mouse-y - self.grabbed));
+                root.position = -parent.hidden * (top / parent.way);
+            }
+        }
+    }
+}

@@ -128,6 +128,8 @@ export global Theme {
     out property <color> on-dark: #fcfaf6;
     out property <color> dark-hover: #ffffff2b;
     out property <color> badge: #2f2823cc;
+    // A frame of a film on which nothing can be seen yet.
+    out property <color> latent: #4a3a30;
 
     // Spacing
     out property <length> space-4: 4px;
@@ -167,6 +169,8 @@ export global Theme {
     out property <duration> spin: 1100ms;
     // New colours spread over the window.
     out property <duration> reveal: 650ms;
+    // Between two pictures of the film that rolls while a roll is developed.
+    out property <duration> film-step: 33ms;
     // The end of the developing animation.
     out property <duration> ending-time: 1300ms;
     out property <duration> message-time: 4s;

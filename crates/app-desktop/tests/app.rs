@@ -544,6 +544,43 @@ fn a_waiting_roll_cannot_be_developed_yet() {
     assert_eq!(setup.roll(&id).ready_at, None);
 }
 
+#[test]
+fn waiting_rolls_can_be_released_early() {
+    let setup = setup();
+    let waiting = [setup.add_roll(1, 1), setup.add_roll(2, 1)];
+    setup.add_roll(3, 1);
+    waiting.iter().for_each(|id| let_wait(&setup, id));
+    let (app, events) = start(&setup);
+    app.send(Command::SetReminderText("Ready.".to_owned()));
+    app.send(Command::SaveSettings(Settings {
+        film_mode: true,
+        notify: true,
+        ..Settings::default()
+    }));
+    settle(&app, &events);
+    let planned = &setup.notifier.planned;
+    let reminders = || planned.lock().unwrap().as_ref().map(Vec::len);
+    assert_eq!(reminders(), Some(2));
+
+    app.send(Command::ReleaseRolls);
+    assert_eq!(notice(&events), Notice::RollsReleased(2));
+    let rolls = library(&events);
+    assert!(rolls.iter().all(|roll| roll.hours_left.is_none()));
+    assert!(rolls.iter().all(|roll| !roll.developed), "still in the Lab");
+    settle(&app, &events);
+    assert_eq!(reminders(), Some(0), "nothing is left to remind of");
+    for id in &waiting {
+        assert_eq!(setup.roll(id).ready_at, None);
+    }
+    app.send(Command::Develop(waiting[0].clone(), None));
+    assert!(matches!(outcome(&events), Outcome::Done(_)));
+
+    app.send(Command::ReleaseRolls);
+    let seen = settle(&app, &events);
+    let released = |event: &Event| matches!(event, Event::Notice(Notice::RollsReleased(_)));
+    assert!(!seen.iter().any(released), "nobody was waiting");
+}
+
 /// Every command before this one has been handled.
 fn settle(app: &App, events: &mpsc::Receiver<Event>) -> Vec<Event> {
     app.send(Command::Open(RollId::new("no such roll").unwrap()));

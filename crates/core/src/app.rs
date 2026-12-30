@@ -71,6 +71,9 @@ pub enum Command {
     /// Develops a roll; without a film, with the one that was in the camera.
     Develop(RollId, Option<Film>),
     CancelDeveloping,
+    /// Ends the wait of every roll that still has to wait. They stay in the
+    /// Lab until the user develops them.
+    ReleaseRolls,
     /// Asks for a folder and copies the developed photos there.
     Export {
         id: RollId,
@@ -434,6 +437,7 @@ impl Engine {
                     job.cancel.store(true, Ordering::Relaxed);
                 }
             }
+            Command::ReleaseRolls => self.release_rolls(),
             Command::Export {
                 id,
                 originals,

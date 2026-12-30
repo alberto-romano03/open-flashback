@@ -73,7 +73,7 @@ fn develop_a_roll_and_look_at_it() {
     screen.control(LAB);
     screen.settle();
     // The Develop button of the first card.
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.until("the gallery", |app| app.get_current_section() == 2);
     assert!(setup.roll(&id).developed);
     let developing = screen.0.global::<Developing>();
@@ -241,7 +241,7 @@ fn cancel_developing_with_the_keyboard() {
     let screen = open(&setup);
     screen.control(LAB);
     screen.settle();
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.until("progress", |app| app.global::<Developing>().get_done() > 0);
     assert!(screen.0.get_busy());
     screen.press(Key::Return);
@@ -300,7 +300,7 @@ fn discarding_asks_first() {
     let screen = open(&setup);
     screen.control(LAB);
     screen.settle();
-    let discard = || screen.click(90.0, 225.0);
+    let discard = || screen.click(90.0, 353.0);
     discard();
     assert!(dialog(&screen) == DialogKind::DiscardRoll);
     // Cancel has the focus.
@@ -842,7 +842,7 @@ fn a_roll_with_only_dngs_opens_its_folder() {
     });
     screen.settle();
     // Where "Develop" would be.
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     let note = setup.folder.path().join("shown.txt");
     screen.until("the folder", |_| note.exists());
     assert!(!screen.0.global::<Developing>().get_running());
@@ -942,7 +942,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
     // The second mode, then the two switches.
     screen.click(200.0, 1016.0);
     screen.until("film mode", |_| saved() == (true, false, false));
-    screen.click(370.0, 1156.0);
+    screen.click(370.0, 1311.0);
     screen.until("notifications", |_| saved() == (true, true, false));
     let planned = || setup.notifier.planned.lock().unwrap().clone();
     screen.until("the reminder", |_| planned().is_some());
@@ -950,7 +950,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
         planned().unwrap()[0].text,
         "Your roll is ready. Develop it in the Lab."
     );
-    screen.click(370.0, 1248.0);
+    screen.click(370.0, 1403.0);
     screen.until("the date", |_| saved() == (true, true, true));
     let preferences = screen.0.global::<Preferences>();
     assert!(preferences.get_film_mode() && preferences.get_notify());
@@ -961,9 +961,25 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
     screen.settle();
     let card = screen.0.global::<Library>().get_lab().row_data(0).unwrap();
     assert_eq!(card.cards.row_data(0).unwrap().hours_left, 24);
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.settle();
     assert!(!screen.0.global::<Developing>().get_running());
+
+    // Coffee for the lab, above the switches.
+    let library = screen.0.global::<Library>();
+    assert_eq!(library.get_waiting_count(), 1);
+    screen.resize(440, 1620);
+    screen.control("4");
+    screen.settle();
+    screen.click(200.0, 1206.0);
+    screen.until("the release", |_| library.get_waiting_count() == 0);
+    assert_eq!(
+        message(&screen),
+        "The coffee worked: 1 roll is ready in the Lab."
+    );
+    assert_eq!(library.get_lab_count(), 1);
+    assert_eq!(setup.roll(&id).ready_at, None);
+    assert_eq!(planned(), Some(Vec::new()));
 
     // Everything is as it was left after a new start.
     drop(screen);
@@ -1194,7 +1210,7 @@ fn everything_fits_into_a_phone() {
     screen.control(LAB);
     screen.settle();
     // Develop is in the right corner of the card, and Export takes its place.
-    screen.click(300.0, 225.0);
+    screen.click(300.0, 353.0);
     screen.until("the gallery", |app| app.get_current_section() == 2);
     assert!(setup.roll(&id).developed);
     screen.until("the end of the animation", |app| {
@@ -1296,8 +1312,8 @@ fn make_a_filter_from_the_lab() {
     let editor = screen.0.global::<Editor>();
     screen.control(LAB);
     screen.settle();
-    // The button beside the title.
-    screen.click(360.0, 83.0);
+    // The box below the title.
+    screen.click(300.0, 180.0);
     assert!(editor.get_open() && editor.get_choosing());
     screen.until("the photos", |_| !editor.get_photos_loading());
     // The roll with its two rows, and the photo that comes with the app.
@@ -1306,7 +1322,7 @@ fn make_a_filter_from_the_lab() {
     screen.press(Key::Escape);
     assert!(!editor.get_open());
 
-    screen.click(360.0, 83.0);
+    screen.click(300.0, 180.0);
     screen.until("the photos", |_| !editor.get_photos_loading());
     screen.settle();
     screen.click(80.0, 220.0);

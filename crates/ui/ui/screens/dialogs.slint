@@ -4,7 +4,9 @@ import { Camera, Developing, DialogKind, Editor, Exporting, FilterForm, Library,
 import { ButtonKind, PillButton } from "../widgets/button.slint";
 import { ProgressBar } from "../widgets/feedback.slint";
 import { PercentSlider, Switch, TextField } from "../widgets/field.slint";
+import { RollingFilm } from "../widgets/film.slint";
 import { PhotoTile } from "../widgets/photo_tile.slint";
+import { Sheet } from "../widgets/sheet.slint";
 
 // A card in front of everything else.
 component Dialog inherits Rectangle {
@@ -173,20 +175,15 @@ component ProgressDialog inherits Dialog {
     }
 }
 
-// The film in its darkroom. When the roll is ready, the light goes on and the
-// card leaves; a click sends it away earlier.
+// A film rolls while the photos are developed. When the roll is ready, all its
+// pictures are there and the card leaves; a click sends it away earlier.
 export component DevelopingDialog inherits Rectangle {
     property <bool> ending: Developing.ending;
     property <float> shown: 1;
 
-    function draw() {
-        Developing.draw(card.width, picture.height, Theme.radius-card);
-    }
-
     accessible-role: groupbox;
     accessible-label: words.text;
     init => {
-        root.draw();
         cancel.focus();
     }
     changed ending => {
@@ -195,14 +192,6 @@ export component DevelopingDialog inherits Rectangle {
         }
     }
     animate shown { delay: Theme.ending-time - Theme.normal; duration: Theme.normal; easing: ease-in; }
-
-    Timer {
-        interval: 33ms;
-        running: !Shell.hidden;
-        triggered => {
-            root.draw();
-        }
-    }
 
     Timer {
         interval: Theme.ending-time;
@@ -231,11 +220,12 @@ export component DevelopingDialog inherits Rectangle {
         opacity: root.shown;
 
         content := VerticalLayout {
-            picture := Image {
-                accessible-role: none;
-                height: card.width * 0.53;
-                source: Developing.picture;
-                image-fit: fill;
+            RollingFilm {
+                rolling: !Shell.hidden && !root.ending;
+                backwards: Developing.cancelling;
+                ready: root.ending;
+                border-top-left-radius: Theme.radius-card;
+                border-top-right-radius: Theme.radius-card;
             }
 
             VerticalLayout {
@@ -591,16 +581,14 @@ export component FilterDialog inherits Rectangle {
 
     // In a low window, Tab must not lead to something that is out of sight.
     property <bool> at-start: name.has-focus || choose.has-focus;
-    property <bool> at-end;
     changed at-start => {
         if (root.at-start) {
-            scroll.content-y = 0px;
+            sheet.position = 0px;
         }
     }
-    changed at-end => {
-        if (root.at-end) {
-            scroll.content-y = scroll.height - scroll.content-height;
-        }
+
+    function show-end() {
+        sheet.position = min(0px, sheet.height - sheet.content-height);
     }
 
     TouchArea { }
@@ -626,13 +614,13 @@ export component FilterDialog inherits Rectangle {
                 }
             }
 
-            scroll := Flickable {
+            sheet := Sheet {
                 vertical-stretch: 1;
                 min-height: 0px;
-                content-width: self.width;
-                content-height: max(self.height, form.preferred-height);
+                content-height: form.preferred-height;
 
                 form := VerticalLayout {
+                    width: sheet.width;
                     padding-left: Theme.space-24;
                     padding-right: Theme.space-24;
                     padding-bottom: Theme.space-4;
@@ -722,19 +710,19 @@ export component FilterDialog inherits Rectangle {
                     if !FilterForm.made-here: VerticalLayout {
                         spacing: Theme.space-12;
 
-                        strength := PercentSlider {
+                        PercentSlider {
                             label: @tr("Strength");
                             value: FilterForm.strength;
                             moved(value) => {
                                 FilterForm.strength = value;
                                 FilterForm.adjusted();
                             }
-                            changed has-focus => {
-                                root.at-end = strength.has-focus || grey.has-focus;
+                            reached => {
+                                root.show-end();
                             }
                         }
 
-                        grey := Switch {
+                        Switch {
                             text: @tr("Black and white");
                             note: @tr("Takes all colour out of the photos.");
                             in-dialog: true;
@@ -744,7 +732,9 @@ export component FilterDialog inherits Rectangle {
                                 FilterForm.adjusted();
                             }
                             changed has-focus => {
-                                root.at-end = strength.has-focus || grey.has-focus;
+                                if (self.has-focus) {
+                                    root.show-end();
+                                }
                             }
                         }
                     }

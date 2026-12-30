@@ -1,5 +1,4 @@
 import { Theme } from "../theme.slint";
-import { ButtonKind, PillButton } from "button.slint";
 
 // Common frame of a section: a large title, then the content.
 export component Page inherits Rectangle {
@@ -7,10 +6,6 @@ export component Page inherits Rectangle {
     // How wide the content gets. It is centred, and the title starts where the
     // content does.
     in property <length> column: 100000px;
-    // A button at the end of the title; none without a text.
-    in property <string> action;
-    in property <image> action-icon;
-    callback act();
 
     accessible-role: main;
     accessible-label: root.title;
@@ -33,18 +28,6 @@ export component Page inherits Rectangle {
                 font-weight: 700;
                 letter-spacing: -0.8px;
                 overflow: elide;
-            }
-
-            if root.action != "": PillButton {
-                x: parent.width - self.width;
-                y: (parent.height - self.height) / 2;
-                width: self.min-width;
-                text: root.action;
-                icon: root.action-icon;
-                kind: ButtonKind.outline;
-                clicked => {
-                    root.act();
-                }
             }
         }
 

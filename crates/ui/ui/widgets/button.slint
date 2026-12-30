@@ -69,8 +69,8 @@ export component PillButton inherits Pressable {
     // For a button that turns into another one.
     in property <float> content-opacity: 1;
 
-    property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.band ? Theme.band : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.photo ? Theme.badge : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
-    property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.band ? Theme.on-band : root.kind == ButtonKind.bar ? Theme.on-bar : root.kind == ButtonKind.photo ? Theme.on-dark : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
+    in property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.band ? Theme.band : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.photo ? Theme.badge : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
+    in property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.band ? Theme.on-band : root.kind == ButtonKind.bar ? Theme.on-bar : root.kind == ButtonKind.photo ? Theme.on-dark : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
     property <bool> outlined: root.kind == ButtonKind.outline || root.kind == ButtonKind.destructive;
 
     label: root.text;

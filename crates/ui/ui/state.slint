@@ -228,6 +228,8 @@ export global Library {
     in property <[CardRow]> gallery;
     in property <int> lab-count;
     in property <int> gallery-count;
+    // Rolls in the Lab that cannot be developed yet.
+    in property <int> waiting-count;
     in property <int> columns: 1;
     // Side of the small pictures on a card.
     in property <length> preview-size: 80px;
@@ -237,6 +239,8 @@ export global Library {
     callback rename(id: string, name: string);
     callback delete(id: string);
     callback develop(id: string);
+    // Ends the wait of all rolls.
+    callback release();
     callback export(id: string, with-originals: bool);
     callback show-folder(id: string);
 
@@ -261,9 +265,6 @@ export global Developing {
     in property <bool> running;
     // The roll is ready, and the animation comes to its end.
     in-out property <bool> ending;
-    // The animation. Every call of `draw` makes the next picture.
-    in property <image> picture;
-    callback draw(width: length, height: length, round: length);
     in property <bool> cancelling;
     in property <int> done;
     in property <int> total;

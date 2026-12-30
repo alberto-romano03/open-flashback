@@ -35,6 +35,8 @@ pub enum Notice {
     RollIncomplete,
     /// It has to wait in the film mode.
     RollWaiting,
+    /// This many rolls do not have to wait any longer.
+    RollsReleased(usize),
     Recycled,
     AlreadyDeveloping,
     AlreadyExporting,
@@ -72,6 +74,7 @@ pub enum Task {
     SaveNetworks,
     SaveSettings,
     ReadRoll,
+    ReleaseRolls,
     Rename,
     Delete,
     ShowFolder,

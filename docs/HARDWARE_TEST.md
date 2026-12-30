@@ -4,7 +4,7 @@ All steps worked with a ONE35 V2. Repeat them after changes to the connection, t
 Do the steps in order and stop at the first one that fails.
 The log is in `%LOCALAPPDATA%\OpenFlashback\logs\openflashback.log`; it contains no password and no key.
 
-Keep **"Delete from camera after" off** until step 7.
+Switch **"Delete from camera after" off** for each transfer until step 7.
 
 | | Do this | Expected |
 |---|---|---|
@@ -14,7 +14,7 @@ Keep **"Delete from camera after" off** until step 7.
 | 4 | Open Settings | "No account needed" and "Key on this PC". There is nothing to sign in to |
 | 5 | Transfer with **Your Wi-Fi** | All photos arrive; the roll appears in Lab. If the "Oops!" warning comes instead, go to step 10 |
 | 6 | Transfer again with **The camera's Wi-Fi** | The PC joins the camera, files already here are skipped, then your own Wi-Fi returns |
-| 7 | Last, with a roll that you have safely stored twice: switch "Delete from camera after" on | All photos are gone from the camera, and it shows 27 shots again without being switched off. If a photo failed, all are still there |
+| 7 | Last, with a roll that you have safely stored twice: leave "Delete from camera after" on | All photos are gone from the camera, and it shows 27 shots again without being switched off. If a photo failed, all are still there |
 | 8 | Transfer with "Only DNG", then with "Only JPEG" | Only those files arrive; the second time they join the same roll |
 | 9 | Settings: choose "After a day" and switch "Tell me when a roll is ready" on, then transfer a roll with new photos | The Lab shows "24 hours left" instead of "Develop". A day later there is a notification, and "Develop" is back |
 | 10 | With a camera that belongs to another app and has photos that you can afford to lose: start a transfer. At the warning, press the reset button **briefly, never hold it down**, and choose "I've reset it — retry" | First the warning. After the short press the photos on the camera are downloaded. Close the app, open it and transfer again: no warning. Write down whether all photos arrived |
@@ -38,7 +38,7 @@ Do the steps in order and stop at the first one that fails. The log comes with
 The app on the phone has a key of its own. For a camera that belongs to the app on the PC, either enter the key of the PC on the
 phone in Settings, or press the reset button of the camera **briefly**. **Never hold it down: that erases the photos.**
 
-Keep **"Delete from camera after" off** until step 8.
+Switch **"Delete from camera after" off** for each transfer until step 8.
 
 | | Do this | Expected |
 |---|---|---|
@@ -49,4 +49,4 @@ Keep **"Delete from camera after" off** until step 8.
 | 5 | Transfer with **Your Wi-Fi**. The phone must be in the same network | All photos arrive in `Documents/OpenFlashback`; the roll appears in Lab |
 | 6 | The same again, and look at another app meanwhile, with the screen off for a minute | A notification, and the transfer goes on. Files already here are skipped |
 | 7 | Transfer with **The camera's Wi-Fi**, with mobile data on. Choose "Connect" when Android asks | The files are skipped or arrive, then the phone is back in its own network. Again, but press Cancel: a message, and the phone is back in its network |
-| 8 | Last, with a roll that you have safely stored twice: switch "Delete from camera after" on | All photos are gone from the camera, and it shows 27 shots again |
+| 8 | Last, with a roll that you have safely stored twice: leave "Delete from camera after" on | All photos are gone from the camera, and it shows 27 shots again |

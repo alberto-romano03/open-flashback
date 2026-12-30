@@ -41,7 +41,7 @@ developed with it stay as they are, and the roll still shows the name of the fil
 There are two ways into the editor:
 
 - **Lab > Create filter**, then choose a photo of a developed roll, or the sample photo.
-- Open a photo and press **Create filter** below it. This needs the camera's own JPEG of the photo.
+- Open a photo and press **Create filter from this picture** below it. This needs the camera's own JPEG of the photo.
 
 The editor shows the photo as it came from the camera, with the film of the roll and your changes. Hold the photo, or press
 **Original**, to see it without them.

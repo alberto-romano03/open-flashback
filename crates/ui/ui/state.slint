@@ -180,8 +180,6 @@ export global Unload {
     in property <int> files-done;
     in property <int> files-total;
     in property <string> current-file;
-    in property <[string]> log;
-    in-out property <bool> log-open;
     // The animation. Every call of `draw` makes the next picture.
     in property <image> picture;
     callback draw(width: length, height: length);

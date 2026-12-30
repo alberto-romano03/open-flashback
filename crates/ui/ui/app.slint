@@ -121,8 +121,6 @@ export component AppWindow inherits Window {
             Roll.stop-sharing();
         } else if (Roll.open) {
             Roll.close();
-        } else if (Unload.open && Unload.log-open) {
-            Unload.log-open = false;
         } else if (Unload.open && Unload.step == UnloadStep.form) {
             Unload.choose-again();
         } else if (Unload.open && Unload.step != UnloadStep.running) {

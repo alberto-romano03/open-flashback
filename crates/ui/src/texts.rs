@@ -4,7 +4,7 @@ use std::path::Path;
 
 use flashback_core::film::Film;
 use flashback_core::library::Day;
-use flashback_core::messages::{Line, Notice, Problem, Step, Task};
+use flashback_core::messages::{Notice, Problem, Step, Task};
 use flashback_core::ports::camera::{LinkError, WebError, WifiError};
 use flashback_core::protocol::advert::Advertisement;
 use flashback_core::protocol::media::BadFile;
@@ -188,25 +188,6 @@ pub(crate) fn step(t: &Texts, step: Step) -> SharedString {
         Step::ListingPhotos => t.invoke_listing_photos(),
         Step::Downloading => t.invoke_downloading(),
         Step::Deleting => t.invoke_deleting(),
-    }
-}
-
-pub(crate) fn line(t: &Texts, line: &Line) -> SharedString {
-    match line {
-        Line::Step(now) => step(t, *now),
-        Line::CameraAddress(address) => t.invoke_camera_address(format!("{address}")),
-        Line::UsualAddress(address) => t.invoke_usual_address(format!("{address}")),
-        Line::Film(name) => {
-            let film = Film::by_name(name).map_or_else(|| name.into(), |film| film.label().into());
-            t.invoke_film(film)
-        }
-        Line::Arrived(name) => format!("{name} ✓"),
-        Line::AlreadyHere(name) => t.invoke_already_here(name.into()),
-        Line::FileFailed(name, why) => t.invoke_file_failed(name.into(), problem(t, why)),
-        Line::TryingAgain(name, why) => t.invoke_trying_again(name.into(), problem(t, why)),
-        Line::StillOnCamera(name, why) => t.invoke_still_on_camera(name.into(), problem(t, why)),
-        Line::NoJpegList(why) => t.invoke_no_jpeg_list(problem(t, why)),
-        Line::Problem(why) => problem(t, why),
     }
 }
 

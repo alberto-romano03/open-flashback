@@ -171,9 +171,6 @@ fn camera_pages(screen: &Screen, camera: &FakeCamera, save: Saver) -> Result<(),
     screen.until("the end", |_| unload.get_step() == UnloadStep::Done);
     wait(screen, 0.4);
     save("narrow-unload-burst")?;
-    unload.set_log_open(true);
-    everywhere("unload-log")?;
-    unload.set_log_open(false);
     unload.invoke_choose(false);
     unload.set_wanted(Wanted::Raw);
     everywhere("unload-saved")?;

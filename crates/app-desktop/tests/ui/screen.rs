@@ -94,6 +94,18 @@ fn develop_a_roll_and_look_at_it() {
         .unwrap();
     assert!(first.state == TileState::Ready);
 
+    // A press leaves no mark on the photo, the keys do.
+    screen.settle();
+    let unmarked = screen.draw();
+    screen.click(60.0, 160.0);
+    assert!(screen.0.global::<Viewer>().get_open());
+    screen.press(Key::Escape);
+    screen.settle();
+    assert_eq!(screen.draw().as_bytes(), unmarked.as_bytes());
+    screen.press(Key::Home);
+    screen.settle();
+    assert_ne!(screen.draw().as_bytes(), unmarked.as_bytes());
+
     // Arrow keys choose a photo and Enter opens it.
     screen.press(Key::DownArrow);
     screen.press(Key::RightArrow);
@@ -617,6 +629,8 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     screen.settle();
     assert!(step(&screen) == UnloadStep::Form);
     let unload = screen.0.global::<Unload>();
+    unload.set_wanted(Wanted::Both);
+    unload.set_delete_after(false);
     screen.write("Home");
     screen.press(Key::Return);
     screen.press(Key::Return);
@@ -675,7 +689,6 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     });
     assert_eq!(unload.get_message(), "4 files downloaded.");
     assert_eq!((unload.get_files_done(), unload.get_files_total()), (4, 4));
-    assert!(unload.get_log().row_count() >= 8);
     screen.settle();
     screen.press(Key::Return);
     assert!(!unload.get_open() && unload.get_password().is_empty());
@@ -692,6 +705,8 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     screen.settle();
     assert_eq!(unload.get_picked(), 0);
     assert!(unload.get_network().is_empty());
+    unload.set_wanted(Wanted::Both);
+    unload.set_delete_after(false);
     screen.press(Key::Return);
     screen.until("the end", |_| step(&screen) == UnloadStep::Done);
     assert_eq!(
@@ -699,12 +714,6 @@ fn own_a_camera_and_unload_with_the_keyboard() {
         "0 files downloaded. 4 files already here."
     );
 
-    // The log is closed until somebody wants to see it.
-    assert!(!unload.get_log_open());
-    screen.click(398.0, 82.0);
-    assert!(unload.get_log_open());
-    screen.press(Key::Escape);
-    assert!(!unload.get_log_open() && unload.get_open());
     screen.press(Key::Escape);
     assert!(!unload.get_open());
 
@@ -827,15 +836,18 @@ fn a_roll_with_only_dngs_opens_its_folder() {
     screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
     camera.invoke_unload(0);
     let unload = screen.0.global::<Unload>();
-    assert!(unload.get_wanted() == Wanted::Both);
+    assert!(unload.get_wanted() == Wanted::Jpg && unload.get_delete_after());
     unload.invoke_choose(true);
     screen.settle();
-    // "Only DNG", below the two text fields.
-    screen.click(220.0, 438.0);
+    // "Only DNG", with the name and the password folded away.
+    screen.click(220.0, 350.0);
     assert!(unload.get_wanted() == Wanted::Raw);
     unload.invoke_start();
     screen.until("the end", |_| step(&screen) == UnloadStep::Done);
-    assert_eq!(unload.get_message(), "2 files downloaded.");
+    assert_eq!(
+        unload.get_message(),
+        "2 files downloaded. 4 files deleted from the camera."
+    );
     unload.invoke_go_to_lab();
     screen.until("the roll", |app| {
         app.global::<Library>().get_lab_count() == 1

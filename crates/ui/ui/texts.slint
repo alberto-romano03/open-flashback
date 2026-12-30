@@ -138,16 +138,6 @@ export global Texts {
     public pure function downloading() -> string { @tr("Downloading…") }
     public pure function deleting() -> string { @tr("Deleting from the camera…") }
 
-    // Lines of the log.
-    public pure function camera-address(address: string) -> string { @tr("Camera address: {}", address) }
-    public pure function usual-address(address: string) -> string { @tr("Using the usual address {}", address) }
-    public pure function film(name: string) -> string { @tr("Film: {}", name) }
-    public pure function already-here(name: string) -> string { @tr("{} is already here", name) }
-    public pure function file-failed(name: string, reason: string) -> string { @tr("{} failed: {}", name, reason) }
-    public pure function trying-again(name: string, reason: string) -> string { @tr("{}: {}. Trying again…", name, reason) }
-    public pure function still-on-camera(name: string, reason: string) -> string { @tr("{} is still on the camera: {}", name, reason) }
-    public pure function no-jpeg-list(reason: string) -> string { @tr("The JPEG photos could not be listed: {}", reason) }
-
     // How a transfer ended.
     public pure function transfer-cancelled() -> string { @tr("You cancelled the transfer. Photos that already arrived are in the Lab.") }
     public pure function summary(downloaded: int, skipped: int, deleted: int, failed: int, not-deleted: int, kept-all: bool) -> string {

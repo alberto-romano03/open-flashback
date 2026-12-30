@@ -11,7 +11,9 @@ export component Pressable inherits Rectangle {
     in property <string> label;
     // Dialogs stay usable while the page behind them does not.
     in property <bool> in-dialog;
-    out property <bool> has-focus: focus.has-focus;
+    // Whether to show that the keys go here. A finger needs no such mark.
+    out property <bool> has-focus: focus.has-focus && !root.by-touch;
+    property <bool> by-touch;
     out property <bool> hovered: area.has-hover;
     out property <bool> pressed: area.pressed;
     callback clicked();
@@ -29,6 +31,7 @@ export component Pressable inherits Rectangle {
             // The keyboard of a phone holds back the last word until the field
             // loses the focus.
             if (Theme.mobile && TextInputInterface.text-input-focused) {
+                root.by-touch = true;
                 focus.focus();
             }
             root.clicked();
@@ -38,6 +41,9 @@ export component Pressable inherits Rectangle {
     focus := FocusScope {
         enabled: root.enabled && (root.in-dialog || !Shell.modal);
         focus-on-click: false;
+        focus-lost => {
+            root.by-touch = false;
+        }
         key-pressed(event) => {
             if (event.text == Key.Return || event.text == Key.Space) {
                 // Holding the key is not pressing it many times.

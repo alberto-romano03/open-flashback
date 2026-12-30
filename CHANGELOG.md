@@ -14,6 +14,9 @@
 - While a roll is developed, a film rolls out of its cassette. The animation is simple, so that the computer has time for the photos
 - Rolls that wait 24 hours can be set free early: **Bribe the lab with coffee** in the settings. They stay in the Lab until you develop
   them
+- A transfer fetches only the JPEGs and then deletes the photos from the camera, unless you choose otherwise. Before, it fetched
+  JPEG and DNG and deleted nothing
+- Name and password of the camera's Wi-Fi are folded away, because they work as they are. The log is gone from the transfer page
 - Dark mode spreads in a circle from its switch, which is only in the settings now
 - A new logo in the title bar; its sun turns when something happens
 - Photos glide from one to the next instead of jumping. They follow the finger or the mouse, and a short swipe is enough. Zooming with

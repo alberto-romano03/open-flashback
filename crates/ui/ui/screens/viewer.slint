@@ -313,8 +313,8 @@ export component PhotoViewer inherits Rectangle {
                 if Viewer.can-create-filter && area.zoom == 1: PillButton {
                     y: parent.height - self.height - Theme.space-20;
                     width: self.min-width;
-                    text: @tr("Create filter");
-                    icon: @image-url("../../assets/icons/aperture.svg");
+                    text: @tr("Create filter from this picture");
+                    icon: @image-url("../../assets/icons/lab.svg");
                     kind: ButtonKind.accent;
                     clicked => {
                         Viewer.create-filter();

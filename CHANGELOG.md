@@ -1,9 +1,9 @@
 # Changes
 
-## 1.2.0 (not released yet)
+## 1.2.0 (2026-12-30)
 
-- An app for Android 8 and later. There is no download yet: [ANDROID.md](docs/ANDROID.md) explains how to build it and what has been
-  tested
+- An app for Android 8 and later, tested on one phone so far. [ANDROID.md](docs/ANDROID.md) lists what has been tested and what
+  differs from Windows
 - Filters are now in `Documents\OpenFlashback\filters` instead of next to the program, so they stay when you replace the app. The
   settings open this folder and can choose another. Move the filters you have there
 - Your own filters: every PNG filter in the folder is a film you can choose. **Add new filter** gives it a name, a description, an

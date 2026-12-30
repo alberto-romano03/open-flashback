@@ -10,7 +10,8 @@ Unfinished. There is no release.
 | Joining the camera's own Wi-Fi | Works on Android 13. Not tested on Android 8 and 9, which do it in another way |
 | Choosing a folder, adding and exporting filters, Pick and Share | Work on Android 13 |
 | Showing folders | Written, not tested on a phone |
-| Reminders, work in the background | Written, not tested on a phone |
+| Reminders | A test reminder works on Android 13. Not tested with a real roll or after the phone was switched off |
+| Work in the background | Written, not tested on a phone |
 | Encrypted camera key and Wi-Fi passwords | The key works on Android 13 and stays after an update. Passwords not checked |
 
 It is made for Android 8 (API 26) and later on 64-bit phones (`arm64-v8a`). The library that draws the pages, Skia, comes ready-made

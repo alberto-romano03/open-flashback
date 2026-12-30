@@ -26,6 +26,11 @@ export component Pressable inherits Rectangle {
 
     function press() {
         if (root.enabled) {
+            // The keyboard of a phone holds back the last word until the field
+            // loses the focus.
+            if (Theme.mobile && TextInputInterface.text-input-focused) {
+                focus.focus();
+            }
             root.clicked();
         }
     }

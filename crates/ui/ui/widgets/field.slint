@@ -40,7 +40,8 @@ export component TextField inherits VerticalLayout {
         border-color: input.has-focus ? Theme.brand : Theme.outline;
         opacity: root.enabled ? 1 : 0.6;
 
-        if input.text == "": Text {
+        // A word that the keyboard has not finished is not in the text yet.
+        if input.text == "" && input.preedit-text == "": Text {
             x: Theme.space-12;
             width: parent.width - 2 * Theme.space-12;
             text: root.placeholder;

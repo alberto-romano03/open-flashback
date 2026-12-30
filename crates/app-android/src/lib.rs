@@ -1,31 +1,39 @@
 //! OpenFlashback for Android. This crate only connects the parts.
-//!
-//! The camera and the filters are simulated so far.
 #![cfg(target_os = "android")]
 
+#[cfg(feature = "demo")]
 #[path = "../../app-desktop/src/fake.rs"]
 #[allow(dead_code, reason = "the desktop app asks whether it is wanted")]
 mod fake;
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::thread;
 use std::time::SystemTime;
 
+use flashback_adapters::camera_http::HttpCamera;
 use flashback_adapters::export_fs::FsExporter;
-use flashback_adapters::fake::FakeFilters;
+use flashback_adapters::filters_fs::FsFilters;
 use flashback_adapters::folder_bin::FolderBin;
 use flashback_adapters::jpeg::JpegCodec;
 use flashback_adapters::library_fs::FsRollStore;
+use flashback_adapters::random_tokens::RandomTokens;
 use flashback_adapters::settings_fs::FsSettings;
 use flashback_adapters::thumb_cache::FsThumbnailCache;
-use flashback_core::app::Services;
+use flashback_core::app::{CameraServices, Services};
 use flashback_platform_android::activity::Activity;
+use flashback_platform_android::bluetooth::AndroidBluetooth;
 use flashback_platform_android::clock::SystemClock;
-use flashback_platform_android::missing::Missing;
+use flashback_platform_android::folders::AndroidFolders;
+use flashback_platform_android::keystore::KeyStore;
+use flashback_platform_android::notifier::AndroidNotifier;
+use flashback_platform_android::secrets::{SecretNetworks, SecretToken};
+use flashback_platform_android::share_sheet::AndroidShareSheet;
 use flashback_platform_android::storage;
+use flashback_platform_android::wifi::AndroidWifi;
+use flashback_ports::clock::Clock;
 use flashback_ui::{AndroidApp, System};
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::fmt;
@@ -75,6 +83,7 @@ enum StartError {
     Storage,
     #[error("the phone has no valid date")]
     Clock,
+    #[cfg(feature = "demo")]
     #[error("the simulated camera does not start: {0}")]
     Fake(io::Error),
     #[error("Android does not answer: {0}")]
@@ -121,17 +130,28 @@ impl System for Phone {
     fn set_dark_icons(&self, status: bool, navigation: bool) {
         self.on_main_thread(move |activity| activity.set_dark_icons(status, navigation));
     }
+
+    fn set_busy(&self, busy: bool) {
+        // Without it the work still goes on as long as the app can be seen.
+        if let Err(error) = self.activity.set_busy(busy) {
+            tracing::warn!(%error, "Android may stop the work in the background");
+        }
+    }
+
+    fn free_memory(&self) {
+        self.on_main_thread(Activity::free_memory);
+    }
+
+    fn open_settings(&self) {
+        if let Err(error) = self.activity.open_settings() {
+            tracing::warn!(%error, "the settings do not open");
+        }
+    }
 }
 
 /// The shared folder `Documents/OpenFlashback`, if the app may write there.
-fn shared_folder(activity: &Activity) -> Option<PathBuf> {
-    let folder = match activity.documents() {
-        Ok(documents) => documents.join("OpenFlashback"),
-        Err(error) => {
-            tracing::warn!(%error, "Android does not say where Documents is");
-            return None;
-        }
-    };
+fn shared_folder(root: &Path) -> Option<PathBuf> {
+    let folder = root.join("Documents").join("OpenFlashback");
     match storage::prepare(&folder) {
         Ok(()) => Some(folder),
         Err(error) => {
@@ -141,41 +161,82 @@ fn shared_folder(activity: &Activity) -> Option<PathBuf> {
     }
 }
 
-fn services(app: &AndroidApp, activity: &Activity) -> Result<Services, StartError> {
-    let data = app.internal_data_path().ok_or(StartError::Storage)?;
+fn services(app: &AndroidApp, activity: &Arc<Activity>) -> Result<Services, StartError> {
+    let demo = cfg!(feature = "demo") && activity.is_demo()?;
+    let mut data = app.internal_data_path().ok_or(StartError::Storage)?;
+    if demo {
+        data = data.join("demo");
+    }
     let clock = Arc::new(SystemClock::new().ok_or(StartError::Clock)?);
+    let root = activity.shared_storage()?;
     let private = data.join("photos");
-    let shared = shared_folder(activity);
+    // The simulated photos would only be in the way there.
+    let shared = if demo { None } else { shared_folder(&root) };
     let photos = shared.as_ref().unwrap_or(&private);
     let deleted = photos.join("Deleted");
-    if shared.is_some()
-        && let Err(error) = storage::prepare_hidden(&deleted)
-    {
-        tracing::warn!(%error, "the gallery app may show deleted photos");
+    let filters = shared.as_ref().map(|folder| folder.join("Filters"));
+    for hidden in filters.iter().chain(shared.is_some().then_some(&deleted)) {
+        if let Err(error) = storage::prepare_hidden(hidden) {
+            tracing::warn!(%error, "the gallery app may show too much");
+        }
     }
     let bin = FolderBin::new(deleted, clock.clone()).with_other(private.join("Deleted"));
     let bin = Arc::new(bin);
-    // Earlier versions, and phones where `Documents` was not available.
+    // Phones where `Documents` was not available earlier.
     let store = FsRollStore::new(photos.clone()).with_older(private);
+    let filters = filters.unwrap_or_else(|| data.join("filters"));
+    let share_sheet = Arc::new(AndroidShareSheet::new(activity.clone())?);
     thread::spawn({
-        let bin = bin.clone();
+        let (bin, share_sheet) = (bin.clone(), share_sheet.clone());
         move || {
             if let Err(error) = bin.erase_old(SystemTime::now()) {
                 tracing::warn!(%error, "old deleted rolls could not be erased");
             }
+            share_sheet.tidy_up();
         }
     });
+    let copies = data.join("chosen");
     Ok(Services {
         store: Arc::new(store),
         codec: Arc::new(JpegCodec),
-        filters: Arc::new(FakeFilters),
+        filters: Arc::new(FsFilters::new(filters)),
         thumbnails: Arc::new(FsThumbnailCache::new(data.join("thumbnails"))),
         trash: bin,
-        folders: Arc::new(Missing),
+        folders: Arc::new(AndroidFolders::new(activity.clone(), root, copies)),
         exporter: Arc::new(FsExporter),
-        share_sheet: Arc::new(Missing),
+        share_sheet,
         settings: Arc::new(FsSettings::new(data.join("settings.json"))),
-        notifier: Arc::new(Missing),
-        camera: fake::camera_services(clock).map_err(StartError::Fake)?,
+        notifier: Arc::new(AndroidNotifier::new(activity.clone())),
+        camera: camera_services(&data, activity, clock, demo)?,
+    })
+}
+
+#[cfg_attr(
+    not(feature = "demo"),
+    allow(
+        unused_variables,
+        clippy::unnecessary_wraps,
+        reason = "only the simulated camera can be wanted, and fail"
+    )
+)]
+fn camera_services(
+    data: &Path,
+    activity: &Arc<Activity>,
+    clock: Arc<dyn Clock>,
+    demo: bool,
+) -> Result<CameraServices, StartError> {
+    #[cfg(feature = "demo")]
+    if demo {
+        return fake::camera_services(clock).map_err(StartError::Fake);
+    }
+    let keys = Arc::new(KeyStore::new(activity.clone()));
+    Ok(CameraServices {
+        bluetooth: Arc::new(AndroidBluetooth::new(activity.clone())),
+        web: Arc::new(HttpCamera::new()),
+        wifi: Some(Arc::new(AndroidWifi::new(activity.clone()))),
+        clock,
+        tokens: Arc::new(SecretToken::new(data.join("owner.dat"), keys.clone())),
+        new_tokens: Arc::new(RandomTokens),
+        networks: Arc::new(SecretNetworks::new(data.join("networks.dat"), keys)),
     })
 }

@@ -1379,6 +1379,9 @@ dependencies = [
  "flashback-ports",
  "jni 0.22.5",
  "libc",
+ "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]

@@ -14,8 +14,12 @@ workspace = true
 name = "openflashback_android"
 crate-type = ["cdylib"]
 
+[features]
+# Adds the app with the simulated camera to test builds.
+demo = ["flashback-adapters/fake"]
+
 [target.'cfg(target_os = "android")'.dependencies]
-flashback-adapters = { workspace = true, features = ["fake"] }
+flashback-adapters.workspace = true
 flashback-core.workspace = true
 flashback-platform-android.workspace = true
 flashback-ports.workspace = true

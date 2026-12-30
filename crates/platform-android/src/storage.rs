@@ -5,35 +5,28 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use jni::errors::Error;
-use jni::objects::{JString, JValue};
 use jni::{jni_sig, jni_str};
 
-use crate::activity::Activity;
+use crate::activity::{Activity, text};
 
-/// Android's own name for the folder, in every language.
-const DOCUMENTS: &str = "Documents";
 /// Hides the pictures in a folder from the gallery app.
 const HIDDEN: &str = ".nomedia";
 
 impl Activity {
-    /// The folder `Documents` that all apps and the user share.
-    pub fn documents(&self) -> Result<PathBuf, Error> {
+    /// The storage that all apps and the user share.
+    pub fn shared_storage(&self) -> Result<PathBuf, Error> {
         self.with(|env, _| {
-            let name = JString::new(env, DOCUMENTS)?;
             let folder = env
                 .call_static_method(
                     jni_str!("android/os/Environment"),
-                    jni_str!("getExternalStoragePublicDirectory"),
-                    jni_sig!("(Ljava/lang/String;)Ljava/io/File;"),
-                    &[JValue::from(&name)],
+                    jni_str!("getExternalStorageDirectory"),
+                    jni_sig!("()Ljava/io/File;"),
+                    &[],
                 )?
                 .l()?;
             let kind = jni_sig!("()Ljava/lang/String;");
-            let path = env
-                .call_method(&folder, jni_str!("getPath"), kind, &[])?
-                .l()?;
-            let path = env.cast_local::<JString>(path)?.try_to_string(env)?;
-            Ok(PathBuf::from(path))
+            let path = env.call_method(&folder, jni_str!("getPath"), kind, &[])?;
+            Ok(PathBuf::from(text(env, path)?.unwrap_or_default()))
         })
     }
 }

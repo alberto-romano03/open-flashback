@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#f2ede5</color>
+    <color name="brand">#3b7b80</color>
 </resources>

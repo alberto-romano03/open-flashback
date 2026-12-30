@@ -50,7 +50,7 @@ mkdir -p "$output/lib"
 
 say 'Rust'
 export CARGO_NDK_PLATFORM=26 CARGO_INCREMENTAL=0
-cargo ndk -t arm64-v8a -o "$output/lib" build --release --locked -p app-android
+cargo ndk -t arm64-v8a -o "$output/lib" build --release --locked -p app-android --features demo
 
 say 'APK'
 # No usage data to Google, and nothing is written next to the sources.

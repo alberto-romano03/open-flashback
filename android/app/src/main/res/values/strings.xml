@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">OpenFlashback</string>
+    <string name="storage_reason">Your photos are kept in the folder Documents/OpenFlashback, where you can always find them. Android asks you to allow that.</string>
+    <string name="next">Continue</string>
+    <string name="channel_ready">Rolls that are ready</string>
+    <string name="channel_busy">Transfers</string>
+    <string name="busy">Working on your photos</string>
 </resources>

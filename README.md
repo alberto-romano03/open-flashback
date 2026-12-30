@@ -20,7 +20,8 @@ The current version is 1.2.0. Everything in it that uses the camera has been tes
 | The first ONE35 | Not tested |
 | ONE75 | Not supported yet |
 
-Leave "Delete from camera after" switched off until you have checked that your photos arrived.
+"Delete from camera after" is switched on. Switch it off the first time, until you have checked that your photos arrived. With "Only
+JPEG", the DNGs on the camera are deleted too, without being downloaded.
 
 ## Features
 
@@ -102,8 +103,8 @@ film and in the settings, copies a PNG into the folder and asks for a name, a de
 photos should be black and white. The app keeps these details in a small `.json` file next to the picture, which you can also write
 yourself. [FILTERS.md](docs/FILTERS.md) describes both files.
 
-To make a filter yourself, choose **Create filter** in the Lab or below an open photo. Start from a film, move the sliders until you
-like the photo, then save the filter under a name of your own or export it as a PNG file.
+To make a filter yourself, choose **Create filter** in the Lab or **Create filter from this picture** below an open photo. Start
+from a film, move the sliders until you like the photo, then save the filter under a name of your own or export it as a PNG file.
 
 ## Files and privacy
 
@@ -153,11 +154,13 @@ Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep yo
 |---|---|
 | `./scripts/check.ps1` | Formatting, linter, tests and Android check |
 | `./scripts/package.ps1` | Release zip in `target/dist` |
+| `./scripts/build-android.sh` | Android app for tests, on Linux |
 | `./scripts/texts.ps1` | Collects the texts for translators |
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Android, unfinished](docs/ANDROID.md)
 - [Camera protocol](docs/PROTOCOL.md)
 - [Test plan for a real camera](docs/HARDWARE_TEST.md)
 - [Translating](docs/TRANSLATING.md)
@@ -165,9 +168,9 @@ Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep yo
 
 ## Contributing
 
-Bug reports, fixes, translations and new features are welcome. Versions for Android and iOS and support for other Flashback
-cameras are the largest open tasks. The transfer and film code does not depend on Windows and already compiles for Android; a
-mobile version still needs its own Bluetooth, Wi-Fi and app layer. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, fixes, translations and new features are welcome. Finishing the version for Android, one for iOS and support for
+other Flashback cameras are the largest open tasks. The transfer and film code does not depend on Windows. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 Much of the code, text and artwork was produced with AI tools, directed by a person who also tested the app with a real camera.
 

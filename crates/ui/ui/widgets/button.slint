@@ -11,7 +11,9 @@ export component Pressable inherits Rectangle {
     in property <string> label;
     // Dialogs stay usable while the page behind them does not.
     in property <bool> in-dialog;
-    out property <bool> has-focus: focus.has-focus;
+    // Whether to show that the keys go here. A finger needs no such mark.
+    out property <bool> has-focus: focus.has-focus && !root.by-touch;
+    property <bool> by-touch;
     out property <bool> hovered: area.has-hover;
     out property <bool> pressed: area.pressed;
     callback clicked();
@@ -24,8 +26,21 @@ export component Pressable inherits Rectangle {
         root.press();
     }
 
+    // For a dialog that gives the keys a place to start. The mark comes with
+    // the first key.
+    public function focus-quietly() {
+        root.by-touch = true;
+        focus.focus();
+    }
+
     function press() {
         if (root.enabled) {
+            // The keyboard of a phone holds back the last word until the field
+            // loses the focus.
+            if (Theme.mobile && TextInputInterface.text-input-focused) {
+                root.by-touch = true;
+                focus.focus();
+            }
             root.clicked();
         }
     }
@@ -33,7 +48,11 @@ export component Pressable inherits Rectangle {
     focus := FocusScope {
         enabled: root.enabled && (root.in-dialog || !Shell.modal);
         focus-on-click: false;
+        focus-lost => {
+            root.by-touch = false;
+        }
         key-pressed(event) => {
+            root.by-touch = false;
             if (event.text == Key.Return || event.text == Key.Space) {
                 // Holding the key is not pressing it many times.
                 if (!event.repeat) {
@@ -64,8 +83,8 @@ export component PillButton inherits Pressable {
     // For a button that turns into another one.
     in property <float> content-opacity: 1;
 
-    property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.band ? Theme.band : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.photo ? Theme.badge : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
-    property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.band ? Theme.on-band : root.kind == ButtonKind.bar ? Theme.on-bar : root.kind == ButtonKind.photo ? Theme.on-dark : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
+    in property <color> fill: root.kind == ButtonKind.accent ? Theme.accent : root.kind == ButtonKind.band ? Theme.band : root.kind == ButtonKind.soft ? Theme.soft : root.kind == ButtonKind.photo ? Theme.badge : root.kind == ButtonKind.final-destructive ? Theme.destructive-fill : transparent;
+    in property <color> ink: root.kind == ButtonKind.accent ? Theme.on-accent : root.kind == ButtonKind.band ? Theme.on-band : root.kind == ButtonKind.bar ? Theme.on-bar : root.kind == ButtonKind.photo ? Theme.on-dark : root.kind == ButtonKind.destructive ? Theme.destructive : root.kind == ButtonKind.final-destructive ? Theme.on-destructive-fill : Theme.text;
     property <bool> outlined: root.kind == ButtonKind.outline || root.kind == ButtonKind.destructive;
 
     label: root.text;

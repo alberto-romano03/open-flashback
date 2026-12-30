@@ -8,8 +8,11 @@ crates/
   core/              all rules: protocol, transfer, library, films, engine
   adapters/          works everywhere: files, JPEG, HTTP, zip, simulated camera
   platform-windows/  Bluetooth, Wi-Fi, encryption, folders, Recycle Bin
+  platform-android/  what only Android can do: Bluetooth, Wi-Fi, key store, reminders, sharing
   ui/                pages, themes, texts
-  app-desktop/       puts everything together
+  app-desktop/       puts everything together for Windows
+  app-android/       puts everything together for Android
+android/             what turns `app-android` into an app: manifest, icon, a few Java classes, Gradle
 ```
 
 ```mermaid
@@ -26,7 +29,8 @@ flowchart LR
 ```
 
 An arrow means "knows about". `core` knows nothing about Windows or the screen; it asks for what it needs through `ports`. A test checks that no crate breaks this rule.
-`core`, `ports` and `adapters` are also compiled for Android by every check.
+`core`, `ports`, `adapters` and `platform-android` are also compiled for Android by every check. `app-android` takes the place of
+`app-desktop` in the picture above, and `platform-android` that of `platform-windows`. See [ANDROID.md](ANDROID.md).
 
 | Interface | For | Implemented in |
 |---|---|---|
@@ -125,7 +129,7 @@ Developing real 12.8-megapixel photos, including reading and writing the files:
 | Earlier Flutter version, GPU | 1260 to 1513 ms | about 850 MB |
 
 Scrolling needs up to 62 % of one core in a maximised window. Moving a zoomed photo stays just under 60 frames per second there.
-The opening animation covers the window for 1.75 seconds while the app loads.
+The opening animation covers the window for 1.6 seconds while the app loads.
 
 To repeat it:
 

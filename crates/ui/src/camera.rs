@@ -40,7 +40,6 @@ pub(crate) struct CameraPages {
     chosen: RefCell<Option<DeviceId>>,
     /// The key with which this app owns cameras.
     key: RefCell<Option<OwnerToken>>,
-    log: Rc<VecModel<SharedString>>,
     /// Names of the saved networks.
     saved: Rc<VecModel<SharedString>>,
     scene: RefCell<Scene>,
@@ -59,7 +58,6 @@ impl CameraPages {
             found: RefCell::default(),
             chosen: RefCell::default(),
             key: RefCell::default(),
-            log: Rc::default(),
             saved: Rc::default(),
             scene: RefCell::default(),
             phase: Cell::default(),
@@ -100,7 +98,6 @@ impl CameraPages {
         owner.on_new_key(pages.simple(|this| (this.send)(Command::NewKey)));
 
         let unload = window.global::<Unload>();
-        unload.set_log(ModelRc::from(pages.log.clone()));
         unload.set_saved(ModelRc::from(pages.saved.clone()));
         unload.on_forget(pages.call(|this, index: i32| {
             if let Some(name) = this.saved_name(index) {
@@ -162,6 +159,10 @@ impl CameraPages {
                         BluetoothError::Missing => {
                             (texts.invoke_no_bluetooth(), texts.invoke_bluetooth_needed())
                         }
+                        BluetoothError::NotAllowed => (
+                            texts.invoke_bluetooth_not_allowed(),
+                            texts.invoke_allow_bluetooth(),
+                        ),
                         BluetoothError::Other(reason) => {
                             (texts.invoke_bluetooth_silent(), reason.into())
                         }
@@ -169,6 +170,7 @@ impl CameraPages {
                     let camera = window.global::<Camera>();
                     camera.set_problem(problem);
                     camera.set_advice(advice);
+                    camera.set_not_allowed(error == BluetoothError::NotAllowed);
                     camera.set_search(CameraSearch::Failed);
                 });
                 Vec::new()
@@ -229,8 +231,8 @@ impl CameraPages {
             let unload = window.global::<Unload>();
             unload.set_camera(line);
             unload.set_step(UnloadStep::Choose);
-            unload.set_delete_after(false);
-            unload.set_wanted(Wanted::Both);
+            unload.set_delete_after(true);
+            unload.set_wanted(Wanted::Jpg);
             unload.set_open(true);
         });
     }
@@ -240,7 +242,6 @@ impl CameraPages {
             return;
         }
         self.chosen.take();
-        self.log.set_vec(Vec::new());
         self.with(|window| {
             let unload = window.global::<Unload>();
             unload.set_open(false);
@@ -313,10 +314,8 @@ impl CameraPages {
             {
                 return unload.set_mistake(texts::problem(&window.global(), &mistake));
             }
-            self.log.set_vec(Vec::new());
             self.phase.set(Phase::default());
             self.scene.take();
-            unload.set_log_open(false);
             unload.set_cancelling(false);
             unload.set_message("".into());
             unload.set_progress(0.0);
@@ -335,12 +334,10 @@ impl CameraPages {
 
     pub(crate) fn show_transfer(&self, update: Update) {
         let progress = match update {
-            Update::Line(line) => {
-                return self.with(|window| self.log.push(texts::line(&window.global(), &line)));
-            }
             Update::Progress(progress) => progress,
-            // The engine keeps it for itself.
-            Update::NetworkWorks => return,
+            // The page shows only how far it is, and the engine keeps the
+            // network for itself.
+            Update::Line(_) | Update::NetworkWorks => return,
         };
         self.phase.set(progress.phase);
         self.with(|window| {

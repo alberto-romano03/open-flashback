@@ -1,4 +1,5 @@
 import { Date } from "state.slint";
+import { Theme } from "theme.slint";
 
 // The words for what the engine and the Rust side of this crate report. They
 // are here because `@tr` is what finds texts to translate. See docs/TRANSLATING.md.
@@ -10,20 +11,22 @@ export global Texts {
     public pure function roll-busy() -> string { @tr("This roll is being developed.") }
     public pure function roll-incomplete() -> string { @tr("Photos are still arriving in this roll.") }
     public pure function roll-waiting() -> string { @tr("This roll is not ready yet.") }
-    public pure function recycled() -> string { @tr("Moved to the Recycle Bin") }
+    public pure function rolls-released(count: int) -> string { @tr("The coffee worked: {n} roll is ready in the Lab." | "The coffee worked: {n} rolls are ready in the Lab." % count) }
+    public pure function recycled() -> string { (Theme.mobile ? @tr("Moved to the folder Deleted") : @tr("Moved to the Recycle Bin")) }
     public pure function already-developing() -> string { @tr("Another roll is being developed.") }
     public pure function already-exporting() -> string { @tr("Another export is running.") }
     public pure function already-transferring() -> string { @tr("Another transfer is running.") }
     public pure function photos-missing() -> string { @tr("The photos of this roll are missing.") }
     public pure function exported(photos: int, folder: string) -> string { @tr("Exported {n} photo to {}" | "Exported {n} photos to {}" % photos, folder) }
-    public pure function exported-with-originals(photos: int, folder: string) -> string { @tr("Exported {n} photo and its original (.zip) to {}" | "Exported {n} photos and their originals (.zip) to {}" % photos, folder) }
+    public pure function exported-with-originals(photos: int, folder: string) -> string { @tr("Exported {n} photo and its negative (.zip) to {}" | "Exported {n} photos and their negatives (.zip) to {}" % photos, folder) }
+    public pure function saved-to-gallery(photos: int) -> string { @tr("{n} photo is in your phone's gallery, in the album OpenFlashback" | "{n} photos are in your phone's gallery, in the album OpenFlashback" % photos) }
     public pure function export-cancelled() -> string { @tr("Export cancelled. Photos that were already copied stay.") }
     public pure function sharing-cancelled() -> string { @tr("Nothing was shared.") }
     public pure function developed-with(film: string) -> string { @tr("Developed with {}", film) }
     public pure function developing-cancelled() -> string { @tr("Developing cancelled. Nothing was changed.") }
 
     // The user asked for a film without a filter, so the sample was used.
-    public pure function developed-with-sample(film: string, file: string) -> string { @tr("Developed with the sample look, because there is no filter for {0} yet. Put {1} into the filter folder, which you can open in Settings, then change the film.", film, file) }
+    public pure function developed-with-sample(film: string, file: string) -> string { (Theme.mobile ? @tr("Developed with the sample look, because there is no filter for {0} yet. Add {1} in Settings, then change the film.", film, file) : @tr("Developed with the sample look, because there is no filter for {0} yet. Put {1} into the filter folder, which you can open in Settings, then change the film.", film, file)) }
     public pure function filter-folder-changed(folder: string) -> string { @tr("Filters are read from {}.", folder) }
     public pure function filter-added(name: string) -> string { @tr("{} is among your films now.", name) }
     public pure function filter-gone() -> string { @tr("This filter is no longer in the folder.") }
@@ -37,6 +40,7 @@ export global Texts {
     public pure function save-networks() -> string { @tr("The list of Wi-Fi networks was not changed") }
     public pure function save-settings() -> string { @tr("Your choice could not be saved") }
     public pure function read-roll() -> string { @tr("The roll could not be read") }
+    public pure function release-rolls() -> string { @tr("The rolls still have to wait") }
     public pure function rename() -> string { @tr("The name could not be saved") }
     public pure function delete() -> string { @tr("The roll could not be deleted") }
     public pure function show-folder() -> string { @tr("The folder could not be opened") }
@@ -45,6 +49,7 @@ export global Texts {
     public pure function save-filter() -> string { @tr("The filter could not be saved") }
     public pure function remove-filter() -> string { @tr("The filter could not be removed") }
     public pure function export() -> string { @tr("Export failed") }
+    public pure function save-to-gallery() -> string { @tr("The photos could not be saved to the gallery") }
     public pure function share() -> string { @tr("Sharing failed") }
     public pure function notify() -> string { @tr("Notifications do not work") }
     public pure function develop() -> string { @tr("Developing failed") }
@@ -55,7 +60,7 @@ export global Texts {
     public pure function bad-name(name: string) -> string { @tr("“{}” cannot be used as a file name", name) }
 
     // Notifications.
-    public pure function notifications-off() -> string { @tr("they are turned off in the Windows settings") }
+    public pure function notifications-off() -> string { (Theme.mobile ? @tr("they are turned off in the settings of your phone") : @tr("they are turned off in the Windows settings")) }
     // Below the name of the roll.
     public pure function roll-ready() -> string { @tr("Your roll is ready. Develop it in the Lab.") }
 
@@ -83,8 +88,8 @@ export global Texts {
     public pure function camera-not-connected(code: int) -> string { @tr("The camera is not on the Wi-Fi (code {})", code) }
     public pure function camera-wifi-timeout() -> string { @tr("The camera did not get onto the Wi-Fi in time") }
     public pure function no-joiner() -> string { @tr("The camera's own network cannot be used on this device") }
-    public pure function no-wifi() -> string { @tr("This PC has no Wi-Fi, or it is turned off") }
-    public pure function camera-network-missing() -> string { @tr("The camera's Wi-Fi network was not found") }
+    public pure function no-wifi() -> string { (Theme.mobile ? @tr("This phone has no Wi-Fi, or it is turned off") : @tr("This PC has no Wi-Fi, or it is turned off")) }
+    public pure function camera-network-missing() -> string { (Theme.mobile ? @tr("The phone did not join the camera's Wi-Fi network. Choose Connect when Android asks") : @tr("The camera's Wi-Fi network was not found")) }
     public pure function camera-network-refused(reason: string) -> string { @tr("The camera's Wi-Fi network did not accept the connection: {}", reason) }
     public pure function wifi-failed(reason: string) -> string { @tr("Wi-Fi failed: {}", reason) }
     public pure function camera-unreachable() -> string { @tr("The camera cannot be reached over Wi-Fi") }
@@ -120,7 +125,7 @@ export global Texts {
     public pure function sample-photo() -> string { @tr("Sample photo") }
     public pure function no-photos-yet() -> string { @tr("The photos of your developed rolls appear here. Until there are some, try this one.") }
     public pure function my-filter() -> string { @tr("My filter") }
-    public pure function filter-missing(film: string, file: string) -> string { @tr("There is no usable filter for {0}. Put {1} into the filter folder, which you can open in Settings.", film, file) }
+    public pure function filter-missing(film: string, file: string) -> string { (Theme.mobile ? @tr("There is no usable filter for {0}. Add {1} in Settings.", film, file) : @tr("There is no usable filter for {0}. Put {1} into the filter folder, which you can open in Settings.", film, file)) }
     public pure function filter-unusable(film: string) -> string { @tr("The filter for {} is not a PNG picture of 512 × 512 pixels.", film) }
 
     public pure function not-a-filter() -> string { @tr("a filter is a PNG picture of 512 × 512 pixels") }
@@ -134,16 +139,6 @@ export global Texts {
     public pure function listing-photos() -> string { @tr("Listing photos…") }
     public pure function downloading() -> string { @tr("Downloading…") }
     public pure function deleting() -> string { @tr("Deleting from the camera…") }
-
-    // Lines of the log.
-    public pure function camera-address(address: string) -> string { @tr("Camera address: {}", address) }
-    public pure function usual-address(address: string) -> string { @tr("Using the usual address {}", address) }
-    public pure function film(name: string) -> string { @tr("Film: {}", name) }
-    public pure function already-here(name: string) -> string { @tr("{} is already here", name) }
-    public pure function file-failed(name: string, reason: string) -> string { @tr("{} failed: {}", name, reason) }
-    public pure function trying-again(name: string, reason: string) -> string { @tr("{}: {}. Trying again…", name, reason) }
-    public pure function still-on-camera(name: string, reason: string) -> string { @tr("{} is still on the camera: {}", name, reason) }
-    public pure function no-jpeg-list(reason: string) -> string { @tr("The JPEG photos could not be listed: {}", reason) }
 
     // How a transfer ended.
     public pure function transfer-cancelled() -> string { @tr("You cancelled the transfer. Photos that already arrived are in the Lab.") }
@@ -162,7 +157,10 @@ export global Texts {
     public pure function bluetooth-off() -> string { @tr("Bluetooth is off") }
     public pure function turn-bluetooth-on() -> string { @tr("Turn on Bluetooth to find your camera, then try again.") }
     public pure function no-bluetooth() -> string { @tr("No Bluetooth") }
-    public pure function bluetooth-needed() -> string { @tr("This PC needs Bluetooth to find your camera.") }
+    public pure function bluetooth-needed() -> string { (Theme.mobile ? @tr("This phone needs Bluetooth to find your camera.") : @tr("This PC needs Bluetooth to find your camera.")) }
+    public pure function bluetooth-not-allowed() -> string { @tr("OpenFlashback may not use Bluetooth") }
+    // Android up to version 11 calls it Location.
+    public pure function allow-bluetooth() -> string { @tr("It needs that to find your camera and for nothing else. Try again and allow it. If Android does not ask any more, open the settings and allow Nearby devices, or Location on older phones, under Permissions.") }
     public pure function bluetooth-silent() -> string { @tr("Bluetooth does not respond") }
 
     // Camera details.
@@ -178,6 +176,9 @@ export global Texts {
     public pure function armed-or-fired(armed: bool) -> string { armed ? @tr("Armed") : @tr("Fired") }
 
     // Rolls.
+    public pure function gallery-details(date: Date, photos: int, film: string) -> string {
+        self.date(date) + " · " + @tr("{n} photo" | "{n} photos" % photos) + (film == "" ? "" : " · " + film)
+    }
     public pure function roll-details(photos: int, can-develop: bool, film: string) -> string {
         (can-develop ? @tr("{n} frame" | "{n} frames" % photos) : @tr("{n} DNG" | "{n} DNGs" % photos)) + " · " + (film == "" ? @tr("Unknown film") : film)
     }

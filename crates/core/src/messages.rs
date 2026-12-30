@@ -35,6 +35,8 @@ pub enum Notice {
     RollIncomplete,
     /// It has to wait in the film mode.
     RollWaiting,
+    /// This many rolls do not have to wait any longer.
+    RollsReleased(usize),
     Recycled,
     AlreadyDeveloping,
     AlreadyExporting,
@@ -46,6 +48,8 @@ pub enum Notice {
         folder: PathBuf,
     },
     ExportCancelled,
+    /// This many photos are among the pictures of the phone.
+    SavedToGallery(usize),
     SharingCancelled,
     /// New rolls go into this folder from now on.
     PhotoFolder(PathBuf),
@@ -72,6 +76,7 @@ pub enum Task {
     SaveNetworks,
     SaveSettings,
     ReadRoll,
+    ReleaseRolls,
     Rename,
     Delete,
     ShowFolder,
@@ -81,6 +86,7 @@ pub enum Task {
     RemoveFilter,
     ExportFilter,
     Export,
+    SaveToGallery,
     Share,
     Notify,
 }

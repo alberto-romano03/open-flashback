@@ -85,7 +85,7 @@ fn a_roll_goes_from_the_lab_to_the_gallery() {
     );
     assert_eq!(
         (&*rolls[0].title, rolls[0].film.as_deref()),
-        ("SN 123456789", Some("Gold"))
+        ("#roll-123456789", Some("Gold"))
     );
     let date = rolls[0].date;
     assert_eq!((date.day, date.month, date.year), (2, 8, 2026));
@@ -104,6 +104,8 @@ fn a_roll_goes_from_the_lab_to_the_gallery() {
     });
     assert_eq!(progress, (0..=5).map(|done| (done, 5)).collect::<Vec<_>>());
     assert!(rolls[0].developed && !rolls[1].developed);
+    assert_eq!(rolls[0].developed_with.as_deref(), Some("Gold"));
+    assert_eq!(rolls[1].developed_with, None);
     let previews: Vec<_> = rolls[0]
         .previews
         .iter()
@@ -471,6 +473,39 @@ fn exporting_a_roll() {
 }
 
 #[test]
+fn rolls_are_saved_to_the_gallery_of_a_phone() {
+    let setup = setup();
+    let (first, second) = (setup.add_roll(1, 2), setup.add_roll(2, 1));
+    let (app, events) = start(&setup);
+    for id in [&first, &second] {
+        app.send(Command::Develop(id.clone(), None));
+        assert_eq!(outcome(&events), Outcome::Done(Film::Gold));
+    }
+    let save = |id: &RollId| {
+        app.send(Command::SaveToGallery(id.clone()));
+        notice(&events)
+    };
+    assert_eq!(save(&first), Notice::SavedToGallery(2));
+    assert_eq!(save(&second), Notice::SavedToGallery(1));
+    // The same names again.
+    assert_eq!(save(&first), Notice::SavedToGallery(2));
+
+    let gallery = setup.folder.path().join("gallery");
+    let mut names: Vec<_> = fs::read_dir(&gallery)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    let expected = [(&first, "1.jpg"), (&first, "2.jpg"), (&second, "1.jpg")];
+    assert_eq!(names, expected.map(|(id, name)| format!("{id}-{name}")));
+    let developed = setup.store.roll_dir(&first).join("Developed");
+    assert_eq!(
+        fs::read(gallery.join(&names[0])).unwrap(),
+        fs::read(developed.join("1.jpg")).unwrap()
+    );
+}
+
+#[test]
 fn photos_get_ready_for_other_apps() {
     let setup = setup();
     let id = setup.add_roll(1, 3);
@@ -495,7 +530,7 @@ fn photos_get_ready_for_other_apps() {
     // Single photos stay where they are.
     share(&[0, 2], false);
     let (title, files) = shared();
-    assert_eq!(title, "SN 123456789");
+    assert_eq!(title, "#roll-123456789");
     assert_eq!(files, ["1.jpg", "3.jpg"].map(|name| developed.join(name)));
 
     share(&[0, 1, 2], true);
@@ -544,6 +579,43 @@ fn a_waiting_roll_cannot_be_developed_yet() {
     assert_eq!(setup.roll(&id).ready_at, None);
 }
 
+#[test]
+fn waiting_rolls_can_be_released_early() {
+    let setup = setup();
+    let waiting = [setup.add_roll(1, 1), setup.add_roll(2, 1)];
+    setup.add_roll(3, 1);
+    waiting.iter().for_each(|id| let_wait(&setup, id));
+    let (app, events) = start(&setup);
+    app.send(Command::SetReminderText("Ready.".to_owned()));
+    app.send(Command::SaveSettings(Settings {
+        film_mode: true,
+        notify: true,
+        ..Settings::default()
+    }));
+    settle(&app, &events);
+    let planned = &setup.notifier.planned;
+    let reminders = || planned.lock().unwrap().as_ref().map(Vec::len);
+    assert_eq!(reminders(), Some(2));
+
+    app.send(Command::ReleaseRolls);
+    assert_eq!(notice(&events), Notice::RollsReleased(2));
+    let rolls = library(&events);
+    assert!(rolls.iter().all(|roll| roll.hours_left.is_none()));
+    assert!(rolls.iter().all(|roll| !roll.developed), "still in the Lab");
+    settle(&app, &events);
+    assert_eq!(reminders(), Some(0), "nothing is left to remind of");
+    for id in &waiting {
+        assert_eq!(setup.roll(id).ready_at, None);
+    }
+    app.send(Command::Develop(waiting[0].clone(), None));
+    assert!(matches!(outcome(&events), Outcome::Done(_)));
+
+    app.send(Command::ReleaseRolls);
+    let seen = settle(&app, &events);
+    let released = |event: &Event| matches!(event, Event::Notice(Notice::RollsReleased(_)));
+    assert!(!seen.iter().any(released), "nobody was waiting");
+}
+
 /// Every command before this one has been handled.
 fn settle(app: &App, events: &mpsc::Receiver<Event>) -> Vec<Event> {
     app.send(Command::Open(RollId::new("no such roll").unwrap()));
@@ -581,7 +653,7 @@ fn reminders_follow_the_waiting_rolls() {
     };
     app.send(Command::SaveSettings(on));
     settle(&app, &events);
-    assert_eq!(planned(), Some(vec![reminder("SN 123456789")]));
+    assert_eq!(planned(), Some(vec![reminder("#roll-123456789")]));
     app.send(Command::Rename(id.clone(), "Summer".to_owned()));
     settle(&app, &events);
     assert_eq!(planned(), Some(vec![reminder("Summer")]));

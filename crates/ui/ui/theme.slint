@@ -44,6 +44,9 @@ export struct Paper {
 // Design tokens. Every colour, size and duration in the app comes from here.
 // `app-desktop/tests/themes.rs` checks that text stays readable in all of them.
 export global Theme {
+    // The app runs on a phone: other words, and a window that fills the screen.
+    in property <bool> mobile;
+
     // What the user chose. The numbers are those of the camera pictures.
     in-out property <int> camera: 3;
     in-out property <bool> night;
@@ -63,18 +66,18 @@ export global Theme {
         { name: @tr("Cream & brown"), body: #ecdcc0, strap: #5b4033, bar: #5b4033, on-bar: #ffffff, band: #ecdcc0, on-band: #3d281e, accent: #5b4033, on-accent: #ffffff, night-accent: #e6d0a8, on-night-accent: #3d281e, brand: #6d4a39, night-brand: #dcbf92, soft: #e4c99c, night-soft: #5a4230, paper: 4 },
     ];
 
-    // By day, then by night.
+    // By day, then by night. Lines are the same grey on every paper.
     property <[Paper]> papers: [
-        { background: #efedea, surface: #fcfbf9, surface-cream: #e5e2dd, border: #dcd8d2, outline: #bdb7af },
-        { background: #f2ede5, surface: #fcfaf6, surface-cream: #eae5da, border: #e2dccf, outline: #c9c1b2 },
-        { background: #f7efef, surface: #fffcfb, surface-cream: #f1e4e5, border: #ead9db, outline: #cfb8bc },
-        { background: #eceeee, surface: #fbfcfc, surface-cream: #e1e4e4, border: #d6dada, outline: #b5bbbb },
-        { background: #f5ead8, surface: #fefaf1, surface-cream: #eee0c8, border: #e4d3b5, outline: #c5b18d },
-        { background: #181716, surface: #242221, surface-cream: #312f2d, border: #3b3836, outline: #625d59 },
-        { background: #1d1917, surface: #292321, surface-cream: #372f2b, border: #423934, outline: #695c54 },
-        { background: #1e181a, surface: #2a2225, surface-cream: #392e32, border: #45383c, outline: #6d5a60 },
-        { background: #16191a, surface: #212526, surface-cream: #2d3233, border: #383e3f, outline: #5b6465 },
-        { background: #211812, surface: #2e221a, surface-cream: #3d2e23, border: #49382b, outline: #725a46 },
+        { background: #efedea, surface: #fcfbf9, surface-cream: #e5e2dd, border: #dedede, outline: #c4c4c4 },
+        { background: #f2ede5, surface: #fcfaf6, surface-cream: #eae5da, border: #dedede, outline: #c4c4c4 },
+        { background: #f7efef, surface: #fffcfb, surface-cream: #f1e4e5, border: #dedede, outline: #c4c4c4 },
+        { background: #eceeee, surface: #fbfcfc, surface-cream: #e1e4e4, border: #dedede, outline: #c4c4c4 },
+        { background: #f5ead8, surface: #fefaf1, surface-cream: #eee0c8, border: #dedede, outline: #c4c4c4 },
+        { background: #181716, surface: #242221, surface-cream: #312f2d, border: #3d3d3d, outline: #636363 },
+        { background: #1d1917, surface: #292321, surface-cream: #372f2b, border: #3d3d3d, outline: #636363 },
+        { background: #1e181a, surface: #2a2225, surface-cream: #392e32, border: #3d3d3d, outline: #636363 },
+        { background: #16191a, surface: #212526, surface-cream: #2d3233, border: #3d3d3d, outline: #636363 },
+        { background: #211812, surface: #2e221a, surface-cream: #3d2e23, border: #3d3d3d, outline: #636363 },
     ];
     out property <Look> look: self.looks[self.camera];
     property <Paper> paper: self.papers[self.look.paper + (self.night ? 5 : 0)];
@@ -89,6 +92,8 @@ export global Theme {
 
     // Text
     out property <color> text: self.night ? #f5efe7 : #2f2823;
+    // The word in the opening animation.
+    out property <color> logo-ink: self.night ? #fcfaf6 : #000000;
     out property <color> text-secondary: self.night ? #c9bfb3 : #655c53;
     out property <color> text-muted: self.night ? #aea398 : #6c6359;
 
@@ -120,11 +125,21 @@ export global Theme {
     out property <color> flash: #ffffff;
     out property <color> scrim: self.night ? #000000a6 : #2f282399;
 
+    // The name of a roll. The same by night, when the brighter colour would
+    // dazzle.
+    out property <color> roll-band: self.look.brand;
+
+    // Photo paper. On dark cards it needs no line around it.
+    out property <color> print: self.night ? #ddd5ca : #ffffff;
+    out property <length> print-line: self.night ? 0px : 1px;
+
     // The photo viewer
     out property <color> dark: #2f2823;
     out property <color> on-dark: #fcfaf6;
     out property <color> dark-hover: #ffffff2b;
     out property <color> badge: #2f2823cc;
+    // A frame of a film on which nothing can be seen yet.
+    out property <color> latent: #4a3a30;
 
     // Spacing
     out property <length> space-4: 4px;
@@ -140,13 +155,14 @@ export global Theme {
     out property <length> radius-card: 20px;
     out property <length> radius-tile: 12px;
     // Large enough for a finger.
-    out property <length> button-height: 44px;
+    out property <length> button-height: self.mobile ? 48px : 44px;
     out property <length> radius-nav: 32px;
     out property <length> focus-ring: 2px;
 
     // Type
     out property <string> font-display: "Bricolage Grotesque 96pt ExtraBold";
     out property <string> font-body: "Inter";
+    out property <length> size-splash: 144px;
     out property <length> size-countdown: 80px;
     out property <length> size-display: 32px;
     out property <length> size-title: 20px;
@@ -156,17 +172,23 @@ export global Theme {
     // Motion
     out property <duration> quick: 150ms;
     out property <duration> normal: 280ms;
+    // For what a finger or a key has set in motion.
+    out property <duration> glide: 320ms;
     // For what slides from one place to another, with `Curves.slide`.
     out property <duration> slide: 480ms;
     // One turn of the sun in the title bar.
     out property <duration> spin: 1100ms;
     // New colours spread over the window.
     out property <duration> reveal: 650ms;
+    // Between two pictures of the film that rolls while a roll is developed.
+    out property <duration> film-step: 33ms;
     // The end of the developing animation.
     out property <duration> ending-time: 1300ms;
     out property <duration> message-time: 4s;
     out property <duration> flash-time: 1500ms;
-    out property <duration> splash-time: 1750ms;
+    // The opening: how long the logo comes together, and everything.
+    out property <duration> splash-move: 1200ms;
+    out property <duration> splash-time: 1600ms;
 
     // Layout
     out property <length> title-bar-height: 48px;
@@ -181,14 +203,20 @@ export global Theme {
     out property <length> nav-max-width: 560px;
     out property <length> nav-clearance: 104px;
     // The chips and the bar that float over the photos of a roll.
-    out property <length> floating-height: 52px;
+    // The buttons in it, with the same gap on every side.
+    out property <length> floating-height: self.button-height + 2 * self.space-4;
     out property <length> floating-max-width: 480px;
     out property <length> floating-clearance: 80px;
     out property <length> card-gap: 16px;
     out property <length> lab-card: 136px;
-    // Without its previews. Four of them fill the width, up to this size.
-    out property <length> gallery-card: 152px;
-    out property <length> largest-preview: 140px;
+    // Without its photos. Three of them fill the width, up to this size.
+    out property <length> gallery-card: self.gallery-band + self.print-foot + self.print-edge - self.print-overlap + self.button-height + 2 * self.space-12;
+    out property <length> gallery-band: 98px;
+    // How far the prints reach into the band above them.
+    out property <length> print-overlap: 28px;
+    out property <length> print-edge: 5px;
+    out property <length> print-foot: 15px;
+    out property <length> largest-preview: 170px;
     out property <length> wide-from: 1100px;
 }
 

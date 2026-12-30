@@ -1,4 +1,4 @@
-import { ListView, ScrollView } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Editor, Shell, TileState } from "../state.slint";
 import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
@@ -7,6 +7,7 @@ import { PercentSlider, Switch, ValueSlider } from "../widgets/field.slint";
 import { KeyScroller } from "../widgets/list.slint";
 import { Section } from "../widgets/page.slint";
 import { PhotoTile } from "../widgets/photo_tile.slint";
+import { Sheet } from "../widgets/sheet.slint";
 import { TopBar } from "../widgets/top_bar.slint";
 
 // Where the keyboard went, so that the panel scrolls there.
@@ -26,14 +27,12 @@ global Reach {
 component Adjustment inherits ValueSlider {
     minimum: -100;
     maximum: 100;
-    changed has-focus => {
-        if (self.has-focus) {
-            Reach.to(self.absolute-position.y, self.height);
-        }
+    reached => {
+        Reach.to(self.absolute-position.y, self.height);
     }
 }
 
-// An effect that is on or off.
+// An effect that is on or off. The size does not depend on it.
 component EffectChip inherits Pressable {
     in property <string> text;
     in property <bool> checked;
@@ -42,9 +41,7 @@ component EffectChip inherits Pressable {
     accessible-role: AccessibleRole.switch;
     accessible-checkable: true;
     accessible-checked: root.checked;
-    height: 40px;
-    horizontal-stretch: 1;
-    min-width: content.min-width;
+    height: Theme.button-height;
     border-radius: self.height / 2;
     background: root.checked ? Theme.soft : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : transparent;
     border-width: root.has-focus ? Theme.focus-ring : 1px;
@@ -56,21 +53,30 @@ component EffectChip inherits Pressable {
         }
     }
 
-    content := HorizontalLayout {
-        padding-left: Theme.space-12;
-        padding-right: Theme.space-12;
-        spacing: Theme.space-4;
+    HorizontalLayout {
+        padding-left: Theme.space-8;
+        padding-right: Theme.space-8;
+        spacing: 6px;
         alignment: center;
 
-        if root.checked: VerticalLayout {
+        VerticalLayout {
             alignment: center;
 
-            Image {
-                accessible-role: none;
-                source: @image-url("../../assets/icons/check.svg");
+            // A ring while it is off.
+            Rectangle {
                 width: 16px;
                 height: 16px;
-                colorize: Theme.text;
+                border-radius: 8px;
+                border-width: root.checked ? 0px : 1.5px;
+                border-color: Theme.outline;
+
+                if root.checked: Image {
+                    accessible-role: none;
+                    source: @image-url("../../assets/icons/check.svg");
+                    width: 16px;
+                    height: 16px;
+                    colorize: Theme.text;
+                }
             }
         }
 
@@ -80,6 +86,28 @@ component EffectChip inherits Pressable {
             font-size: Theme.size-body;
             font-weight: 600;
             vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Effects side by side, all of the same width.
+component Effects inherits Rectangle {
+    in property <[string]> names;
+    in property <[bool]> states;
+    property <length> gap: Theme.space-8;
+    property <length> share: (self.width - (root.names.length - 1) * self.gap) / max(1, root.names.length);
+
+    height: Theme.button-height;
+
+    for on[index] in root.states: EffectChip {
+        x: index * (root.share + root.gap);
+        width: root.share;
+        text: root.names[index];
+        checked: on;
+        clicked => {
+            on = !on;
+            Editor.adjusted();
         }
     }
 }
@@ -217,23 +245,23 @@ component Stage inherits Rectangle {
 component Panel inherits Rectangle {
     property <int> reached: Reach.number;
     changed reached => {
-        let top = Reach.top - scroll.absolute-position.y;
-        let bottom = Reach.bottom - scroll.absolute-position.y;
+        let top = Reach.top - sheet.absolute-position.y;
+        let bottom = Reach.bottom - sheet.absolute-position.y;
         if (top < Theme.space-12) {
-            scroll.content-y = min(0px, scroll.content-y - top + Theme.space-12);
-        } else if (bottom > scroll.height - Theme.space-12) {
-            scroll.content-y -= bottom - scroll.height + Theme.space-12;
+            sheet.position = min(0px, sheet.position - top + Theme.space-12);
+        } else if (bottom > sheet.height - Theme.space-12) {
+            sheet.position -= bottom - sheet.height + Theme.space-12;
         }
     }
 
-    scroll := ScrollView {
+    sheet := Sheet {
         width: 100%;
         height: 100%;
-        content-width: self.width;
         content-height: form.preferred-height;
+        bar: true;
 
         form := VerticalLayout {
-            width: scroll.width;
+            width: sheet.width;
             padding-left: Theme.page-margin;
             padding-right: Theme.page-margin;
             padding-top: Theme.space-4;
@@ -318,34 +346,18 @@ component Panel inherits Rectangle {
             Section {
                 title: @tr("LENS");
 
-                HorizontalLayout {
-                    spacing: Theme.space-8;
-
-                    for on[index] in Editor.lens: EffectChip {
-                        text: [@tr("Bloom"), @tr("Fringes"), @tr("Vignette")][index];
-                        checked: on;
-                        clicked => {
-                            on = !on;
-                            Editor.adjusted();
-                        }
-                    }
+                Effects {
+                    names: [@tr("Bloom"), @tr("Fringes"), @tr("Vignette")];
+                    states: Editor.lens;
                 }
             }
 
             Section {
                 title: @tr("FILM");
 
-                HorizontalLayout {
-                    spacing: Theme.space-8;
-
-                    for on[index] in Editor.film: EffectChip {
-                        text: [@tr("Halation"), @tr("Grain")][index];
-                        checked: on;
-                        clicked => {
-                            on = !on;
-                            Editor.adjusted();
-                        }
-                    }
+                Effects {
+                    names: [@tr("Halation"), @tr("Grain")];
+                    states: Editor.film;
                 }
             }
 
@@ -359,29 +371,26 @@ component Panel inherits Rectangle {
                         Editor.strength = value;
                         Editor.adjusted();
                     }
-                    changed has-focus => {
-                        if (self.has-focus) {
-                            Reach.to(self.absolute-position.y, self.height);
-                        }
+                    reached => {
+                        Reach.to(self.absolute-position.y, self.height);
                     }
                 }
+            }
 
-                HorizontalLayout {
-                    alignment: start;
-
-                    PillButton {
-                        text: @tr("Reset all");
-                        icon: @image-url("../../assets/icons/rotate-cw.svg");
-                        kind: ButtonKind.outline;
-                        enabled: Editor.adjustable;
-                        clicked => {
-                            Editor.reset();
-                        }
-                        changed has-focus => {
-                            if (self.has-focus) {
-                                Reach.to(self.absolute-position.y, self.height);
-                            }
-                        }
+            // Not part of any box, because it takes back all of them.
+            PillButton {
+                text: @tr("Reset all");
+                icon: @image-url("../../assets/icons/rotate-cw.svg");
+                kind: ButtonKind.outline;
+                fill: Theme.surface;
+                ink: Theme.destructive;
+                enabled: Editor.adjustable;
+                clicked => {
+                    Editor.reset();
+                }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        Reach.to(self.absolute-position.y, self.height);
                     }
                 }
             }

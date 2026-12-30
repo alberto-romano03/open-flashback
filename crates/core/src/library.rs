@@ -131,10 +131,10 @@ fn empty_frame(index: i64) -> Frame {
 
 /// The name of a roll that the user has not named.
 pub fn default_title(roll: &Roll) -> String {
-    format!("SN {}", roll.serial)
+    format!("#roll-{}", roll.serial)
 }
 
-/// The name to show: the user's, or else the serial number.
+/// The name to show: the user's, or else one with the serial number.
 pub fn title(roll: &Roll) -> String {
     let name = roll.name.as_deref().unwrap_or_default().trim();
     if name.is_empty() {
@@ -348,7 +348,7 @@ mod tests {
     #[test]
     fn names() {
         let mut roll = roll();
-        assert_eq!(title(&roll), "SN 123456789");
+        assert_eq!(title(&roll), "#roll-123456789");
         rename(&mut roll, "  Estate  ");
         assert_eq!(
             (&*title(&roll), roll.name.as_deref()),
@@ -357,7 +357,7 @@ mod tests {
         rename(&mut roll, "   ");
         assert_eq!(
             (&*title(&roll), roll.name.as_deref()),
-            ("SN 123456789", None)
+            ("#roll-123456789", None)
         );
     }
 

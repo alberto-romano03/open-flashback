@@ -73,7 +73,7 @@ fn develop_a_roll_and_look_at_it() {
     screen.control(LAB);
     screen.settle();
     // The Develop button of the first card.
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.until("the gallery", |app| app.get_current_section() == 2);
     assert!(setup.roll(&id).developed);
     let developing = screen.0.global::<Developing>();
@@ -94,23 +94,43 @@ fn develop_a_roll_and_look_at_it() {
         .unwrap();
     assert!(first.state == TileState::Ready);
 
+    // A press leaves no mark on the photo, the keys do.
+    screen.settle();
+    let unmarked = screen.draw();
+    screen.click(60.0, 160.0);
+    assert!(screen.0.global::<Viewer>().get_open());
+    screen.press(Key::Escape);
+    screen.settle();
+    assert_eq!(screen.draw().as_bytes(), unmarked.as_bytes());
+    screen.press(Key::Home);
+    screen.settle();
+    assert_ne!(screen.draw().as_bytes(), unmarked.as_bytes());
+
     // Arrow keys choose a photo and Enter opens it.
     screen.press(Key::DownArrow);
     screen.press(Key::RightArrow);
     screen.press(Key::Return);
     let viewer = screen.0.global::<Viewer>();
-    assert_eq!(photo(&screen), "SN 123456789, 5 / 7");
+    assert_eq!(photo(&screen), "#roll-123456789, 5 / 7");
     screen.press(Key::RightArrow);
     screen.press(Key::RightArrow);
     screen.press(Key::RightArrow);
-    assert_eq!(photo(&screen), "SN 123456789, 7 / 7");
+    assert_eq!(photo(&screen), "#roll-123456789, 7 / 7");
     screen.drag((150.0, 400.0), (300.0, 400.0));
-    assert_eq!(photo(&screen), "SN 123456789, 6 / 7", "swiping goes back");
+    assert_eq!(
+        photo(&screen),
+        "#roll-123456789, 6 / 7",
+        "swiping goes back"
+    );
 
     screen.press(Key::Escape);
     assert!(!viewer.get_open() && roll.get_open());
     screen.press(Key::Return);
-    assert_eq!(photo(&screen), "SN 123456789, 5 / 7", "the keys work again");
+    assert_eq!(
+        photo(&screen),
+        "#roll-123456789, 5 / 7",
+        "the keys work again"
+    );
     screen.press(Key::Escape);
     screen.press(Key::Escape);
     assert!(!roll.get_open());
@@ -146,12 +166,12 @@ fn zooming_shows_the_part_that_is_visible() {
     screen.drag((400.0, 550.0), (100.0, 550.0));
     screen.settle();
     assert!(viewer.get_detail_left() > 0.2, "dragging moves the photo");
-    assert_eq!(photo(&screen), "SN 123456789, 1 / 2");
+    assert_eq!(photo(&screen), "#roll-123456789, 1 / 2");
 
     screen.press("0");
     assert!(!sharp(&screen.0));
     screen.press(Key::RightArrow);
-    assert_eq!(photo(&screen), "SN 123456789, 2 / 2");
+    assert_eq!(photo(&screen), "#roll-123456789, 2 / 2");
 }
 
 #[test]
@@ -241,7 +261,7 @@ fn cancel_developing_with_the_keyboard() {
     let screen = open(&setup);
     screen.control(LAB);
     screen.settle();
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.until("progress", |app| app.global::<Developing>().get_done() > 0);
     assert!(screen.0.get_busy());
     screen.press(Key::Return);
@@ -288,7 +308,7 @@ fn rename_a_roll() {
         let row = app.global::<Library>().get_gallery().row_data(0).unwrap();
         row.cards
             .row_data(0)
-            .is_some_and(|card| card.title == "SN 123456789")
+            .is_some_and(|card| card.title == "#roll-123456789")
     });
     assert_eq!(setup.roll(&id).name, None);
 }
@@ -300,7 +320,7 @@ fn discarding_asks_first() {
     let screen = open(&setup);
     screen.control(LAB);
     screen.settle();
-    let discard = || screen.click(90.0, 225.0);
+    let discard = || screen.click(150.0, 353.0);
     discard();
     assert!(dialog(&screen) == DialogKind::DiscardRoll);
     // Cancel has the focus.
@@ -328,7 +348,7 @@ fn export_a_roll_with_the_keyboard() {
     let screen = open(&setup);
     screen.control(GALLERY);
     screen.settle();
-    screen.click(349.0, 327.0);
+    screen.click(349.0, 358.0);
     assert!(dialog(&screen) == DialogKind::ExportRoll);
     // The switch has the focus; then Cancel and "Choose folder" follow.
     screen.press(" ");
@@ -341,12 +361,30 @@ fn export_a_roll_with_the_keyboard() {
     });
     let text = message(&screen);
     assert!(
-        text.starts_with("Exported 2 photos and their originals (.zip) to"),
+        text.starts_with("Exported 2 photos and their negatives (.zip) to"),
         "{text}"
     );
     let folder = chosen.join("SN123456789");
     assert!(folder.join("SN123456789_originals.zip").exists());
     assert!(!screen.0.get_busy());
+}
+
+#[test]
+fn save_an_open_roll_to_the_gallery_of_a_phone() {
+    let setup = setup();
+    let id = developed(&setup, 1, 2);
+    let screen = open(&setup);
+    open_roll(&screen);
+    screen.0.global::<Roll>().invoke_save_to_gallery();
+    screen.until("the result", |app| {
+        app.global::<Shell>().get_message() != "" && !app.global::<Exporting>().get_running()
+    });
+    assert_eq!(
+        message(&screen),
+        "2 photos are in your phone's gallery, in the album OpenFlashback"
+    );
+    let gallery = setup.folder.path().join("gallery");
+    assert!(gallery.join(format!("{id}-2.jpg")).exists());
 }
 
 #[test]
@@ -393,7 +431,7 @@ fn pick_and_share_photos() {
     });
     screen.settle();
     let (title, files) = shared().unwrap();
-    assert_eq!(title, "SN 123456789");
+    assert_eq!(title, "#roll-123456789");
     assert_eq!(names(files), ["3.JPG", "5.JPG"]);
 
     // "Select none", then one photo as a zip file.
@@ -449,22 +487,19 @@ fn the_splash_blocks_clicks_and_goes_away() {
     let setup = setup();
     let screen = open(&setup);
     screen.0.set_splash(true);
-    // Halfway, the teal stripe is on the page.
-    let teal = |screen: &Screen| {
+    // The sun is in the middle, where the page is empty.
+    let sun = |screen: &Screen| {
         let picture = screen.draw();
-        let below_the_bar = &picture.as_slice()[440 * 60..440 * 200];
-        let is_teal =
-            |pixel: &&slint::Rgba8Pixel| (pixel.r, pixel.g, pixel.b) == (0x3b, 0x7b, 0x80);
-        below_the_bar.iter().filter(is_teal).count()
+        let middle = &picture.as_slice()[440 * 260..440 * 460];
+        let is_sun = |pixel: &&slint::Rgba8Pixel| (pixel.r, pixel.g, pixel.b) == (0xf5, 0xb8, 0x45);
+        middle.iter().filter(is_sun).count()
     };
-    let mut most = 0;
-    screen.until("the stripe", |app| {
+    screen.until("the sun", |app| {
         if !app.get_splash() {
             // A busy computer missed it. Show it again.
             app.set_splash(true);
         }
-        most = teal(&screen);
-        most > 5000
+        sun(&screen) > 3000
     });
     // Gallery in the navigation bar.
     screen.click(265.0, 675.0);
@@ -543,7 +578,7 @@ fn photos_without_a_file_cannot_be_opened() {
     let viewer = screen.0.global::<Viewer>();
     assert!(!viewer.get_open());
     screen.click(350.0, 150.0);
-    assert_eq!(photo(&screen), "SN 123456789, 1 / 1");
+    assert_eq!(photo(&screen), "#roll-123456789, 1 / 1");
 }
 
 #[test]
@@ -572,7 +607,7 @@ fn only_visible_photos_are_loaded() {
     screen.settle();
     assert!(thumbnails() < 60, "the photos in between were skipped");
     screen.press(Key::Return);
-    assert_eq!(photo(&screen), "SN 123456789, 120 / 120");
+    assert_eq!(photo(&screen), "#roll-123456789, 120 / 120");
 }
 
 #[test]
@@ -617,6 +652,8 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     screen.settle();
     assert!(step(&screen) == UnloadStep::Form);
     let unload = screen.0.global::<Unload>();
+    unload.set_wanted(Wanted::Both);
+    unload.set_delete_after(false);
     screen.write("Home");
     screen.press(Key::Return);
     screen.press(Key::Return);
@@ -675,7 +712,6 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     });
     assert_eq!(unload.get_message(), "4 files downloaded.");
     assert_eq!((unload.get_files_done(), unload.get_files_total()), (4, 4));
-    assert!(unload.get_log().row_count() >= 8);
     screen.settle();
     screen.press(Key::Return);
     assert!(!unload.get_open() && unload.get_password().is_empty());
@@ -692,6 +728,8 @@ fn own_a_camera_and_unload_with_the_keyboard() {
     screen.settle();
     assert_eq!(unload.get_picked(), 0);
     assert!(unload.get_network().is_empty());
+    unload.set_wanted(Wanted::Both);
+    unload.set_delete_after(false);
     screen.press(Key::Return);
     screen.until("the end", |_| step(&screen) == UnloadStep::Done);
     assert_eq!(
@@ -699,12 +737,6 @@ fn own_a_camera_and_unload_with_the_keyboard() {
         "0 files downloaded. 4 files already here."
     );
 
-    // The log is closed until somebody wants to see it.
-    assert!(!unload.get_log_open());
-    screen.click(398.0, 82.0);
-    assert!(unload.get_log_open());
-    screen.press(Key::Escape);
-    assert!(!unload.get_log_open() && unload.get_open());
     screen.press(Key::Escape);
     assert!(!unload.get_open());
 
@@ -827,22 +859,25 @@ fn a_roll_with_only_dngs_opens_its_folder() {
     screen.until("the camera", |_| camera.get_cameras().row_count() == 1);
     camera.invoke_unload(0);
     let unload = screen.0.global::<Unload>();
-    assert!(unload.get_wanted() == Wanted::Both);
+    assert!(unload.get_wanted() == Wanted::Jpg && unload.get_delete_after());
     unload.invoke_choose(true);
     screen.settle();
-    // "Only DNG", below the two text fields.
-    screen.click(220.0, 438.0);
+    // "Only DNG", with the name and the password folded away.
+    screen.click(220.0, 350.0);
     assert!(unload.get_wanted() == Wanted::Raw);
     unload.invoke_start();
     screen.until("the end", |_| step(&screen) == UnloadStep::Done);
-    assert_eq!(unload.get_message(), "2 files downloaded.");
+    assert_eq!(
+        unload.get_message(),
+        "2 files downloaded. 4 files deleted from the camera."
+    );
     unload.invoke_go_to_lab();
     screen.until("the roll", |app| {
         app.global::<Library>().get_lab_count() == 1
     });
     screen.settle();
     // Where "Develop" would be.
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     let note = setup.folder.path().join("shown.txt");
     screen.until("the folder", |_| note.exists());
     assert!(!screen.0.global::<Developing>().get_running());
@@ -942,7 +977,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
     // The second mode, then the two switches.
     screen.click(200.0, 1016.0);
     screen.until("film mode", |_| saved() == (true, false, false));
-    screen.click(370.0, 1156.0);
+    screen.click(370.0, 1311.0);
     screen.until("notifications", |_| saved() == (true, true, false));
     let planned = || setup.notifier.planned.lock().unwrap().clone();
     screen.until("the reminder", |_| planned().is_some());
@@ -950,7 +985,7 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
         planned().unwrap()[0].text,
         "Your roll is ready. Develop it in the Lab."
     );
-    screen.click(370.0, 1248.0);
+    screen.click(370.0, 1403.0);
     screen.until("the date", |_| saved() == (true, true, true));
     let preferences = screen.0.global::<Preferences>();
     assert!(preferences.get_film_mode() && preferences.get_notify());
@@ -961,9 +996,25 @@ fn the_new_settings_are_off_until_somebody_wants_them() {
     screen.settle();
     let card = screen.0.global::<Library>().get_lab().row_data(0).unwrap();
     assert_eq!(card.cards.row_data(0).unwrap().hours_left, 24);
-    screen.click(343.0, 225.0);
+    screen.click(343.0, 353.0);
     screen.settle();
     assert!(!screen.0.global::<Developing>().get_running());
+
+    // Coffee for the lab, above the switches.
+    let library = screen.0.global::<Library>();
+    assert_eq!(library.get_waiting_count(), 1);
+    screen.resize(440, 1620);
+    screen.control("4");
+    screen.settle();
+    screen.click(200.0, 1206.0);
+    screen.until("the release", |_| library.get_waiting_count() == 0);
+    assert_eq!(
+        message(&screen),
+        "The coffee worked: 1 roll is ready in the Lab."
+    );
+    assert_eq!(library.get_lab_count(), 1);
+    assert_eq!(setup.roll(&id).ready_at, None);
+    assert_eq!(planned(), Some(Vec::new()));
 
     // Everything is as it was left after a new start.
     drop(screen);
@@ -1194,7 +1245,7 @@ fn everything_fits_into_a_phone() {
     screen.control(LAB);
     screen.settle();
     // Develop is in the right corner of the card, and Export takes its place.
-    screen.click(300.0, 225.0);
+    screen.click(300.0, 353.0);
     screen.until("the gallery", |app| app.get_current_section() == 2);
     assert!(setup.roll(&id).developed);
     screen.until("the end of the animation", |app| {
@@ -1202,8 +1253,11 @@ fn everything_fits_into_a_phone() {
     });
     screen.settle();
     let side = screen.0.global::<Library>().get_preview_size();
-    assert!(4.0 * side + 3.0 * 8.0 <= 320.0 - 2.0 * 16.0, "{side}");
-    screen.click(290.0, 127.0 + 92.0 + side + 22.0);
+    assert!(
+        3.0 * (side + 10.0) + 2.0 * 8.0 <= 320.0 - 2.0 * 16.0,
+        "{side}"
+    );
+    screen.click(290.0, 127.0 + 124.0 + side);
     assert!(dialog(&screen) == DialogKind::ExportRoll);
 }
 
@@ -1296,8 +1350,8 @@ fn make_a_filter_from_the_lab() {
     let editor = screen.0.global::<Editor>();
     screen.control(LAB);
     screen.settle();
-    // The button beside the title.
-    screen.click(360.0, 83.0);
+    // The box below the title.
+    screen.click(300.0, 180.0);
     assert!(editor.get_open() && editor.get_choosing());
     screen.until("the photos", |_| !editor.get_photos_loading());
     // The roll with its two rows, and the photo that comes with the app.
@@ -1306,7 +1360,7 @@ fn make_a_filter_from_the_lab() {
     screen.press(Key::Escape);
     assert!(!editor.get_open());
 
-    screen.click(360.0, 83.0);
+    screen.click(300.0, 180.0);
     screen.until("the photos", |_| !editor.get_photos_loading());
     screen.settle();
     screen.click(80.0, 220.0);

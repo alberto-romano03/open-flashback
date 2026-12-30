@@ -25,7 +25,8 @@ export struct RollCard {
     name: string,
     // Shown when there is no name.
     default-title: string,
-    // Empty if unknown.
+    // The one it was developed with, or else the one in the camera. Empty if
+    // unknown.
     film: string,
     date: Date,
     photos: int,
@@ -34,8 +35,6 @@ export struct RollCard {
     // Hours until it can be developed, or 0.
     hours-left: int,
     previews: [Tile],
-    // Photos that are not among the previews.
-    more: int,
 }
 
 // Lists scroll by rows. The last row is only empty space.
@@ -115,12 +114,15 @@ export global Camera {
     in property <CameraSearch> search: CameraSearch.looking;
     in property <string> problem;
     in property <string> advice;
+    // The user has to allow Bluetooth in the settings of the phone.
+    in property <bool> not-allowed;
     in property <[CameraCard]> cameras;
     // The camera whose details are shown.
     in-out property <int> chosen;
     // Somebody can see the list of cameras.
     callback look(looking: bool);
     callback retry();
+    callback open-settings();
     callback unload(index: int);
     callback self-timer(index: int);
 }
@@ -177,8 +179,6 @@ export global Unload {
     in property <int> files-done;
     in property <int> files-total;
     in property <string> current-file;
-    in property <[string]> log;
-    in-out property <bool> log-open;
     // The animation. Every call of `draw` makes the next picture.
     in property <image> picture;
     callback draw(width: length, height: length);
@@ -225,6 +225,8 @@ export global Library {
     in property <[CardRow]> gallery;
     in property <int> lab-count;
     in property <int> gallery-count;
+    // Rolls in the Lab that cannot be developed yet.
+    in property <int> waiting-count;
     in property <int> columns: 1;
     // Side of the small pictures on a card.
     in property <length> preview-size: 80px;
@@ -234,7 +236,11 @@ export global Library {
     callback rename(id: string, name: string);
     callback delete(id: string);
     callback develop(id: string);
+    // Ends the wait of all rolls.
+    callback release();
     callback export(id: string, with-originals: bool);
+    // Only on phones.
+    callback save-to-gallery(id: string);
     callback show-folder(id: string);
 
     // Where the lists were left.
@@ -258,9 +264,6 @@ export global Developing {
     in property <bool> running;
     // The roll is ready, and the animation comes to its end.
     in-out property <bool> ending;
-    // The animation. Every call of `draw` makes the next picture.
-    in property <image> picture;
-    callback draw(width: length, height: length, round: length);
     in property <bool> cancelling;
     in property <int> done;
     in property <int> total;
@@ -269,6 +272,8 @@ export global Developing {
 
 export global Exporting {
     in property <bool> running;
+    // To the gallery of the phone, not to a folder.
+    in property <bool> to-gallery;
     in property <bool> cancelling;
     in property <int> done;
     in property <int> total;
@@ -289,6 +294,8 @@ export global Roll {
     callback resized(width: length);
     callback show-photo(index: int);
     callback choose-film();
+    // Only on phones.
+    callback save-to-gallery();
 
     // Choosing photos for other apps.
     in property <bool> sharing;
@@ -410,10 +417,14 @@ export global Viewer {
     in property <string> title;
     // Which photo of how many.
     in property <string> details;
+    in property <int> index;
     in property <bool> has-previous;
     in property <bool> has-next;
     in property <TileState> state;
     in property <image> picture;
+    // The photos beside it. Empty until they are ready.
+    in property <image> previous;
+    in property <image> next;
     // Changes with every photo, so that zooming starts again.
     in property <int> photo-number;
 

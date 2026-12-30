@@ -7,8 +7,7 @@ use std::f32::consts::PI;
 
 use slint::Color;
 use tiny_skia::{
-    FillRule, GradientStop, LineCap, LineJoin, Paint, Path, PathBuilder, PixmapMut, RadialGradient,
-    SpreadMode, Stroke, Transform,
+    FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, PixmapMut, Stroke, Transform,
 };
 
 pub(crate) type Point = (f32, f32);
@@ -32,49 +31,6 @@ impl Painter<'_> {
     pub(crate) fn fill(&mut self, path: Option<Path>, colour: Color, opacity: f32) {
         if let Some(path) = path {
             let paint = Self::paint(colour, opacity);
-            self.canvas
-                .fill_path(&path, &paint, FillRule::Winding, self.place, None);
-        }
-    }
-
-    /// Light that gets weaker with the distance from `centre`.
-    pub(crate) fn glow(
-        &mut self,
-        path: Option<Path>,
-        centre: Point,
-        radius: f32,
-        colour: Color,
-        opacity: f32,
-    ) {
-        let stop = |at: f32, part: f32| {
-            let alpha = (opacity * part).clamp(0.0, 1.0) * 255.0;
-            let (red, green, blue) = (colour.red(), colour.green(), colour.blue());
-            GradientStop::new(
-                at,
-                tiny_skia::Color::from_rgba8(red, green, blue, alpha as u8),
-            )
-        };
-        let centre = tiny_skia::Point::from_xy(centre.0, centre.1);
-        let shader = RadialGradient::new(
-            centre,
-            0.0,
-            centre,
-            radius,
-            vec![
-                stop(0.0, 1.0),
-                stop(0.3, 0.5),
-                stop(0.65, 0.15),
-                stop(1.0, 0.0),
-            ],
-            SpreadMode::Pad,
-            Transform::identity(),
-        );
-        if let (Some(path), Some(shader)) = (path, shader) {
-            let paint = Paint {
-                shader,
-                anti_alias: true,
-                ..Paint::default()
-            };
             self.canvas
                 .fill_path(&path, &paint, FillRule::Winding, self.place, None);
         }
@@ -159,17 +115,6 @@ pub(crate) fn frame(x: f32, y: f32, width: f32, height: f32, radius: f32) -> Vec
 
 pub(crate) fn mix(from: f32, to: f32, part: f32) -> f32 {
     from + (to - from) * part
-}
-
-/// From one colour to another; opaque.
-pub(crate) fn mixed(from: Color, to: Color, part: f32) -> Color {
-    let part = part.clamp(0.0, 1.0);
-    let channel = |from: u8, to: u8| mix(from.into(), to.into(), part).round() as u8;
-    Color::from_rgb_u8(
-        channel(from.red(), to.red()),
-        channel(from.green(), to.green()),
-        channel(from.blue(), to.blue()),
-    )
 }
 
 /// Starts and ends slowly.

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2026-12-29 12:30+0000\n"
+"POT-Creation-Date: 2026-12-30 13:03+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -12,7 +12,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: ui/screens/camera.slint:78 ui/screens/dialogs.slint:503
+#: ui/screens/camera.slint:78 ui/screens/dialogs.slint:496
 msgid "Camera details"
 msgstr ""
 
@@ -22,16 +22,16 @@ msgid_plural "{n} shots left"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/camera.slint:101 ui/texts.slint:178
+#: ui/screens/camera.slint:101 ui/texts.slint:176
 msgid "Armed"
 msgstr ""
 
-#: ui/screens/camera.slint:101 ui/texts.slint:178
+#: ui/screens/camera.slint:101 ui/texts.slint:176
 msgid "Fired"
 msgstr ""
 
-#: ui/screens/camera.slint:111 ui/screens/unload.slint:511
-#: ui/screens/camera.slint:111 ui/screens/unload.slint:511
+#: ui/screens/camera.slint:111 ui/screens/unload.slint:553
+#: ui/screens/camera.slint:111 ui/screens/unload.slint:553
 msgid "Transfer photos"
 msgstr ""
 
@@ -44,420 +44,465 @@ msgstr ""
 msgid "Camera"
 msgstr ""
 
-#: ui/screens/camera.slint:149 ui/screens/library.slint:32
-#: ui/screens/camera.slint:149 ui/screens/library.slint:32
+#: ui/screens/camera.slint:150 ui/screens/library.slint:32
+#: ui/screens/camera.slint:150 ui/screens/library.slint:32
 msgid "Try again"
 msgstr ""
 
-#: ui/screens/camera.slint:180 ui/screens/self_timer.slint:110
+#: ui/screens/camera.slint:158
+msgid "Open settings"
+msgstr ""
+
+#: ui/screens/camera.slint:189 ui/screens/self_timer.slint:110
 msgid "Looking for your camera…"
 msgstr ""
 
-#: ui/screens/camera.slint:181
+#: ui/screens/camera.slint:190
 msgid ""
 "Switch the camera on and wind the shutter. Then it can be found over "
 "Bluetooth."
 msgstr ""
 
-#: ui/screens/camera.slint:188
+#: ui/screens/camera.slint:197
 msgid "{n} camera nearby"
 msgid_plural "{n} cameras nearby"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/dialogs.slint:58 ui/screens/dialogs.slint:165
-#: ui/screens/dialogs.slint:58 ui/screens/dialogs.slint:165 ui/screens/roll.slint:94
-#: ui/screens/dialogs.slint:58 ui/screens/dialogs.slint:165 ui/screens/roll.slint:94 ui/screens/unload.slint:426
+#: ui/screens/dialogs.slint:61 ui/screens/dialogs.slint:168
+#: ui/screens/dialogs.slint:61 ui/screens/dialogs.slint:168 ui/screens/roll.slint:94
+#: ui/screens/dialogs.slint:61 ui/screens/dialogs.slint:168 ui/screens/roll.slint:94 ui/screens/unload.slint:505
 msgid "Cancel"
 msgstr ""
 
-#: ui/screens/dialogs.slint:79
+#: ui/screens/dialogs.slint:82
 msgid "Delete roll?"
 msgstr ""
 
-#: ui/screens/dialogs.slint:85
+#: ui/screens/dialogs.slint:88
+msgid ""
+"{} and all its photos ({}) will be deleted after 30 days. Until then they "
+"are in the folder Deleted."
+msgstr ""
+
+#: ui/screens/dialogs.slint:88
 msgid "{} and all its photos ({}) will be moved to the Recycle Bin."
 msgstr ""
 
-#: ui/screens/dialogs.slint:92 ui/widgets/roll_cards.slint:60
+#: ui/screens/dialogs.slint:95 ui/widgets/roll_cards.slint:77
+#: ui/screens/dialogs.slint:95 ui/widgets/roll_cards.slint:77
 msgid "Delete"
 msgstr ""
 
-#: ui/screens/dialogs.slint:110
+#: ui/screens/dialogs.slint:113
 msgid "Rename roll"
 msgstr ""
 
-#: ui/screens/dialogs.slint:118
+#: ui/screens/dialogs.slint:121
 msgid "Roll name"
 msgstr ""
 
-#: ui/screens/dialogs.slint:127 ui/screens/dialogs.slint:432
-#: ui/screens/dialogs.slint:127 ui/screens/dialogs.slint:432 ui/screens/editor.slint:522
+#: ui/screens/dialogs.slint:130 ui/screens/dialogs.slint:425
+#: ui/screens/dialogs.slint:130 ui/screens/dialogs.slint:425 ui/screens/editor.slint:531
 msgid "Save"
 msgstr ""
 
-#: ui/screens/dialogs.slint:146 ui/screens/dialogs.slint:258
-#: ui/screens/dialogs.slint:146 ui/screens/dialogs.slint:258
+#: ui/screens/dialogs.slint:149 ui/screens/dialogs.slint:249
+#: ui/screens/dialogs.slint:149 ui/screens/dialogs.slint:249
 msgid "Cancelling…"
 msgstr ""
 
-#: ui/screens/dialogs.slint:258
+#: ui/screens/dialogs.slint:249
 msgid "Your roll is ready"
 msgstr ""
 
-#: ui/screens/dialogs.slint:258
+#: ui/screens/dialogs.slint:249
 msgid "Developing…"
 msgstr ""
 
-#: ui/screens/dialogs.slint:267
+#: ui/screens/dialogs.slint:258
 msgid "{0}/{n} frame"
 msgid_plural "{0}/{n} frames"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/dialogs.slint:294
+#: ui/screens/dialogs.slint:285
 msgid "Packing the zip file…"
 msgstr ""
 
-#: ui/screens/dialogs.slint:294
+#: ui/screens/dialogs.slint:285
+msgid "Saving to the gallery…"
+msgstr ""
+
+#: ui/screens/dialogs.slint:285
 msgid "Exporting…"
 msgstr ""
 
-#: ui/screens/dialogs.slint:295 ui/screens/unload.slint:413
+#: ui/screens/dialogs.slint:286 ui/screens/unload.slint:492
 msgid "{0}/{n} file"
 msgid_plural "{0}/{n} files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/dialogs.slint:305
+#: ui/screens/dialogs.slint:296
 msgid "Export roll"
 msgstr ""
 
-#: ui/screens/dialogs.slint:311
+#: ui/screens/dialogs.slint:302
 msgid "The developed photos ({}) will be copied to a folder you choose."
 msgstr ""
 
-#: ui/screens/dialogs.slint:318
-msgid "Also export the originals (.zip)"
+#: ui/screens/dialogs.slint:311
+msgid "Also export the negatives (.zip)"
 msgstr ""
 
-#: ui/screens/dialogs.slint:319
-msgid "The camera's own JPEGs, before the film look."
+#: ui/screens/dialogs.slint:312
+msgid "Your photos without the filter applied."
 msgstr ""
 
-#: ui/screens/dialogs.slint:324 ui/screens/settings.slint:195
+#: ui/screens/dialogs.slint:317 ui/screens/settings.slint:196
 msgid "Choose folder"
 msgstr ""
 
-#: ui/screens/dialogs.slint:344
+#: ui/screens/dialogs.slint:337
 msgid "Oops!"
 msgstr ""
 
-#: ui/screens/dialogs.slint:350
+#: ui/screens/dialogs.slint:343
+msgid "The camera has another owner, so it doesn't take photos for this phone."
+msgstr ""
+
+#: ui/screens/dialogs.slint:343
 msgid "The camera has another owner, so it doesn't take photos for this PC."
 msgstr ""
 
-#: ui/screens/dialogs.slint:350
+#: ui/screens/dialogs.slint:343
+msgid ""
+"The camera has another owner, so it keeps these photos private and doesn't "
+"give them to this phone."
+msgstr ""
+
+#: ui/screens/dialogs.slint:343
 msgid ""
 "The camera has another owner, so it keeps these photos private and doesn't "
 "give them to this PC."
 msgstr ""
 
-#: ui/screens/dialogs.slint:354
+#: ui/screens/dialogs.slint:347
 msgid ""
 "To make OpenFlashback the owner, briefly press the reset button on the "
 "camera and start the countdown again."
 msgstr ""
 
-#: ui/screens/dialogs.slint:354
+#: ui/screens/dialogs.slint:347
 msgid ""
 "To make OpenFlashback the owner, briefly press the reset button on the "
 "camera and repeat the transfer."
 msgstr ""
 
-#: ui/screens/dialogs.slint:358
+#: ui/screens/dialogs.slint:351
 msgid ""
 "Warning: do not hold the reset button down. A long press also erases the "
 "photos on the camera. After a short press they are still there, and this app "
 "can download them."
 msgstr ""
 
-#: ui/screens/dialogs.slint:364
-msgid "I've reset it — retry"
+#: ui/screens/dialogs.slint:357
+msgid "I've reset it, try again"
 msgstr ""
 
-#: ui/screens/dialogs.slint:391
+#: ui/screens/dialogs.slint:384
 msgid "Use a camera with several PCs"
 msgstr ""
 
-#: ui/screens/dialogs.slint:399
+#: ui/screens/dialogs.slint:392
+msgid ""
+"Copy this key into OpenFlashback on the other device, or enter the key of "
+"the other device here. Then both can use the same camera."
+msgstr ""
+
+#: ui/screens/dialogs.slint:392
 msgid ""
 "Copy this key into OpenFlashback on the other PC, or enter the key of the "
 "other PC here. Then both can use the same camera."
 msgstr ""
 
-#: ui/screens/dialogs.slint:403
+#: ui/screens/dialogs.slint:396
 msgid "Camera key"
 msgstr ""
 
-#: ui/screens/dialogs.slint:411
+#: ui/screens/dialogs.slint:404
 msgid "This is not a key. A key has 32 digits and letters from a to f."
 msgstr ""
 
-#: ui/screens/dialogs.slint:411
+#: ui/screens/dialogs.slint:404
 msgid ""
 "Show it to nobody else: whoever has it can get the photos from your camera."
 msgstr ""
 
-#: ui/screens/dialogs.slint:421
+#: ui/screens/dialogs.slint:414
 msgid "Copy"
 msgstr ""
 
-#: ui/screens/dialogs.slint:443
+#: ui/screens/dialogs.slint:436
 msgid "Make a new key?"
 msgstr ""
 
-#: ui/screens/dialogs.slint:449
+#: ui/screens/dialogs.slint:442
 msgid ""
 "A camera that knows the current key will refuse this app until you press its "
 "reset button briefly. Do not hold the button down: a long press also erases "
 "the photos."
 msgstr ""
 
-#: ui/screens/dialogs.slint:453
+#: ui/screens/dialogs.slint:446
 msgid "Make new key"
 msgstr ""
 
-#: ui/screens/dialogs.slint:467 ui/screens/settings.slint:118
+#: ui/screens/dialogs.slint:460 ui/screens/settings.slint:119
 msgid "About OpenFlashback"
 msgstr ""
 
-#: ui/screens/dialogs.slint:473
+#: ui/screens/dialogs.slint:466
+msgid ""
+"Version {}. A free, unofficial app for Flashback cameras. It is not made or "
+"supported by Flashback. Your photos stay on this phone, and no usage data is "
+"sent."
+msgstr ""
+
+#: ui/screens/dialogs.slint:466
 msgid ""
 "Version {}. A free, unofficial app for Flashback cameras. It is not made or "
 "supported by Flashback. Your photos stay on this PC, and no usage data is "
 "sent."
 msgstr ""
 
-#: ui/screens/dialogs.slint:492 ui/screens/dialogs.slint:548
-#: ui/screens/dialogs.slint:492 ui/screens/dialogs.slint:548
+#: ui/screens/dialogs.slint:485 ui/screens/dialogs.slint:539
+#: ui/screens/dialogs.slint:485 ui/screens/dialogs.slint:539
 msgid "Close"
 msgstr ""
 
-#: ui/screens/dialogs.slint:561 ui/screens/picker.slint:204
+#: ui/screens/dialogs.slint:552 ui/screens/picker.slint:206
 msgid "Edit filter"
 msgstr ""
 
-#: ui/screens/dialogs.slint:561
+#: ui/screens/dialogs.slint:552
 msgid "Save filter"
 msgstr ""
 
-#: ui/screens/dialogs.slint:561 ui/screens/picker.slint:88
-#: ui/screens/dialogs.slint:561 ui/screens/picker.slint:88 ui/screens/settings.slint:317
+#: ui/screens/dialogs.slint:552 ui/screens/picker.slint:88
+#: ui/screens/dialogs.slint:552 ui/screens/picker.slint:88 ui/screens/settings.slint:356
 msgid "Add new filter"
 msgstr ""
 
-#: ui/screens/dialogs.slint:657
+#: ui/screens/dialogs.slint:646
 msgid "Give it a name"
 msgstr ""
 
-#: ui/screens/dialogs.slint:657
+#: ui/screens/dialogs.slint:646
 msgid ""
 "A filter is a PNG picture of 512 × 512 pixels. The app copies it to your "
 "filter folder."
 msgstr ""
 
-#: ui/screens/dialogs.slint:666
+#: ui/screens/dialogs.slint:655
 msgid "This is what it does to a photo."
 msgstr ""
 
-#: ui/screens/dialogs.slint:678
+#: ui/screens/dialogs.slint:667
 msgid "Choose file"
 msgstr ""
 
-#: ui/screens/dialogs.slint:692
+#: ui/screens/dialogs.slint:681
 msgid "Filter name"
 msgstr ""
 
-#: ui/screens/dialogs.slint:693
+#: ui/screens/dialogs.slint:682
 msgid "As the file is called"
 msgstr ""
 
-#: ui/screens/dialogs.slint:702
+#: ui/screens/dialogs.slint:691
 msgid "Description"
 msgstr ""
 
-#: ui/screens/dialogs.slint:703
+#: ui/screens/dialogs.slint:692
 msgid "For example: warm evenings, soft shadows"
 msgstr ""
 
-#: ui/screens/dialogs.slint:712
+#: ui/screens/dialogs.slint:701
 msgid "Author"
 msgstr ""
 
-#: ui/screens/dialogs.slint:713
+#: ui/screens/dialogs.slint:702
 msgid "Who made it"
 msgstr ""
 
-#: ui/screens/dialogs.slint:726 ui/screens/editor.slint:356
+#: ui/screens/dialogs.slint:715 ui/screens/editor.slint:368
 msgid "Strength"
 msgstr ""
 
-#: ui/screens/dialogs.slint:738 ui/screens/editor.slint:303
+#: ui/screens/dialogs.slint:727 ui/screens/editor.slint:331
 msgid "Black and white"
 msgstr ""
 
-#: ui/screens/dialogs.slint:739 ui/screens/editor.slint:304
+#: ui/screens/dialogs.slint:728 ui/screens/editor.slint:332
 msgid "Takes all colour out of the photos."
 msgstr ""
 
-#: ui/screens/dialogs.slint:774
+#: ui/screens/dialogs.slint:765
 msgid "Remove filter?"
 msgstr ""
 
-#: ui/screens/dialogs.slint:780
+#: ui/screens/dialogs.slint:771
+msgid ""
+"{} will be deleted after 30 days. Until then it is in the folder Deleted. "
+"Photos that you developed with it stay as they are."
+msgstr ""
+
+#: ui/screens/dialogs.slint:771
 msgid ""
 "{} will be moved to the Recycle Bin. Photos that you developed with it stay "
 "as they are."
 msgstr ""
 
-#: ui/screens/dialogs.slint:784
+#: ui/screens/dialogs.slint:775
 msgid "Remove"
 msgstr ""
 
-#: ui/screens/dialogs.slint:798
+#: ui/screens/dialogs.slint:789
 msgid "Leave without saving?"
 msgstr ""
 
-#: ui/screens/dialogs.slint:804
+#: ui/screens/dialogs.slint:795
 msgid "What you changed on this filter will be lost."
 msgstr ""
 
-#: ui/screens/dialogs.slint:808
+#: ui/screens/dialogs.slint:799
 msgid "Discard"
 msgstr ""
 
-#: ui/screens/editor.slint:166
+#: ui/screens/editor.slint:194
 msgid "The photo without the filter"
 msgstr ""
 
-#: ui/screens/editor.slint:166
+#: ui/screens/editor.slint:194
 msgid "The photo with the filter"
 msgstr ""
 
-#: ui/screens/editor.slint:179 ui/screens/viewer.slint:184
+#: ui/screens/editor.slint:207 ui/screens/viewer.slint:289
 msgid "This photo cannot be read."
 msgstr ""
 
-#: ui/screens/editor.slint:192
+#: ui/screens/editor.slint:220
 msgid "Change photo"
 msgstr ""
 
-#: ui/screens/editor.slint:202
+#: ui/screens/editor.slint:230
 msgid "Original"
 msgstr ""
 
-#: ui/screens/editor.slint:244
+#: ui/screens/editor.slint:272
 msgid "START FROM"
 msgstr ""
 
-#: ui/screens/editor.slint:254
+#: ui/screens/editor.slint:282
 msgid "The film to start from"
 msgstr ""
 
-#: ui/screens/editor.slint:268
+#: ui/screens/editor.slint:296
 msgid "LIGHT"
 msgstr ""
 
-#: ui/screens/editor.slint:272
+#: ui/screens/editor.slint:300
 msgid "Exposure"
 msgstr ""
 
-#: ui/screens/editor.slint:273
+#: ui/screens/editor.slint:301
 msgid "Contrast"
 msgstr ""
 
-#: ui/screens/editor.slint:274
+#: ui/screens/editor.slint:302
 msgid "Highlights"
 msgstr ""
 
-#: ui/screens/editor.slint:275
+#: ui/screens/editor.slint:303
 msgid "Shadows"
 msgstr ""
 
-#: ui/screens/editor.slint:276
+#: ui/screens/editor.slint:304
 msgid "Black point"
 msgstr ""
 
-#: ui/screens/editor.slint:287
+#: ui/screens/editor.slint:315
 msgid "COLOUR"
 msgstr ""
 
-#: ui/screens/editor.slint:291
+#: ui/screens/editor.slint:319
 msgid "Saturation"
 msgstr ""
 
-#: ui/screens/editor.slint:292
+#: ui/screens/editor.slint:320
 msgid "Temperature"
 msgstr ""
 
-#: ui/screens/editor.slint:293
+#: ui/screens/editor.slint:321
 msgid "Tint"
 msgstr ""
 
-#: ui/screens/editor.slint:319
+#: ui/screens/editor.slint:347
 msgid "LENS"
 msgstr ""
 
-#: ui/screens/editor.slint:325
+#: ui/screens/editor.slint:350
 msgid "Bloom"
 msgstr ""
 
-#: ui/screens/editor.slint:325
+#: ui/screens/editor.slint:350
 msgid "Fringes"
 msgstr ""
 
-#: ui/screens/editor.slint:325
+#: ui/screens/editor.slint:350
 msgid "Vignette"
 msgstr ""
 
-#: ui/screens/editor.slint:336
+#: ui/screens/editor.slint:356
 msgid "FILM"
 msgstr ""
 
-#: ui/screens/editor.slint:342
+#: ui/screens/editor.slint:359
 msgid "Halation"
 msgstr ""
 
-#: ui/screens/editor.slint:342
+#: ui/screens/editor.slint:359
 msgid "Grain"
 msgstr ""
 
-#: ui/screens/editor.slint:353
+#: ui/screens/editor.slint:365
 msgid "WHOLE FILTER"
 msgstr ""
 
-#: ui/screens/editor.slint:373
+#: ui/screens/editor.slint:382
 msgid "Reset all"
 msgstr ""
 
-#: ui/screens/editor.slint:396 ui/screens/editor.slint:404
+#: ui/screens/editor.slint:405 ui/screens/editor.slint:413
 msgid "Choose a photo"
 msgstr ""
 
-#: ui/screens/editor.slint:459 ui/texts.slint:120
+#: ui/screens/editor.slint:468 ui/texts.slint:125
 msgid "Sample photo"
 msgstr ""
 
-#: ui/screens/editor.slint:459 ui/screens/roll.slint:294
+#: ui/screens/editor.slint:468 ui/screens/roll.slint:310
 msgid "Photo {}"
 msgstr ""
 
-#: ui/screens/editor.slint:513 ui/widgets/roll_cards.slint:226
+#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:245
+#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:245
 msgid "Export"
 msgstr ""
 
-#: ui/screens/editor.slint:514
+#: ui/screens/editor.slint:523
 msgid "Export as a PNG file"
 msgstr ""
 
@@ -469,33 +514,37 @@ msgstr ""
 msgid "Go to Camera"
 msgstr ""
 
-#: ui/screens/library.slint:106 ui/widgets/nav_bar.slint:130
-msgid "Lab"
-msgstr ""
-
-#: ui/screens/library.slint:107 ui/screens/viewer.slint:211
+#: ui/screens/library.slint:108
 msgid "Create filter"
 msgstr ""
 
-#: ui/screens/library.slint:121
+#: ui/screens/library.slint:195
+msgid "Brew your own film colours."
+msgstr ""
+
+#: ui/screens/library.slint:215 ui/widgets/nav_bar.slint:130
+msgid "Lab"
+msgstr ""
+
+#: ui/screens/library.slint:233
 msgid "Nothing to develop"
 msgstr ""
 
-#: ui/screens/library.slint:122
+#: ui/screens/library.slint:234
 msgid ""
 "Transfer photos from your camera. The new roll waits here until you develop "
 "it."
 msgstr ""
 
-#: ui/screens/library.slint:133 ui/widgets/nav_bar.slint:131
+#: ui/screens/library.slint:247 ui/widgets/nav_bar.slint:131
 msgid "Gallery"
 msgstr ""
 
-#: ui/screens/library.slint:144
+#: ui/screens/library.slint:258
 msgid "Nothing here yet"
 msgstr ""
 
-#: ui/screens/library.slint:145
+#: ui/screens/library.slint:259
 msgid "Rolls that you develop in the Lab are kept here."
 msgstr ""
 
@@ -515,43 +564,43 @@ msgstr ""
 msgid "Add"
 msgstr ""
 
-#: ui/screens/picker.slint:167
+#: ui/screens/picker.slint:169
 msgid "Comes with the app"
 msgstr ""
 
-#: ui/screens/picker.slint:167
+#: ui/screens/picker.slint:169
 msgid "Not a filter"
 msgstr ""
 
-#: ui/screens/picker.slint:167
+#: ui/screens/picker.slint:169
 msgid "By {}"
 msgstr ""
 
-#: ui/screens/picker.slint:167
+#: ui/screens/picker.slint:169
 msgid "Your filter"
 msgstr ""
 
-#: ui/screens/picker.slint:167
+#: ui/screens/picker.slint:169
 msgid "Filter missing"
 msgstr ""
 
-#: ui/screens/picker.slint:216
+#: ui/screens/picker.slint:218
 msgid "Remove filter"
 msgstr ""
 
-#: ui/screens/picker.slint:238
+#: ui/screens/picker.slint:240
 msgid "Previous film"
 msgstr ""
 
-#: ui/screens/picker.slint:250
+#: ui/screens/picker.slint:252
 msgid "Next film"
 msgstr ""
 
-#: ui/screens/picker.slint:270
+#: ui/screens/picker.slint:272
 msgid "Your choice"
 msgstr ""
 
-#: ui/screens/picker.slint:288
+#: ui/screens/picker.slint:290
 msgid "Use this film"
 msgstr ""
 
@@ -591,23 +640,27 @@ msgid_plural "{0} of {n} photos selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/roll.slint:203
+#: ui/screens/roll.slint:204 ui/widgets/roll_cards.slint:257
+msgid "Save to gallery"
+msgstr ""
+
+#: ui/screens/roll.slint:214
 msgid "Select none"
 msgstr ""
 
-#: ui/screens/roll.slint:203
+#: ui/screens/roll.slint:214
 msgid "Select all"
 msgstr ""
 
-#: ui/screens/roll.slint:215
+#: ui/screens/roll.slint:226
 msgid "No photos"
 msgstr ""
 
-#: ui/screens/roll.slint:216
+#: ui/screens/roll.slint:227
 msgid "This roll is empty."
 msgstr ""
 
-#: ui/screens/roll.slint:230
+#: ui/screens/roll.slint:243
 msgid "Photos"
 msgstr ""
 
@@ -660,6 +713,10 @@ msgid "The roll in the camera is full."
 msgstr ""
 
 #: ui/screens/self_timer.slint:122
+msgid "Keep it near this phone and switched on."
+msgstr ""
+
+#: ui/screens/self_timer.slint:122
 msgid "Keep it near this PC and switched on."
 msgstr ""
 
@@ -671,304 +728,377 @@ msgstr ""
 msgid "Start"
 msgstr ""
 
-#: ui/screens/settings.slint:130
+#: ui/screens/settings.slint:131
 msgid "OpenFlashback {} · Made with Slint"
 msgstr ""
 
-#: ui/screens/settings.slint:183
+#: ui/screens/settings.slint:184
 msgid "Open"
 msgstr ""
 
-#: ui/screens/settings.slint:229 ui/widgets/nav_bar.slint:132
+#: ui/screens/settings.slint:238
+msgid "Can't wait?"
+msgstr ""
+
+#: ui/screens/settings.slint:246
+msgid ""
+"{n} roll is still hanging up to dry. Bring the person in the lab a coffee, "
+"and it is ready right now."
+msgid_plural ""
+"{n} rolls are still hanging up to dry. Bring the person in the lab a coffee, "
+"and they are ready right now."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/screens/settings.slint:246
+msgid ""
+"No roll is waiting right now. When one is, a coffee for the person in the "
+"lab gets it out early."
+msgstr ""
+
+#: ui/screens/settings.slint:254
+msgid "Bribe the lab with coffee"
+msgstr ""
+
+#: ui/screens/settings.slint:268 ui/widgets/nav_bar.slint:132
 msgid "Settings"
 msgstr ""
 
-#: ui/screens/settings.slint:244
+#: ui/screens/settings.slint:283
 msgid "YOUR CAMERA"
 msgstr ""
 
-#: ui/screens/settings.slint:254
+#: ui/screens/settings.slint:293
 msgid "No account needed"
 msgstr ""
 
-#: ui/screens/settings.slint:254
+#: ui/screens/settings.slint:293
 msgid "No key"
 msgstr ""
 
-#: ui/screens/settings.slint:258
+#: ui/screens/settings.slint:297
+msgid "Key on this phone"
+msgstr ""
+
+#: ui/screens/settings.slint:297
 msgid "Key on this PC"
 msgstr ""
 
-#: ui/screens/settings.slint:264
+#: ui/screens/settings.slint:303
+msgid ""
+"This app has its own key for your camera. The camera remembers it and gives "
+"its photos to nobody else. The key is encrypted on this phone."
+msgstr ""
+
+#: ui/screens/settings.slint:303
 msgid ""
 "This app has its own key for your camera. The camera remembers it and gives "
 "its photos to nobody else. Windows encrypts the key for your user."
 msgstr ""
 
-#: ui/screens/settings.slint:264
+#: ui/screens/settings.slint:303
 msgid ""
 "Without a key a camera gives this app no photos. The old one cannot be used, "
 "so make a new one."
 msgstr ""
 
-#: ui/screens/settings.slint:270
+#: ui/screens/settings.slint:309
 msgid "New key"
 msgstr ""
 
-#: ui/screens/settings.slint:282
+#: ui/screens/settings.slint:321
 msgid "Share key"
 msgstr ""
 
-#: ui/screens/settings.slint:292
+#: ui/screens/settings.slint:331
 msgid "PHOTO FOLDER"
 msgstr ""
 
-#: ui/screens/settings.slint:294
+#: ui/screens/settings.slint:333
 msgid ""
 "New photos are saved here. Rolls in other folders stay there and stay in the "
 "app."
 msgstr ""
 
-#: ui/screens/settings.slint:304
+#: ui/screens/settings.slint:343
 msgid "FILTER FOLDER"
 msgstr ""
 
-#: ui/screens/settings.slint:306
+#: ui/screens/settings.slint:345
+msgid ""
+"The filters that you add are kept here. Android hides files from the app "
+"that other apps put there, so use the button below."
+msgstr ""
+
+#: ui/screens/settings.slint:345
 msgid ""
 "Every filter in this folder is a film you can choose. You can add them while "
 "the app is open."
 msgstr ""
 
-#: ui/screens/settings.slint:328
+#: ui/screens/settings.slint:367
 msgid "DEVELOPING"
 msgstr ""
 
-#: ui/screens/settings.slint:333
+#: ui/screens/settings.slint:372
 msgid "When to develop"
 msgstr ""
 
-#: ui/screens/settings.slint:337
+#: ui/screens/settings.slint:376
 msgid "Right away"
 msgstr ""
 
-#: ui/screens/settings.slint:338
+#: ui/screens/settings.slint:377
 msgid "A new roll can be developed as soon as it is in the Lab."
 msgstr ""
 
-#: ui/screens/settings.slint:348
+#: ui/screens/settings.slint:387
 msgid "After a day"
 msgstr ""
 
-#: ui/screens/settings.slint:349
+#: ui/screens/settings.slint:388
 msgid ""
 "As if you had brought it to a photo shop: a new roll has to wait 24 hours."
 msgstr ""
 
-#: ui/screens/settings.slint:359
+#: ui/screens/settings.slint:398
 msgid "Only for photos that you transfer from now on."
 msgstr ""
 
-#: ui/screens/settings.slint:368
+#: ui/screens/settings.slint:410
 msgid "Tell me when a roll is ready"
 msgstr ""
 
-#: ui/screens/settings.slint:369
+#: ui/screens/settings.slint:411
+msgid ""
+"Your phone shows a notification after the 24 hours, even if the app is "
+"closed."
+msgstr ""
+
+#: ui/screens/settings.slint:411
 msgid ""
 "Windows shows a notification after the 24 hours, even if the app is closed."
 msgstr ""
 
-#: ui/screens/settings.slint:380
+#: ui/screens/settings.slint:422
 msgid "Print the date on photos"
 msgstr ""
 
-#: ui/screens/settings.slint:381
+#: ui/screens/settings.slint:423
 msgid "Year and month in the corner, like '26 08."
 msgstr ""
 
-#: ui/screens/settings.slint:391
+#: ui/screens/settings.slint:433
 msgid "COLOURS"
 msgstr ""
 
-#: ui/screens/settings.slint:401
+#: ui/screens/settings.slint:443
 msgid "Give the app the colours of your camera."
 msgstr ""
 
-#: ui/screens/settings.slint:413
+#: ui/screens/settings.slint:455
 msgid "Colours of the app"
 msgstr ""
 
-#: ui/screens/settings.slint:432
+#: ui/screens/settings.slint:474
 msgid "Dark mode"
 msgstr ""
 
-#: ui/screens/settings.slint:433
+#: ui/screens/settings.slint:475
 msgid "Easier on the eyes in the evening."
 msgstr ""
 
-#: ui/screens/unload.slint:94
+#: ui/screens/unload.slint:93
 msgid "Choose a Wi-Fi network"
 msgstr ""
 
-#: ui/screens/unload.slint:99 ui/screens/unload.slint:253
+#: ui/screens/unload.slint:98 ui/screens/unload.slint:330
 msgid "Your Wi-Fi"
 msgstr ""
 
-#: ui/screens/unload.slint:100
+#: ui/screens/unload.slint:99
+msgid "The camera joins the same network as this phone, which stays online."
+msgstr ""
+
+#: ui/screens/unload.slint:99
 msgid "The camera joins the same network as this PC, which stays online."
 msgstr ""
 
-#: ui/screens/unload.slint:101
+#: ui/screens/unload.slint:100
 msgid "Best at home"
 msgstr ""
 
-#: ui/screens/unload.slint:110 ui/screens/unload.slint:253
+#: ui/screens/unload.slint:109 ui/screens/unload.slint:330
 msgid "The camera's Wi-Fi"
 msgstr ""
 
-#: ui/screens/unload.slint:111
+#: ui/screens/unload.slint:110
+msgid ""
+"This phone joins the camera for the transfer, then returns to your network."
+msgstr ""
+
+#: ui/screens/unload.slint:110
 msgid "This PC joins the camera for the transfer, then returns to your network."
 msgstr ""
 
-#: ui/screens/unload.slint:112
+#: ui/screens/unload.slint:111
 msgid "Works anywhere"
 msgstr ""
 
-#: ui/screens/unload.slint:158
+#: ui/screens/unload.slint:157
 msgid "Forget this network?"
 msgstr ""
 
-#: ui/screens/unload.slint:173
+#: ui/screens/unload.slint:172
 msgid "Forget {}"
 msgstr ""
 
-#: ui/screens/unload.slint:185
+#: ui/screens/unload.slint:184
 msgid "Keep"
 msgstr ""
 
-#: ui/screens/unload.slint:200
+#: ui/screens/unload.slint:199
 msgid "Forget"
 msgstr ""
 
-#: ui/screens/unload.slint:220
+#: ui/screens/unload.slint:222
 msgid "Wi-Fi name (SSID)"
 msgstr ""
 
-#: ui/screens/unload.slint:228
+#: ui/screens/unload.slint:230
 msgid "Password"
 msgstr ""
 
-#: ui/screens/unload.slint:237
+#: ui/screens/unload.slint:239
+msgid ""
+"Once it works, this network is saved on this phone, encrypted. Other apps "
+"cannot read it."
+msgstr ""
+
+#: ui/screens/unload.slint:239
 msgid ""
 "Once it works, this network is saved on this PC. Windows encrypts it, and "
 "only your user can read it."
 msgstr ""
 
-#: ui/screens/unload.slint:257
-msgid ""
-"The camera opens a network with this name and password. This PC is offline "
-"on Wi-Fi until the transfer ends."
+#: ui/screens/unload.slint:258 ui/screens/unload.slint:280
+msgid "Network name and password"
 msgstr ""
 
-#: ui/screens/unload.slint:257
+#: ui/screens/unload.slint:289
+msgid "Filled in already"
+msgstr ""
+
+#: ui/screens/unload.slint:334
+msgid ""
+"The camera opens a network of its own. This phone is offline on Wi-Fi until "
+"the transfer ends."
+msgstr ""
+
+#: ui/screens/unload.slint:334
+msgid ""
+"The camera opens a network of its own. This PC is offline on Wi-Fi until the "
+"transfer ends."
+msgstr ""
+
+#: ui/screens/unload.slint:334
+msgid "Pick your 2.4 GHz Wi-Fi. This phone must be on the same network."
+msgstr ""
+
+#: ui/screens/unload.slint:334
 msgid "Pick your 2.4 GHz Wi-Fi. This PC must be on the same network."
 msgstr ""
 
-#: ui/screens/unload.slint:257
+#: ui/screens/unload.slint:334
+msgid "Enter your 2.4 GHz Wi-Fi. This phone must be on the same network."
+msgstr ""
+
+#: ui/screens/unload.slint:334
 msgid "Enter your 2.4 GHz Wi-Fi. This PC must be on the same network."
 msgstr ""
 
-#: ui/screens/unload.slint:264
+#: ui/screens/unload.slint:341
 msgid "Saved networks"
 msgstr ""
 
-#: ui/screens/unload.slint:278
+#: ui/screens/unload.slint:355
 msgid "New network"
 msgstr ""
 
-#: ui/screens/unload.slint:293 ui/screens/unload.slint:299
+#: ui/screens/unload.slint:372 ui/screens/unload.slint:378
 msgid "What to download"
 msgstr ""
 
-#: ui/screens/unload.slint:300
-msgid "JPEG + DNG"
-msgstr ""
-
-#: ui/screens/unload.slint:300
-msgid "Only DNG"
-msgstr ""
-
-#: ui/screens/unload.slint:300
+#: ui/screens/unload.slint:379
 msgid "Only JPEG"
 msgstr ""
 
-#: ui/screens/unload.slint:308
-msgid "The JPEGs get the film look in the Lab. The DNGs are your negatives."
+#: ui/screens/unload.slint:379
+msgid "Only DNG"
 msgstr ""
 
-#: ui/screens/unload.slint:308
+#: ui/screens/unload.slint:379
+msgid "JPEG + DNG"
+msgstr ""
+
+#: ui/screens/unload.slint:387
+msgid ""
+"The JPEGs get the film look in the Lab. The DNGs are raw files to edit "
+"yourself."
+msgstr ""
+
+#: ui/screens/unload.slint:387
 msgid ""
 "The raw files, to edit yourself. The Lab cannot develop a roll without its "
 "JPEGs."
 msgstr ""
 
-#: ui/screens/unload.slint:308
+#: ui/screens/unload.slint:387
 msgid "Quicker, and all that the Lab needs."
 msgstr ""
 
-#: ui/screens/unload.slint:316
+#: ui/screens/unload.slint:395
 msgid "Delete from camera after"
 msgstr ""
 
-#: ui/screens/unload.slint:317
+#: ui/screens/unload.slint:396
 msgid "Only if every photo arrived. Otherwise all stay on the camera."
 msgstr ""
 
-#: ui/screens/unload.slint:317
+#: ui/screens/unload.slint:396
 msgid ""
 "Only if every DNG arrived. Deletes whole photos: the JPEGs go too, without "
 "being downloaded."
 msgstr ""
 
-#: ui/screens/unload.slint:317
+#: ui/screens/unload.slint:396
 msgid ""
 "Only if everything arrived. The DNGs go too, without being downloaded. If a "
 "photo has only a DNG, that is downloaded first."
 msgstr ""
 
-#: ui/screens/unload.slint:330
+#: ui/screens/unload.slint:409
 msgid "Start transfer"
 msgstr ""
 
-#: ui/screens/unload.slint:356
+#: ui/screens/unload.slint:435
 msgid "Transfer"
 msgstr ""
 
-#: ui/screens/unload.slint:400
+#: ui/screens/unload.slint:479
 msgid "All photos are here"
 msgstr ""
 
-#: ui/screens/unload.slint:400
+#: ui/screens/unload.slint:479
 msgid "Transfer failed"
 msgstr ""
 
-#: ui/screens/unload.slint:400
+#: ui/screens/unload.slint:479
 msgid "Transferring…"
 msgstr ""
 
-#: ui/screens/unload.slint:456
+#: ui/screens/unload.slint:535
 msgid "Open the Lab"
-msgstr ""
-
-#: ui/screens/unload.slint:478
-msgid "Log"
-msgstr ""
-
-#: ui/screens/unload.slint:530
-msgid "Hide log"
-msgstr ""
-
-#: ui/screens/unload.slint:530
-msgid "Show log"
 msgstr ""
 
 #: ui/screens/viewer.slint:63
@@ -979,755 +1109,799 @@ msgstr ""
 msgid "Zoom in"
 msgstr ""
 
-#: ui/screens/viewer.slint:192
+#: ui/screens/viewer.slint:297
 msgid "Previous photo"
 msgstr ""
 
-#: ui/screens/viewer.slint:202
+#: ui/screens/viewer.slint:307
 msgid "Next photo"
 msgstr ""
 
+#: ui/screens/viewer.slint:316
+msgid "Create filter from this picture"
+msgstr ""
+
 #. Short messages.
-#: ui/texts.slint:7
+#: ui/texts.slint:8
 msgid "This app uses the other key from now on."
 msgstr ""
 
-#: ui/texts.slint:8
+#: ui/texts.slint:9
 msgid "{n} roll could not be read and is not shown. The files were not changed."
 msgid_plural ""
 "{n} rolls could not be read and are not shown. The files were not changed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:9
+#: ui/texts.slint:10
 msgid "This roll no longer exists."
 msgstr ""
 
-#: ui/texts.slint:10
+#: ui/texts.slint:11
 msgid "This roll is being developed."
 msgstr ""
 
-#: ui/texts.slint:11
+#: ui/texts.slint:12
 msgid "Photos are still arriving in this roll."
 msgstr ""
 
-#: ui/texts.slint:12
+#: ui/texts.slint:13
 msgid "This roll is not ready yet."
 msgstr ""
 
-#: ui/texts.slint:13
-msgid "Moved to the Recycle Bin"
-msgstr ""
-
 #: ui/texts.slint:14
-msgid "Another roll is being developed."
+msgid "The coffee worked: {n} roll is ready in the Lab."
+msgid_plural "The coffee worked: {n} rolls are ready in the Lab."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/texts.slint:15
+msgid "Moved to the folder Deleted"
 msgstr ""
 
 #: ui/texts.slint:15
-msgid "Another export is running."
+msgid "Moved to the Recycle Bin"
 msgstr ""
 
 #: ui/texts.slint:16
-msgid "Another transfer is running."
+msgid "Another roll is being developed."
 msgstr ""
 
 #: ui/texts.slint:17
-msgid "The photos of this roll are missing."
+msgid "Another export is running."
 msgstr ""
 
 #: ui/texts.slint:18
+msgid "Another transfer is running."
+msgstr ""
+
+#: ui/texts.slint:19
+msgid "The photos of this roll are missing."
+msgstr ""
+
+#: ui/texts.slint:20
 msgid "Exported {n} photo to {}"
 msgid_plural "Exported {n} photos to {}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:19
-msgid "Exported {n} photo and its original (.zip) to {}"
-msgid_plural "Exported {n} photos and their originals (.zip) to {}"
+#: ui/texts.slint:21
+msgid "Exported {n} photo and its negative (.zip) to {}"
+msgid_plural "Exported {n} photos and their negatives (.zip) to {}"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:20
+#: ui/texts.slint:22
+msgid "{n} photo is in your phone's gallery, in the album OpenFlashback"
+msgid_plural ""
+"{n} photos are in your phone's gallery, in the album OpenFlashback"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/texts.slint:23
 msgid "Export cancelled. Photos that were already copied stay."
 msgstr ""
 
-#: ui/texts.slint:21
+#: ui/texts.slint:24
 msgid "Nothing was shared."
 msgstr ""
 
-#: ui/texts.slint:22
+#: ui/texts.slint:25
 msgid "Developed with {}"
 msgstr ""
 
-#: ui/texts.slint:23
+#: ui/texts.slint:26
 msgid "Developing cancelled. Nothing was changed."
 msgstr ""
 
 #. The user asked for a film without a filter, so the sample was used.
-#: ui/texts.slint:26
+#: ui/texts.slint:29
+msgid ""
+"Developed with the sample look, because there is no filter for {0} yet. Add "
+"{1} in Settings, then change the film."
+msgstr ""
+
+#. The user asked for a film without a filter, so the sample was used.
+#: ui/texts.slint:29
 msgid ""
 "Developed with the sample look, because there is no filter for {0} yet. Put "
 "{1} into the filter folder, which you can open in Settings, then change the "
 "film."
 msgstr ""
 
-#: ui/texts.slint:27
+#: ui/texts.slint:30
 msgid "Filters are read from {}."
 msgstr ""
 
-#: ui/texts.slint:28
+#: ui/texts.slint:31
 msgid "{} is among your films now."
 msgstr ""
 
-#: ui/texts.slint:29
+#: ui/texts.slint:32
 msgid "This filter is no longer in the folder."
 msgstr ""
 
-#: ui/texts.slint:30
+#: ui/texts.slint:33
 msgid "New photos are saved in {}. Older rolls stay where they are."
 msgstr ""
 
 #. What failed, and why.
-#: ui/texts.slint:33
+#: ui/texts.slint:36
 msgid "{}: {}"
 msgstr ""
 
-#: ui/texts.slint:34
+#: ui/texts.slint:37
 msgid "The key for your camera could not be read"
 msgstr ""
 
-#: ui/texts.slint:35
+#: ui/texts.slint:38
 msgid "The key for your camera could not be saved"
 msgstr ""
 
-#: ui/texts.slint:36
+#: ui/texts.slint:39
 msgid "Your saved Wi-Fi networks could not be read"
 msgstr ""
 
-#: ui/texts.slint:37
+#: ui/texts.slint:40
 msgid "The list of Wi-Fi networks was not changed"
 msgstr ""
 
-#: ui/texts.slint:38
+#: ui/texts.slint:41
 msgid "Your choice could not be saved"
 msgstr ""
 
-#: ui/texts.slint:39
+#: ui/texts.slint:42
 msgid "The roll could not be read"
 msgstr ""
 
-#: ui/texts.slint:40
-msgid "The name could not be saved"
-msgstr ""
-
-#: ui/texts.slint:41
-msgid "The roll could not be deleted"
-msgstr ""
-
-#: ui/texts.slint:42
-msgid "The folder could not be opened"
-msgstr ""
-
 #: ui/texts.slint:43
-msgid "This folder cannot be used"
+msgid "The rolls still have to wait"
 msgstr ""
 
 #: ui/texts.slint:44
-msgid "The filter could not be opened"
+msgid "The name could not be saved"
 msgstr ""
 
 #: ui/texts.slint:45
-msgid "The filter could not be saved"
+msgid "The roll could not be deleted"
 msgstr ""
 
 #: ui/texts.slint:46
-msgid "The filter could not be removed"
+msgid "The folder could not be opened"
 msgstr ""
 
 #: ui/texts.slint:47
-msgid "Export failed"
+msgid "This folder cannot be used"
 msgstr ""
 
 #: ui/texts.slint:48
-msgid "Sharing failed"
+msgid "The filter could not be opened"
 msgstr ""
 
 #: ui/texts.slint:49
-msgid "Notifications do not work"
+msgid "The filter could not be saved"
 msgstr ""
 
 #: ui/texts.slint:50
+msgid "The filter could not be removed"
+msgstr ""
+
+#: ui/texts.slint:51
+msgid "Export failed"
+msgstr ""
+
+#: ui/texts.slint:52
+msgid "The photos could not be saved to the gallery"
+msgstr ""
+
+#: ui/texts.slint:53
+msgid "Sharing failed"
+msgstr ""
+
+#: ui/texts.slint:54
+msgid "Notifications do not work"
+msgstr ""
+
+#: ui/texts.slint:55
 msgid "Developing failed"
 msgstr ""
 
 #. Files on this PC.
-#: ui/texts.slint:53
+#: ui/texts.slint:58
 msgid "No access to {}: {}"
 msgstr ""
 
-#: ui/texts.slint:54
+#: ui/texts.slint:59
 msgid "{} is damaged: {}"
 msgstr ""
 
-#: ui/texts.slint:55
+#: ui/texts.slint:60
 msgid "“{}” cannot be used as a file name"
 msgstr ""
 
 #. Notifications.
-#: ui/texts.slint:58
+#: ui/texts.slint:63
+msgid "they are turned off in the settings of your phone"
+msgstr ""
+
+#. Notifications.
+#: ui/texts.slint:63
 msgid "they are turned off in the Windows settings"
 msgstr ""
 
 #. Below the name of the roll.
-#: ui/texts.slint:60
+#: ui/texts.slint:65
 msgid "Your roll is ready. Develop it in the Lab."
 msgstr ""
 
 #. Before a transfer.
-#: ui/texts.slint:63
+#: ui/texts.slint:68
 msgid "Wi-Fi name and password are required."
 msgstr ""
 
-#: ui/texts.slint:64
+#: ui/texts.slint:69
 msgid "The password must have at least 8 characters."
 msgstr ""
 
-#: ui/texts.slint:65
+#: ui/texts.slint:70
 msgid "This network is no longer saved. Please enter it again."
 msgstr ""
 
-#: ui/texts.slint:66
+#: ui/texts.slint:71
 msgid ""
 "This app has no key for your camera. Make a new one on the Settings page."
 msgstr ""
 
 #. Self-timer.
-#: ui/texts.slint:69
+#: ui/texts.slint:74
 msgid "The shutter is not wound. Wind the camera and try again."
 msgstr ""
 
-#: ui/texts.slint:70
+#: ui/texts.slint:75
 msgid "The camera is taking a photo at the moment"
 msgstr ""
 
-#: ui/texts.slint:71
+#: ui/texts.slint:76
 msgid "{n} second"
 msgid_plural "{n} seconds"
 msgstr[0] ""
 msgstr[1] ""
 
 #. During a transfer.
-#: ui/texts.slint:74
+#: ui/texts.slint:79
 msgid ""
 "The camera belongs to another app or device. A short press of its reset "
 "button releases it. A long press also erases the photos."
 msgstr ""
 
-#: ui/texts.slint:75
+#: ui/texts.slint:80
 msgid "The camera cannot be reached over Bluetooth"
 msgstr ""
 
-#: ui/texts.slint:76
+#: ui/texts.slint:81
 msgid "The camera refused (Bluetooth code {})"
 msgstr ""
 
-#: ui/texts.slint:77
+#: ui/texts.slint:82
 msgid "Bluetooth failed: {}"
 msgstr ""
 
-#: ui/texts.slint:78
+#: ui/texts.slint:83
 msgid "The camera is not on the Wi-Fi: the network took too long to answer"
 msgstr ""
 
-#: ui/texts.slint:79
+#: ui/texts.slint:84
 msgid "The camera is not on the Wi-Fi: it lost the signal"
 msgstr ""
 
-#: ui/texts.slint:80
+#: ui/texts.slint:85
 msgid "The camera is not on the Wi-Fi: it cannot find this network"
 msgstr ""
 
-#: ui/texts.slint:81
+#: ui/texts.slint:86
 msgid "The camera is not on the Wi-Fi: the Wi-Fi password is wrong"
 msgstr ""
 
-#: ui/texts.slint:82
+#: ui/texts.slint:87
 msgid "The camera is not on the Wi-Fi: the network refused it"
 msgstr ""
 
-#: ui/texts.slint:83
+#: ui/texts.slint:88
 msgid "The camera is not on the Wi-Fi (code {})"
 msgstr ""
 
-#: ui/texts.slint:84
+#: ui/texts.slint:89
 msgid "The camera did not get onto the Wi-Fi in time"
 msgstr ""
 
-#: ui/texts.slint:85
+#: ui/texts.slint:90
 msgid "The camera's own network cannot be used on this device"
 msgstr ""
 
-#: ui/texts.slint:86
-msgid "This PC has no Wi-Fi, or it is turned off"
-msgstr ""
-
-#: ui/texts.slint:87
-msgid "The camera's Wi-Fi network was not found"
-msgstr ""
-
-#: ui/texts.slint:88
-msgid "The camera's Wi-Fi network did not accept the connection: {}"
-msgstr ""
-
-#: ui/texts.slint:89
-msgid "Wi-Fi failed: {}"
-msgstr ""
-
-#: ui/texts.slint:90
-msgid "The camera cannot be reached over Wi-Fi"
+#: ui/texts.slint:91
+msgid "This phone has no Wi-Fi, or it is turned off"
 msgstr ""
 
 #: ui/texts.slint:91
-msgid "The camera answered with error {}"
+msgid "This PC has no Wi-Fi, or it is turned off"
 msgstr ""
 
 #: ui/texts.slint:92
-msgid "The camera does not answer: {}"
+msgid ""
+"The phone did not join the camera's Wi-Fi network. Choose Connect when "
+"Android asks"
+msgstr ""
+
+#: ui/texts.slint:92
+msgid "The camera's Wi-Fi network was not found"
 msgstr ""
 
 #: ui/texts.slint:93
-msgid "The camera sent an unexpected reply"
+msgid "The camera's Wi-Fi network did not accept the connection: {}"
 msgstr ""
 
 #: ui/texts.slint:94
-msgid "There are no photos on the camera"
+msgid "Wi-Fi failed: {}"
 msgstr ""
 
 #: ui/texts.slint:95
+msgid "The camera cannot be reached over Wi-Fi"
+msgstr ""
+
+#: ui/texts.slint:96
+msgid "The camera answered with error {}"
+msgstr ""
+
+#: ui/texts.slint:97
+msgid "The camera does not answer: {}"
+msgstr ""
+
+#: ui/texts.slint:98
+msgid "The camera sent an unexpected reply"
+msgstr ""
+
+#: ui/texts.slint:99
+msgid "There are no photos on the camera"
+msgstr ""
+
+#: ui/texts.slint:100
 msgid ""
 "There are only DNGs left on the camera. Choose Only DNG to download them."
 msgstr ""
 
-#: ui/texts.slint:96
+#: ui/texts.slint:101
 msgid ""
 "The connection to the camera was lost. Photos that already arrived are safe."
 msgstr ""
 
-#: ui/texts.slint:97
+#: ui/texts.slint:102
 msgid "It stopped unexpectedly"
 msgstr ""
 
 #. One file from the camera.
-#: ui/texts.slint:100
+#: ui/texts.slint:105
 msgid "the file is empty"
 msgstr ""
 
-#: ui/texts.slint:101
+#: ui/texts.slint:106
 msgid "the file is incomplete"
 msgstr ""
 
-#: ui/texts.slint:102
+#: ui/texts.slint:107
 msgid "the file is not a DNG photo"
 msgstr ""
 
-#: ui/texts.slint:103
+#: ui/texts.slint:108
 msgid "the file is not a JPEG photo"
 msgstr ""
 
-#: ui/texts.slint:104
+#: ui/texts.slint:109
 msgid "its name cannot be used here"
 msgstr ""
 
-#: ui/texts.slint:105
+#: ui/texts.slint:110
 msgid "another photo has the same name"
 msgstr ""
 
 #. Developing.
-#: ui/texts.slint:108
+#: ui/texts.slint:113
 msgid "This roll has no JPEG photos to develop"
 msgstr ""
 
-#: ui/texts.slint:109
+#: ui/texts.slint:114
 msgid "{} cannot be developed: {}"
 msgstr ""
 
-#: ui/texts.slint:111
+#: ui/texts.slint:116
 msgid "The filter could not be exported"
 msgstr ""
 
-#: ui/texts.slint:112
+#: ui/texts.slint:117
 msgid "Saved as {}."
 msgstr ""
 
 #. Lens and film effects depend on where a pixel is.
-#: ui/texts.slint:114
+#: ui/texts.slint:119
 msgid ""
 "Saved as {}. A PNG filter only holds colours, so the effects are not in it."
 msgstr ""
 
-#: ui/texts.slint:115
+#: ui/texts.slint:120
 msgid "Export filter"
 msgstr ""
 
 #. The name of a new filter until the user gives it a better one.
-#: ui/texts.slint:117
+#: ui/texts.slint:122
 msgid "New filter"
 msgstr ""
 
 #. Start with the colours of the camera.
-#: ui/texts.slint:119
+#: ui/texts.slint:124
 msgid "No film"
 msgstr ""
 
-#: ui/texts.slint:121
+#: ui/texts.slint:126
 msgid ""
 "The photos of your developed rolls appear here. Until there are some, try "
 "this one."
 msgstr ""
 
-#: ui/texts.slint:122
+#: ui/texts.slint:127
 msgid "My filter"
 msgstr ""
 
-#: ui/texts.slint:123
+#: ui/texts.slint:128
+msgid "There is no usable filter for {0}. Add {1} in Settings."
+msgstr ""
+
+#: ui/texts.slint:128
 msgid ""
 "There is no usable filter for {0}. Put {1} into the filter folder, which you "
 "can open in Settings."
 msgstr ""
 
-#: ui/texts.slint:124
+#: ui/texts.slint:129
 msgid "The filter for {} is not a PNG picture of 512 × 512 pixels."
 msgstr ""
 
-#: ui/texts.slint:126
+#: ui/texts.slint:131
 msgid "a filter is a PNG picture of 512 × 512 pixels"
 msgstr ""
 
 #. The steps of a transfer.
-#: ui/texts.slint:129
+#: ui/texts.slint:134
 msgid "Connecting to the camera…"
 msgstr ""
 
-#: ui/texts.slint:130
+#: ui/texts.slint:135
 msgid "Setting up the camera's Wi-Fi…"
 msgstr ""
 
-#: ui/texts.slint:131
+#: ui/texts.slint:136
 msgid "Waiting for the camera's Wi-Fi…"
 msgstr ""
 
-#: ui/texts.slint:132
+#: ui/texts.slint:137
 msgid "Joining the camera's network…"
 msgstr ""
 
-#: ui/texts.slint:133
+#: ui/texts.slint:138
 msgid "Reading camera details…"
 msgstr ""
 
-#: ui/texts.slint:134
+#: ui/texts.slint:139
 msgid "Listing photos…"
 msgstr ""
 
-#: ui/texts.slint:135
+#: ui/texts.slint:140
 msgid "Downloading…"
 msgstr ""
 
-#: ui/texts.slint:136
+#: ui/texts.slint:141
 msgid "Deleting from the camera…"
 msgstr ""
 
-#. Lines of the log.
-#: ui/texts.slint:139
-msgid "Camera address: {}"
-msgstr ""
-
-#: ui/texts.slint:140
-msgid "Using the usual address {}"
-msgstr ""
-
-#: ui/texts.slint:141
-msgid "Film: {}"
-msgstr ""
-
-#: ui/texts.slint:142
-msgid "{} is already here"
-msgstr ""
-
-#: ui/texts.slint:143
-msgid "{} failed: {}"
-msgstr ""
-
-#: ui/texts.slint:144
-msgid "{}: {}. Trying again…"
-msgstr ""
-
-#: ui/texts.slint:145
-msgid "{} is still on the camera: {}"
-msgstr ""
-
-#: ui/texts.slint:146
-msgid "The JPEG photos could not be listed: {}"
-msgstr ""
-
 #. How a transfer ended.
-#: ui/texts.slint:149
+#: ui/texts.slint:144
 msgid "You cancelled the transfer. Photos that already arrived are in the Lab."
 msgstr ""
 
-#: ui/texts.slint:151
+#: ui/texts.slint:146
 msgid "{n} file downloaded."
 msgid_plural "{n} files downloaded."
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:152
+#: ui/texts.slint:147
 msgid "{n} file already here."
 msgid_plural "{n} files already here."
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:153
+#: ui/texts.slint:148
 msgid "{n} file deleted from the camera."
 msgid_plural "{n} files deleted from the camera."
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:154
+#: ui/texts.slint:149
 msgid "{n} file failed and stayed on the camera. Transfer again to retry."
 msgid_plural ""
 "{n} files failed and stayed on the camera. Transfer again to retry."
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:155
+#: ui/texts.slint:150
 msgid "{n} file could not be deleted from the camera."
 msgid_plural "{n} files could not be deleted from the camera."
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:156
+#: ui/texts.slint:151
 msgid "Nothing was deleted from the camera."
 msgstr ""
 
-#: ui/texts.slint:159
+#: ui/texts.slint:154
 msgid "You can develop this roll in {n} hour."
 msgid_plural "You can develop this roll in {n} hours."
 msgstr[0] ""
 msgstr[1] ""
 
 #. Looking for cameras.
-#: ui/texts.slint:162
+#: ui/texts.slint:157
 msgid "Bluetooth is off"
 msgstr ""
 
-#: ui/texts.slint:163
+#: ui/texts.slint:158
 msgid "Turn on Bluetooth to find your camera, then try again."
 msgstr ""
 
-#: ui/texts.slint:164
+#: ui/texts.slint:159
 msgid "No Bluetooth"
 msgstr ""
 
-#: ui/texts.slint:165
+#: ui/texts.slint:160
+msgid "This phone needs Bluetooth to find your camera."
+msgstr ""
+
+#: ui/texts.slint:160
 msgid "This PC needs Bluetooth to find your camera."
 msgstr ""
 
-#: ui/texts.slint:166
+#: ui/texts.slint:161
+msgid "OpenFlashback may not use Bluetooth"
+msgstr ""
+
+#. Android up to version 11 calls it Location.
+#: ui/texts.slint:163
+msgid ""
+"It needs that to find your camera and for nothing else. Try again and allow "
+"it. If Android does not ask any more, open the settings and allow Nearby "
+"devices, or Location on older phones, under Permissions."
+msgstr ""
+
+#: ui/texts.slint:164
 msgid "Bluetooth does not respond"
 msgstr ""
 
 #. Camera details.
-#: ui/texts.slint:169
+#: ui/texts.slint:167
 msgid "{} · {}% · {n} shot left"
 msgid_plural "{} · {}% · {n} shots left"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:170
+#: ui/texts.slint:168
 msgid "Serial number"
 msgstr ""
 
-#: ui/texts.slint:171
+#: ui/texts.slint:169
 msgid "Model"
 msgstr ""
 
-#: ui/texts.slint:172
+#: ui/texts.slint:170
 msgid "Firmware"
 msgstr ""
 
-#: ui/texts.slint:173
+#: ui/texts.slint:171
 msgid "Battery"
 msgstr ""
 
-#: ui/texts.slint:174
+#: ui/texts.slint:172
 msgid "Charging"
 msgstr ""
 
-#: ui/texts.slint:175
+#: ui/texts.slint:173
 msgid "Shutter"
 msgstr ""
 
-#: ui/texts.slint:176
+#: ui/texts.slint:174
 msgid "Signal"
 msgstr ""
 
-#: ui/texts.slint:177
+#: ui/texts.slint:175
 msgid "Yes"
 msgstr ""
 
-#: ui/texts.slint:177
+#: ui/texts.slint:175
 msgid "No"
 msgstr ""
 
-#: ui/texts.slint:182
+#: ui/texts.slint:180
+msgid "{n} photo"
+msgid_plural "{n} photos"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/texts.slint:183
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:182
+#: ui/texts.slint:183
 msgid "{n} DNG"
 msgid_plural "{n} DNGs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:182
+#: ui/texts.slint:183
 msgid "Unknown film"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:185
+#: ui/texts.slint:186
 msgid "Sun"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:185
+#: ui/texts.slint:186
 msgid "Mon"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:185
+#: ui/texts.slint:186
 msgid "Tue"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:185
+#: ui/texts.slint:186
 msgid "Wed"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:185
+#: ui/texts.slint:186
 msgid "Thu"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:185
+#: ui/texts.slint:186
 msgid "Fri"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:185
+#: ui/texts.slint:186
 msgid "Sat"
 msgstr ""
 
-#: ui/texts.slint:187
+#: ui/texts.slint:188
 msgid "Jan"
 msgstr ""
 
-#: ui/texts.slint:187
+#: ui/texts.slint:188
 msgid "Feb"
 msgstr ""
 
-#: ui/texts.slint:187
+#: ui/texts.slint:188
 msgid "Mar"
 msgstr ""
 
-#: ui/texts.slint:187
+#: ui/texts.slint:188
 msgid "Apr"
 msgstr ""
 
-#: ui/texts.slint:187
+#: ui/texts.slint:188
 msgid "May"
 msgstr ""
 
-#: ui/texts.slint:187
+#: ui/texts.slint:188
 msgid "Jun"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:189
 msgid "Jul"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:189
 msgid "Aug"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:189
 msgid "Sep"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:189
 msgid "Oct"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:189
 msgid "Nov"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:189
 msgid "Dec"
 msgstr ""
 
-#: ui/texts.slint:192
+#: ui/texts.slint:193
 msgid "{0} {1} {2} {3}"
 msgstr ""
 
 #. The windows that ask for a folder.
-#: ui/texts.slint:196
+#: ui/texts.slint:197
 msgid "Save new photos in…"
 msgstr ""
 
-#: ui/texts.slint:197
+#: ui/texts.slint:198
 msgid "Choose a filter"
 msgstr ""
 
-#: ui/texts.slint:198
+#: ui/texts.slint:199
 msgid "Where are your filters?"
 msgstr ""
 
-#: ui/texts.slint:199
+#: ui/texts.slint:200
 msgid "Export roll to…"
 msgstr ""
 
-#: ui/theme.slint:56
+#: ui/theme.slint:59
 msgid "Black & orange"
 msgstr ""
 
-#: ui/theme.slint:57
+#: ui/theme.slint:60
 msgid "Black & yellow"
 msgstr ""
 
-#: ui/theme.slint:58
+#: ui/theme.slint:61
 msgid "White & red"
 msgstr ""
 
-#: ui/theme.slint:59
+#: ui/theme.slint:62
 msgid "White & teal"
 msgstr ""
 
-#: ui/theme.slint:60
+#: ui/theme.slint:63
 msgid "White & pink"
 msgstr ""
 
-#: ui/theme.slint:61
+#: ui/theme.slint:64
 msgid "Clear & orange"
 msgstr ""
 
-#: ui/theme.slint:62
+#: ui/theme.slint:65
 msgid "Clear & teal"
 msgstr ""
 
-#: ui/theme.slint:63
+#: ui/theme.slint:66
 msgid "Cream & brown"
 msgstr ""
 
@@ -1743,21 +1917,21 @@ msgstr ""
 msgid "RAW"
 msgstr ""
 
-#: ui/widgets/roll_cards.slint:134
+#: ui/widgets/roll_cards.slint:92
 msgid "{n} hour left"
 msgid_plural "{n} hours left"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/widgets/roll_cards.slint:140
+#: ui/widgets/roll_cards.slint:99
 msgid "Develop"
 msgstr ""
 
-#: ui/widgets/roll_cards.slint:149
+#: ui/widgets/roll_cards.slint:108
 msgid "Open folder"
 msgstr ""
 
-#: ui/widgets/roll_cards.slint:187
+#: ui/widgets/roll_cards.slint:205
 msgid "Rename"
 msgstr ""
 

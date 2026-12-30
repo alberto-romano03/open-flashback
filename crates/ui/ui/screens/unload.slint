@@ -1,4 +1,3 @@
-import { ListView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Shell, Unload, UnloadStep, Wanted } from "../state.slint";
 import { ButtonKind, IconButton, Pressable, PillButton } from "../widgets/button.slint";
@@ -97,7 +96,7 @@ component Choose inherits VerticalLayout {
     first := Choice {
         icon: @image-url("../../assets/icons/house.svg");
         title: @tr("Your Wi-Fi");
-        text: @tr("The camera joins the same network as this PC, which stays online.");
+        text: (Theme.mobile ? @tr("The camera joins the same network as this phone, which stays online.") : @tr("The camera joins the same network as this PC, which stays online."));
         badge: @tr("Best at home");
         tone: Theme.soft;
         clicked => {
@@ -108,7 +107,7 @@ component Choose inherits VerticalLayout {
     Choice {
         icon: @image-url("../../assets/icons/wifi.svg");
         title: @tr("The camera's Wi-Fi");
-        text: @tr("This PC joins the camera for the transfer, then returns to your network.");
+        text: (Theme.mobile ? @tr("This phone joins the camera for the transfer, then returns to your network.") : @tr("This PC joins the camera for the transfer, then returns to your network."));
         badge: @tr("Works anywhere");
         tone: Theme.gold;
         clicked => {
@@ -212,8 +211,11 @@ component SavedNetwork inherits Pressable {
 component NetworkFields inherits VerticalLayout {
     spacing: Theme.space-16;
     init => {
-        network.focus();
-        network.select-all();
+        // On a phone the keyboard would cover what was just unfolded.
+        if (!(Theme.mobile && Unload.own-network)) {
+            network.focus();
+            network.select-all();
+        }
     }
 
     network := TextField {
@@ -234,10 +236,85 @@ component NetworkFields inherits VerticalLayout {
     }
 
     if !Unload.own-network: Text {
-        text: @tr("Once it works, this network is saved on this PC. Windows encrypts it, and only your user can read it.");
+        text: (Theme.mobile ? @tr("Once it works, this network is saved on this phone, encrypted. Other apps cannot read it.") : @tr("Once it works, this network is saved on this PC. Windows encrypts it, and only your user can read it."));
         color: Theme.text-secondary;
         font-size: Theme.size-label;
         wrap: word-wrap;
+    }
+}
+
+// Name and password of the camera's network, which work as they are.
+component Details inherits Rectangle {
+    property <bool> unfolded;
+
+    height: content.preferred-height;
+    border-radius: Theme.radius-tile;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    content := VerticalLayout {
+        Pressable {
+            label: @tr("Network name and password");
+            accessible-expandable: true;
+            accessible-expanded: root.unfolded;
+            height: 56px;
+            border-radius: Theme.radius-tile;
+            background: self.pressed ? Theme.pressed : self.hovered ? Theme.hover : transparent;
+            border-width: self.has-focus ? Theme.focus-ring : 0px;
+            border-color: Theme.brand;
+            clicked => {
+                root.unfolded = !root.unfolded;
+            }
+
+            HorizontalLayout {
+                padding-left: Theme.space-16;
+                padding-right: Theme.space-16;
+                spacing: Theme.space-12;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+
+                    Text {
+                        text: @tr("Network name and password");
+                        color: Theme.text;
+                        font-size: Theme.size-body;
+                        font-weight: 600;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+
+                    Text {
+                        text: @tr("Filled in already");
+                        color: Theme.text-secondary;
+                        font-size: Theme.size-label;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+
+                    Image {
+                        accessible-role: none;
+                        source: root.unfolded ? @image-url("../../assets/icons/chevron-down.svg") : @image-url("../../assets/icons/chevron-right.svg");
+                        width: 20px;
+                        height: 20px;
+                        colorize: Theme.text-secondary;
+                    }
+                }
+            }
+        }
+
+        // A mistake must not stay hidden.
+        if root.unfolded || Unload.mistake != "": VerticalLayout {
+            padding: Theme.space-16;
+            padding-top: Theme.space-8;
+
+            NetworkFields { }
+        }
     }
 }
 
@@ -254,7 +331,7 @@ component Form inherits VerticalLayout {
         }
 
         Paragraph {
-            text: Unload.own-network ? @tr("The camera opens a network with this name and password. This PC is offline on Wi-Fi until the transfer ends.") : root.choosing ? @tr("Pick your 2.4 GHz Wi-Fi. This PC must be on the same network.") : @tr("Enter your 2.4 GHz Wi-Fi. This PC must be on the same network.");
+            text: Unload.own-network ? (Theme.mobile ? @tr("The camera opens a network of its own. This phone is offline on Wi-Fi until the transfer ends.") : @tr("The camera opens a network of its own. This PC is offline on Wi-Fi until the transfer ends.")) : root.choosing ? (Theme.mobile ? @tr("Pick your 2.4 GHz Wi-Fi. This phone must be on the same network.") : @tr("Pick your 2.4 GHz Wi-Fi. This PC must be on the same network.")) : (Theme.mobile ? @tr("Enter your 2.4 GHz Wi-Fi. This phone must be on the same network.") : @tr("Enter your 2.4 GHz Wi-Fi. This PC must be on the same network."));
         }
     }
 
@@ -284,7 +361,9 @@ component Form inherits VerticalLayout {
         }
     }
 
-    if !root.choosing || Unload.picked == -1: NetworkFields { }
+    if Unload.own-network: Details { }
+
+    if !Unload.own-network && (!root.choosing || Unload.picked == -1): NetworkFields { }
 
     VerticalLayout {
         spacing: Theme.space-8;
@@ -297,15 +376,15 @@ component Form inherits VerticalLayout {
 
         Segments {
             label: @tr("What to download");
-            options: [@tr("JPEG + DNG"), @tr("Only DNG"), @tr("Only JPEG")];
-            selected: Unload.wanted == Wanted.both ? 0 : Unload.wanted == Wanted.raw ? 1 : 2;
+            options: [@tr("Only JPEG"), @tr("Only DNG"), @tr("JPEG + DNG")];
+            selected: Unload.wanted == Wanted.jpg ? 0 : Unload.wanted == Wanted.raw ? 1 : 2;
             chosen(index) => {
-                Unload.wanted = index == 0 ? Wanted.both : index == 1 ? Wanted.raw : Wanted.jpg;
+                Unload.wanted = index == 0 ? Wanted.jpg : index == 1 ? Wanted.raw : Wanted.both;
             }
         }
 
         Text {
-            text: Unload.wanted == Wanted.both ? @tr("The JPEGs get the film look in the Lab. The DNGs are your negatives.") : Unload.wanted == Wanted.raw ? @tr("The raw files, to edit yourself. The Lab cannot develop a roll without its JPEGs.") : @tr("Quicker, and all that the Lab needs.");
+            text: Unload.wanted == Wanted.both ? @tr("The JPEGs get the film look in the Lab. The DNGs are raw files to edit yourself.") : Unload.wanted == Wanted.raw ? @tr("The raw files, to edit yourself. The Lab cannot develop a roll without its JPEGs.") : @tr("Quicker, and all that the Lab needs.");
             color: Theme.text-secondary;
             font-size: Theme.size-label;
             wrap: word-wrap;
@@ -331,7 +410,7 @@ component Form inherits VerticalLayout {
         icon: @image-url("../../assets/icons/download.svg");
         init => {
             // Everything is filled in already.
-            if (root.choosing && Unload.picked != -1) {
+            if (Unload.own-network || (root.choosing && Unload.picked != -1)) {
                 self.focus();
             }
         }
@@ -465,43 +544,6 @@ component Running inherits VerticalLayout {
     }
 }
 
-// Hangs below the round button in the corner.
-component LogPanel inherits Rectangle {
-    border-radius: Theme.radius-card;
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: Theme.border;
-    drop-shadow-color: Theme.shadow;
-    drop-shadow-blur: 22px;
-    drop-shadow-offset-y: 10px;
-    accessible-role: groupbox;
-    accessible-label: @tr("Log");
-
-    TouchArea { }
-
-    ListView {
-        property <length> last: min(0px, self.visible-height - self.content-height);
-
-        x: Theme.space-16;
-        y: Theme.space-12;
-        width: parent.width - 2 * Theme.space-16;
-        height: parent.height - 2 * Theme.space-12;
-        // Follows the newest line.
-        changed last => {
-            self.content-y = self.last;
-        }
-
-        for line in Unload.log: Text {
-            height: 20px;
-            text: line;
-            color: Theme.text-secondary;
-            font-size: Theme.size-label;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-    }
-}
-
 // Moves the photos of one camera to the Lab.
 export component UnloadPage inherits Rectangle {
     property <bool> running: Unload.step == UnloadStep.running || Unload.step == UnloadStep.failed || Unload.step == UnloadStep.done;
@@ -522,16 +564,6 @@ export component UnloadPage inherits Rectangle {
                     Unload.choose-again();
                 } else {
                     Unload.close();
-                }
-            }
-
-            if root.running: IconButton {
-                icon: @image-url("../../assets/icons/log.svg");
-                label: Unload.log-open ? @tr("Hide log") : @tr("Show log");
-                ink: Theme.text;
-                fill: Unload.log-open ? Theme.soft : Theme.surface-cream;
-                clicked => {
-                    Unload.log-open = !Unload.log-open;
                 }
             }
         }
@@ -557,12 +589,5 @@ export component UnloadPage inherits Rectangle {
                 }
             }
         }
-    }
-
-    if root.running && Unload.log-open: LogPanel {
-        x: parent.width - self.width - Theme.page-margin;
-        y: Theme.top-bar-height;
-        width: min(420px, parent.width - 2 * Theme.page-margin);
-        height: 240px;
     }
 }

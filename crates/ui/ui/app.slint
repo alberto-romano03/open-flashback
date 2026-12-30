@@ -32,18 +32,49 @@ export component AppWindow inherits Window {
     in property <[image]> sunburst-frames;
     // The opening animation; off until the program asks for it.
     in-out property <bool> splash;
-    pure callback splash-stripe(length, length, color) -> image;
     in-out property <int> current-section: 0;
     callback toggle-maximize();
     // The background threads have news.
     callback events-ready();
     callback resized();
 
+    // On a phone: the user wants to leave the app.
+    callback left();
+    // On a phone: the system has to know, or it would stop the work once the
+    // user looks at something else.
+    callback busy-changed();
+    changed busy => {
+        root.busy-changed();
+    }
+    // On a phone: large pictures are not needed any more.
+    callback photos-closed();
+    property <bool> photos-open: Viewer.open || Editor.open;
+    changed photos-open => {
+        if (!root.photos-open) {
+            root.photos-closed();
+        }
+    }
+    // The bars of a phone's system need icons in other colours.
+    callback bars-changed();
+    property <color> bar-ink: Theme.on-bar;
+    // What is behind the buttons at the bottom.
+    out property <bool> dark-below: Theme.night || (Viewer.open && !Editor.open);
+    // Nobody can see the app, although its window is still there.
+    in property <bool> away;
+    // The part of a phone's screen that belongs to the app. Elsewhere it is
+    // the whole window.
+    property <length> safe-left: root.safe-area-insets.left;
+    property <length> safe-top: root.safe-area-insets.top;
+    property <length> safe-width: root.width - self.safe-left - root.safe-area-insets.right;
+    property <length> safe-bottom: max(root.safe-area-insets.bottom, root.virtual-keyboard-size.height);
+    // Where the pages start.
+    out property <length> pages-top: self.safe-top + Theme.title-bar-height;
+
     property <bool> wide: self.width >= Theme.wide-from;
     // Pages that cover the sections, from back to front.
     property <int> layers: (Roll.open ? 1 : 0) + (Picker.open ? 2 : 0) + (Viewer.open ? 4 : 0) + (Shell.modal ? 8 : 0) + (Unload.open ? 16 : 0) + (SelfTimer.open ? 32 : 0) + (Editor.open ? 64 : 0);
     // Searching for cameras uses the radio, so only while it can be seen.
-    property <bool> looking: root.current-section == 0 && !root.minimized;
+    property <bool> looking: root.current-section == 0 && !root.minimized && !root.away;
     property <length> end-space: root.wide ? Theme.space-24 : Theme.nav-clearance;
     // Changes when the window moves to a screen with another scale.
     property <length> pixel: 1phx;
@@ -56,6 +87,17 @@ export component AppWindow inherits Window {
     function go-to(section: int) {
         if (root.layers == 0) {
             root.current-section = section;
+        }
+    }
+
+    // The Back button of a phone.
+    function go-back() {
+        if (root.layers > 0) {
+            root.back();
+        } else if (root.current-section != 0) {
+            root.current-section = 0;
+        } else {
+            root.left();
         }
     }
 
@@ -78,8 +120,6 @@ export component AppWindow inherits Window {
             Roll.stop-sharing();
         } else if (Roll.open) {
             Roll.close();
-        } else if (Unload.open && Unload.log-open) {
-            Unload.log-open = false;
         } else if (Unload.open && Unload.step == UnloadStep.form) {
             Unload.choose-again();
         } else if (Unload.open && Unload.step != UnloadStep.running) {
@@ -142,6 +182,15 @@ export component AppWindow inherits Window {
     changed minimized => {
         Shell.hidden = root.minimized;
     }
+    changed bar-ink => {
+        root.bars-changed();
+    }
+    changed dark-below => {
+        root.bars-changed();
+    }
+    changed away => {
+        Shell.hidden = root.away;
+    }
     changed width => {
         root.resized();
     }
@@ -171,6 +220,10 @@ export component AppWindow inherits Window {
         key-pressed(event) => {
             if (event.text == Key.Escape) {
                 root.back();
+                return accept;
+            }
+            if (Theme.mobile && event.text == Key.Back) {
+                root.go-back();
                 return accept;
             }
             if (event.text == Key.F5) {
@@ -208,11 +261,29 @@ export component AppWindow inherits Window {
             }
         }
 
+        // Behind the clock and the battery of a phone.
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.safe-top;
+            background: Theme.bar;
+        }
+
+        // The strips beside and below the pages of a phone.
+        if Theme.mobile && Viewer.open && !Editor.open: Rectangle {
+            x: 0;
+            y: root.pages-top;
+            width: root.width;
+            height: root.height - self.y;
+            background: Theme.dark;
+        }
+
         // Explicit geometry: `wide` depends on the window width, so the window
         // must not take its size from what is inside.
         title-bar := TitleBar {
             x: 0;
-            y: 0;
+            y: root.safe-top;
             width: root.width;
             maximized: root.maximized;
             busy: root.busy;
@@ -229,10 +300,10 @@ export component AppWindow inherits Window {
         }
 
         body := Rectangle {
-            x: 0;
-            y: Theme.title-bar-height;
-            width: root.width;
-            height: root.height - self.y;
+            x: root.safe-left;
+            y: root.pages-top;
+            width: root.safe-width;
+            height: root.height - self.y - root.safe-bottom;
 
             Rectangle {
                 visible: !Roll.open && !Unload.open && !SelfTimer.open && !Editor.open;
@@ -356,9 +427,9 @@ export component AppWindow inherits Window {
         // Below the title bar, which looks the same by day and by night.
         if Reveal.running: OldColours {
             x: 0;
-            y: body.y;
-            width: body.width;
-            height: body.height;
+            y: root.pages-top;
+            width: root.width;
+            height: root.height - self.y;
         }
 
         if root.splash: Splash {
@@ -366,7 +437,7 @@ export component AppWindow inherits Window {
             y: 0;
             width: root.width;
             height: root.height;
-            stripe: root.splash-stripe(root.width, root.height, Theme.look.strap);
+            frames: root.sunburst-frames;
             finished => {
                 root.splash = false;
                 title-bar.spin(1);

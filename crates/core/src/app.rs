@@ -22,7 +22,7 @@ use flashback_ports::image::ImageCodec;
 use flashback_ports::library::{Frame, Roll, RollFolder, RollId, RollStore, StoreError};
 use flashback_ports::notifier::Notifier;
 use flashback_ports::settings::{Settings, SettingsStore};
-use flashback_ports::sharing::{Exporter, FolderPicker, ShareSheet};
+use flashback_ports::sharing::{Exporter, FolderPicker, PhotoGallery, ShareSheet};
 use flashback_ports::thumbnails::ThumbnailCache;
 use flashback_ports::trash::{Trash, TrashError};
 
@@ -51,6 +51,8 @@ pub struct Services {
     pub trash: Arc<dyn Trash>,
     pub folders: Arc<dyn FolderPicker>,
     pub exporter: Arc<dyn Exporter>,
+    /// Only phones have one.
+    pub gallery: Option<Arc<dyn PhotoGallery>>,
     pub share_sheet: Arc<dyn ShareSheet>,
     pub settings: Arc<dyn SettingsStore>,
     pub notifier: Arc<dyn Notifier>,
@@ -71,6 +73,9 @@ pub enum Command {
     /// Develops a roll; without a film, with the one that was in the camera.
     Develop(RollId, Option<Film>),
     CancelDeveloping,
+    /// Ends the wait of every roll that still has to wait. They stay in the
+    /// Lab until the user develops them.
+    ReleaseRolls,
     /// Asks for a folder and copies the developed photos there.
     Export {
         id: RollId,
@@ -79,6 +84,8 @@ pub enum Command {
         /// The title of the window that asks for the folder.
         title: String,
     },
+    /// Copies the developed photos to the pictures of the phone.
+    SaveToGallery(RollId),
     /// Gets photos ready for other apps. Answered with [`Event::Share`].
     Share {
         id: RollId,
@@ -87,7 +94,7 @@ pub enum Command {
         /// Packs them into one zip file.
         zip: bool,
     },
-    /// Stops an export, or the packing of a zip file.
+    /// Stops an export, saving to the gallery or the packing of a zip file.
     CancelExport,
     /// Shows the files of a roll in the file manager.
     ShowFolder(RollId),
@@ -238,6 +245,8 @@ pub struct RollSummary {
     pub date: Day,
     /// The film that was in the camera, if known.
     pub film: Option<String>,
+    /// The name of the film it was developed with.
+    pub developed_with: Option<String>,
     pub photos: usize,
     /// In the Gallery if true, else in the Lab.
     pub developed: bool,
@@ -434,11 +443,13 @@ impl Engine {
                     job.cancel.store(true, Ordering::Relaxed);
                 }
             }
+            Command::ReleaseRolls => self.release_rolls(),
             Command::Export {
                 id,
                 originals,
                 title,
             } => self.export(&id, originals, title),
+            Command::SaveToGallery(id) => self.save_to_gallery(&id),
             Command::Share { id, photos, zip } => self.share(&id, &photos, zip),
             Command::CancelExport => self.cancel_export(),
             Command::ShowFolder(id) => self.show_folder(&id),
@@ -526,6 +537,7 @@ impl Engine {
                 let film = Film::by_name(name);
                 film.map_or_else(|| name.clone(), |film| film.label().to_owned())
             }),
+            developed_with: self.listed_with(roll),
             photos: roll.frames.len(),
             developed: roll.developed,
             can_develop: roll.frames.iter().any(|frame| frame.jpg_downloaded),

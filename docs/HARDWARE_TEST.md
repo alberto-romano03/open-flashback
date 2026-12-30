@@ -29,7 +29,10 @@ Also worth a try: drag the title bar and the window edges with the mouse, and mo
 
 ## Android
 
-Not done yet. Do the steps in order and stop at the first one that fails. The log comes with
+A Galaxy A32 with Android 13 found a ONE35 V2, got its four photos with "Only JPEG" over both kinds of Wi-Fi and then deleted them
+from the camera. DNGs, the self-timer, a cancelled transfer and one in the background are not tested yet.
+
+Do the steps in order and stop at the first one that fails. The log comes with
 `adb logcat -s RustStdoutStderr`; it contains no password and no key.
 
 The app on the phone has a key of its own. For a camera that belongs to the app on the PC, either enter the key of the PC on the

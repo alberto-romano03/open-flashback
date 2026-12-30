@@ -1,16 +1,17 @@
 # Android
 
-Unfinished. There is no release, and nobody has used it with a real camera yet.
+Unfinished. There is no release.
 
 | Part | State |
 |---|---|
 | Pages, themes, developing | Work |
 | Photos in `Documents/OpenFlashback` | Work on Android 13. Not tested on Android 10 and earlier, where the app asks for a permission first |
-| Finding the camera, transfer, self-timer | Written, not tested with a camera. They work with a simulated one |
-| Joining the camera's own Wi-Fi | Written, not tested. Android 8 and 9 do it in another way than later versions |
+| Finding the camera, transfer over the own Wi-Fi, "Delete from camera after" | Work on Android 13 with a ONE35 V2 and "Only JPEG" |
+| Self-timer | Works with a simulated camera, not tested with a real one |
+| Joining the camera's own Wi-Fi | Works on Android 13. Not tested on Android 8 and 9, which do it in another way |
 | Choosing and showing folders, adding and exporting filters, Pick and Share | Written, not tested on a phone |
 | Reminders, work in the background | Written, not tested on a phone |
-| Encrypted camera key and Wi-Fi passwords | Written, not tested on a phone |
+| Encrypted camera key and Wi-Fi passwords | The key works on Android 13 and stays after an update. Passwords not checked |
 
 It is made for Android 8 (API 26) and later on 64-bit phones (`arm64-v8a`). The library that draws the pages, Skia, comes ready-made
 only for these.
@@ -19,7 +20,7 @@ Tested on one phone:
 
 | Phone | Android | Result | First start | Memory |
 |---|---|---|---|---|
-| Samsung Galaxy A32 (SM-A325F) | 13 | An earlier build, with a simulated camera: what is marked with "Work" above | 3.8 s, of which about 1.4 s for the simulated camera | 175 MB at the start, 485 MB after using every page, of which 290 MB are graphics |
+| Samsung Galaxy A32 (SM-A325F) | 13 | What is marked with "Work" above | 3.8 s, of which about 1.4 s for the simulated camera | 175 MB at the start, 485 MB after using every page, of which 290 MB are graphics |
 
 ## Building
 

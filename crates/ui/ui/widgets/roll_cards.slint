@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Texts } from "../texts.slint";
-import { DialogKind, Library, RollCard, Shell } from "../state.slint";
+import { DialogKind, Library, RollCard, Shell, Tile } from "../state.slint";
 import { ButtonKind, IconButton, PillButton, Pressable } from "button.slint";
 import { Chip } from "chip.slint";
 import { PhotoTile } from "photo_tile.slint";
@@ -157,33 +157,88 @@ export component LabCard inherits Rectangle {
     }
 }
 
-// A developed roll.
+// A photo on paper, with a wider edge at its foot.
+component Print inherits Rectangle {
+    in property <Tile> tile;
+
+    width: Library.preview-size + 2 * Theme.print-edge;
+    height: Library.preview-size + Theme.print-edge + Theme.print-foot;
+    border-radius: 4px;
+    background: Theme.print;
+    border-width: Theme.print-line;
+    border-color: Theme.border;
+
+    PhotoTile {
+        x: Theme.print-edge;
+        y: Theme.print-edge;
+        width: Library.preview-size;
+        height: Library.preview-size;
+        radius: 0px;
+        tile: root.tile;
+    }
+}
+
+// A developed roll: its name on a band of colour, and prints that reach into it.
 export component GalleryCard inherits Pressable {
     in property <RollCard> roll;
 
     label: root.roll.title;
+    accessible-description: details.text;
     height: Theme.gallery-card + Library.preview-size;
     border-radius: Theme.radius-card;
     background: root.pressed ? Theme.surface.darker(4%) : root.hovered ? Theme.surface.darker(1.5%) : Theme.surface;
-    border-width: root.has-focus ? Theme.focus-ring : 1px;
-    border-color: root.has-focus ? Theme.brand : Theme.border;
+    border-width: 1px;
+    border-color: Theme.border;
     clicked => {
         Library.open(root.roll.id);
     }
 
-    VerticalLayout {
-        padding: Theme.space-16;
-        spacing: Theme.space-16;
+    Rectangle {
+        y: 0;
+        height: Theme.gallery-band;
+        border-top-left-radius: root.border-radius;
+        border-top-right-radius: root.border-radius;
+        background: root.pressed ? Theme.roll-band.darker(12%) : root.hovered ? Theme.roll-band.darker(5%) : Theme.roll-band;
+        animate background { duration: Theme.quick; }
+    }
 
-        Header {
-            roll: root.roll;
-            icon: @image-url("../../assets/icons/gallery.svg");
-            fill: Theme.soft;
-            ink: Theme.text;
-            details: Texts.date(root.roll.date);
+    HorizontalLayout {
+        y: Theme.space-8;
+        height: 52px;
+        padding-left: Theme.space-16;
+        padding-right: Theme.space-8;
+        spacing: Theme.space-8;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+
+            Text {
+                text: root.roll.title;
+                color: Theme.on-dark;
+                font-family: Theme.font-display;
+                font-size: Theme.size-title;
+                font-weight: 700;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            details := Text {
+                text: Texts.gallery-details(root.roll.date, root.roll.photos, root.roll.film);
+                color: Theme.on-dark;
+                font-size: 13px;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
 
             IconButton {
                 icon: @image-url("../../assets/icons/pencil.svg");
+                ink: Theme.on-dark;
+                hover-fill: Theme.dark-hover;
                 label: @tr("Rename");
                 clicked => {
                     Shell.dialog-roll = root.roll;
@@ -191,46 +246,49 @@ export component GalleryCard inherits Pressable {
                 }
             }
         }
+    }
 
-        HorizontalLayout {
-            height: Library.preview-size;
-            spacing: Theme.space-8;
-            alignment: start;
+    for tile[index] in root.roll.previews: Print {
+        x: Theme.space-16 + index * (self.width + Theme.space-8);
+        y: Theme.gallery-band - Theme.print-overlap;
+        tile: tile;
+    }
 
-            for tile in root.roll.previews: PhotoTile {
-                width: Library.preview-size;
-                tile: tile;
-            }
+    HorizontalLayout {
+        y: parent.height - self.height - Theme.space-12;
+        height: Theme.button-height;
+        padding-left: Theme.space-8;
+        padding-right: Theme.space-16;
 
-            if root.roll.more > 0: Rectangle {
-                width: Library.preview-size;
-                border-radius: Theme.radius-tile;
-                background: Theme.surface-cream;
-
-                Text {
-                    text: "+\{root.roll.more}";
-                    color: Theme.text-secondary;
-                    font-size: 16px;
-                    font-weight: 600;
-                }
-            }
-        }
-
-        Actions {
-            delete => {
+        // In the left corner, away from the main button in the right one.
+        IconButton {
+            icon: @image-url("../../assets/icons/trash.svg");
+            ink: Theme.destructive;
+            label: @tr("Delete");
+            clicked => {
                 Shell.dialog-roll = root.roll;
                 Shell.dialog = DialogKind.delete-roll;
             }
+        }
 
-            PillButton {
-                text: @tr("Export");
-                icon: @image-url("../../assets/icons/folder-output.svg");
-                kind: ButtonKind.soft;
-                clicked => {
-                    Shell.dialog-roll = root.roll;
-                    Shell.dialog = DialogKind.export-roll;
-                }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+
+        PillButton {
+            text: @tr("Export");
+            icon: @image-url("../../assets/icons/folder-output.svg");
+            kind: ButtonKind.soft;
+            clicked => {
+                Shell.dialog-roll = root.roll;
+                Shell.dialog = DialogKind.export-roll;
             }
         }
+    }
+
+    if root.has-focus: Rectangle {
+        border-radius: root.border-radius;
+        border-width: Theme.focus-ring + 1px;
+        border-color: Theme.text;
     }
 }

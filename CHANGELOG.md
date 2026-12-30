@@ -11,6 +11,8 @@
 - The films are shown on a real photo instead of a drawing
 - A message no longer disappears at once if it comes just when the one before ends
 - An open roll shows the film it was developed with
+- New roll cards in the Gallery: the name on a band in the colour of your camera, with the number of photos and the film, and the
+  first photos as prints on paper
 - While a roll is developed, a film rolls out of its cassette. The animation is simple, so that the computer has time for the photos
 - Rolls that wait 24 hours can be set free early: **Bribe the lab with coffee** in the settings. They stay in the Lab until you develop
   them

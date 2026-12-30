@@ -123,6 +123,14 @@ export global Theme {
     out property <color> flash: #ffffff;
     out property <color> scrim: self.night ? #000000a6 : #2f282399;
 
+    // The name of a roll. The same by night, when the brighter colour would
+    // dazzle.
+    out property <color> roll-band: self.look.brand;
+
+    // Photo paper. On dark cards it needs no line around it.
+    out property <color> print: self.night ? #ddd5ca : #ffffff;
+    out property <length> print-line: self.night ? 0px : 1px;
+
     // The photo viewer
     out property <color> dark: #2f2823;
     out property <color> on-dark: #fcfaf6;
@@ -195,9 +203,14 @@ export global Theme {
     out property <length> floating-clearance: 80px;
     out property <length> card-gap: 16px;
     out property <length> lab-card: 136px;
-    // Without its previews. Four of them fill the width, up to this size.
-    out property <length> gallery-card: 152px;
-    out property <length> largest-preview: 140px;
+    // Without its photos. Three of them fill the width, up to this size.
+    out property <length> gallery-card: self.gallery-band + self.print-foot + self.print-edge - self.print-overlap + self.button-height + 2 * self.space-12;
+    out property <length> gallery-band: 98px;
+    // How far the prints reach into the band above them.
+    out property <length> print-overlap: 28px;
+    out property <length> print-edge: 5px;
+    out property <length> print-foot: 15px;
+    out property <length> largest-preview: 170px;
     out property <length> wide-from: 1100px;
 }
 

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2026-12-30 11:55+0000\n"
+"POT-Creation-Date: 2026-12-30 12:09+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -89,6 +89,7 @@ msgstr ""
 msgid "{} and all its photos ({}) will be moved to the Recycle Bin."
 msgstr ""
 
+#: ui/screens/dialogs.slint:94 ui/widgets/roll_cards.slint:60
 #: ui/screens/dialogs.slint:94 ui/widgets/roll_cards.slint:60
 msgid "Delete"
 msgstr ""
@@ -492,7 +493,7 @@ msgstr ""
 msgid "Photo {}"
 msgstr ""
 
-#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:226
+#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:279
 msgid "Export"
 msgstr ""
 
@@ -1725,122 +1726,128 @@ msgid "No"
 msgstr ""
 
 #: ui/texts.slint:178
+msgid "{n} photo"
+msgid_plural "{n} photos"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/texts.slint:181
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:178
+#: ui/texts.slint:181
 msgid "{n} DNG"
 msgid_plural "{n} DNGs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:178
+#: ui/texts.slint:181
 msgid "Unknown film"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:181
+#: ui/texts.slint:184
 msgid "Sun"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:181
+#: ui/texts.slint:184
 msgid "Mon"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:181
+#: ui/texts.slint:184
 msgid "Tue"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:181
+#: ui/texts.slint:184
 msgid "Wed"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:181
+#: ui/texts.slint:184
 msgid "Thu"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:181
+#: ui/texts.slint:184
 msgid "Fri"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:181
+#: ui/texts.slint:184
 msgid "Sat"
 msgstr ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "Jan"
 msgstr ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "Feb"
 msgstr ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "Mar"
 msgstr ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "Apr"
 msgstr ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "May"
 msgstr ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:186
 msgid "Jun"
 msgstr ""
 
-#: ui/texts.slint:184
+#: ui/texts.slint:187
 msgid "Jul"
 msgstr ""
 
-#: ui/texts.slint:184
+#: ui/texts.slint:187
 msgid "Aug"
 msgstr ""
 
-#: ui/texts.slint:184
+#: ui/texts.slint:187
 msgid "Sep"
 msgstr ""
 
-#: ui/texts.slint:184
+#: ui/texts.slint:187
 msgid "Oct"
 msgstr ""
 
-#: ui/texts.slint:184
+#: ui/texts.slint:187
 msgid "Nov"
 msgstr ""
 
-#: ui/texts.slint:184
+#: ui/texts.slint:187
 msgid "Dec"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:191
 msgid "{0} {1} {2} {3}"
 msgstr ""
 
 #. The windows that ask for a folder.
-#: ui/texts.slint:192
+#: ui/texts.slint:195
 msgid "Save new photos in…"
 msgstr ""
 
-#: ui/texts.slint:193
+#: ui/texts.slint:196
 msgid "Choose a filter"
 msgstr ""
 
-#: ui/texts.slint:194
+#: ui/texts.slint:197
 msgid "Where are your filters?"
 msgstr ""
 
-#: ui/texts.slint:195
+#: ui/texts.slint:198
 msgid "Export roll to…"
 msgstr ""
 
@@ -1902,7 +1909,7 @@ msgstr ""
 msgid "Open folder"
 msgstr ""
 
-#: ui/widgets/roll_cards.slint:187
+#: ui/widgets/roll_cards.slint:242
 msgid "Rename"
 msgstr ""
 

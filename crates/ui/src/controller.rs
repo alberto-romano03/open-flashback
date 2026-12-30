@@ -7,7 +7,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use flashback_core::app::{App, Command, Event, Outcome, RollDetails, RollSummary, Services};
+use flashback_core::app::{
+    App, Command, Event, Outcome, PREVIEWS, RollDetails, RollSummary, Services,
+};
 use flashback_core::film::Film;
 use flashback_core::pictures::{Pictures, Ready, Request, Shape, Source};
 use flashback_core::ports::filters::FilterDetails;
@@ -547,10 +549,12 @@ impl Controller {
             let width =
                 window.window().size().to_logical(scale).width - 2.0 * theme.get_page_margin();
             let columns = ((width + gap) / (SMALLEST_CARD + gap)).floor().max(1.0);
-            // Four previews and three gaps, with whole pixels.
+            // The prints with their gaps and white edges, with whole pixels.
+            let prints = PREVIEWS as f32;
             let card = (width - (columns - 1.0) * gap) / columns;
-            let row = card - 2.0 * theme.get_space_16() - 3.0 * theme.get_space_8();
-            let side = (row / 4.0).clamp(1.0, theme.get_largest_preview());
+            let row = card - 2.0 * theme.get_space_16() - (prints - 1.0) * theme.get_space_8();
+            let side = row / prints - 2.0 * theme.get_print_edge();
+            let side = side.clamp(1.0, theme.get_largest_preview());
             let side = (side * scale).floor() as u32;
             for rows in [&self.lab, &self.gallery] {
                 let changed = rows.grid.columns.replace(columns as usize) != columns as usize;

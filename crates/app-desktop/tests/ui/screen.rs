@@ -340,7 +340,7 @@ fn export_a_roll_with_the_keyboard() {
     let screen = open(&setup);
     screen.control(GALLERY);
     screen.settle();
-    screen.click(349.0, 327.0);
+    screen.click(349.0, 358.0);
     assert!(dialog(&screen) == DialogKind::ExportRoll);
     // The switch has the focus; then Cancel and "Choose folder" follow.
     screen.press(" ");
@@ -1230,8 +1230,11 @@ fn everything_fits_into_a_phone() {
     });
     screen.settle();
     let side = screen.0.global::<Library>().get_preview_size();
-    assert!(4.0 * side + 3.0 * 8.0 <= 320.0 - 2.0 * 16.0, "{side}");
-    screen.click(290.0, 127.0 + 92.0 + side + 22.0);
+    assert!(
+        3.0 * (side + 10.0) + 2.0 * 8.0 <= 320.0 - 2.0 * 16.0,
+        "{side}"
+    );
+    screen.click(290.0, 127.0 + 124.0 + side);
     assert!(dialog(&screen) == DialogKind::ExportRoll);
 }
 

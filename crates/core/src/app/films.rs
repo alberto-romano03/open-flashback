@@ -109,6 +109,16 @@ impl Engine {
             .or_else(|| roll.developed_film_label.clone())
     }
 
+    /// The same for a list of rolls, which must not look into the folder for
+    /// each of them: with the films as they were when last listed.
+    pub(super) fn listed_with(&self, roll: &Roll) -> Option<String> {
+        let name = roll.developed_film.as_deref()?;
+        Film::by_name(name)
+            .or_else(|| self.films.iter().find(|film| film.key() == name).cloned())
+            .map(|film| film.label().to_owned())
+            .or_else(|| roll.developed_film_label.clone())
+    }
+
     fn own_film(&self, key: &str) -> Option<Arc<OwnFilm>> {
         self.films().into_iter().find_map(|film| match film {
             Film::Own(own) if own.key() == key => Some(own),

@@ -81,6 +81,8 @@ fn text_is_readable_in_every_theme() {
                     theme.get_destructive_fill(),
                 ),
                 ("message bar", theme.get_surface(), theme.get_text()),
+                ("surface on brand", theme.get_surface(), theme.get_brand()),
+                ("name of a roll", theme.get_on_dark(), theme.get_roll_band()),
                 ("on-dark", theme.get_on_dark(), theme.get_dark()),
             ];
             for (name, one, other) in pairs {

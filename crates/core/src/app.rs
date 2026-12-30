@@ -241,6 +241,8 @@ pub struct RollSummary {
     pub date: Day,
     /// The film that was in the camera, if known.
     pub film: Option<String>,
+    /// The name of the film it was developed with.
+    pub developed_with: Option<String>,
     pub photos: usize,
     /// In the Gallery if true, else in the Lab.
     pub developed: bool,
@@ -530,6 +532,7 @@ impl Engine {
                 let film = Film::by_name(name);
                 film.map_or_else(|| name.clone(), |film| film.label().to_owned())
             }),
+            developed_with: self.listed_with(roll),
             photos: roll.frames.len(),
             developed: roll.developed,
             can_develop: roll.frames.iter().any(|frame| frame.jpg_downloaded),

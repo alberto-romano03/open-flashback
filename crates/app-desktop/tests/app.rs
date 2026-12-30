@@ -104,6 +104,8 @@ fn a_roll_goes_from_the_lab_to_the_gallery() {
     });
     assert_eq!(progress, (0..=5).map(|done| (done, 5)).collect::<Vec<_>>());
     assert!(rolls[0].developed && !rolls[1].developed);
+    assert_eq!(rolls[0].developed_with.as_deref(), Some("Gold"));
+    assert_eq!(rolls[1].developed_with, None);
     let previews: Vec<_> = rolls[0]
         .previews
         .iter()

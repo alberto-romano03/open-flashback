@@ -25,7 +25,8 @@ export struct RollCard {
     name: string,
     // Shown when there is no name.
     default-title: string,
-    // Empty if unknown.
+    // The one it was developed with, or else the one in the camera. Empty if
+    // unknown.
     film: string,
     date: Date,
     photos: int,
@@ -34,8 +35,6 @@ export struct RollCard {
     // Hours until it can be developed, or 0.
     hours-left: int,
     previews: [Tile],
-    // Photos that are not among the previews.
-    more: int,
 }
 
 // Lists scroll by rows. The last row is only empty space.

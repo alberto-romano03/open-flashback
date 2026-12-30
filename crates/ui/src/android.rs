@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use flashback_core::app::Services;
 use slint::android::android_activity::{MainEvent, PollEvent};
+use slint::platform::WindowEvent;
 use slint::{ComponentHandle as _, PlatformError, Timer, Weak};
 
 pub use slint::android::AndroidApp;
@@ -38,13 +39,17 @@ pub fn run(
     slint::android::init_with_event_listener(app, {
         let shown = shown.clone();
         move |event| {
-            let away = match event {
-                PollEvent::Main(MainEvent::Start) => false,
-                PollEvent::Main(MainEvent::Stop) => true,
-                _ => return,
+            let PollEvent::Main(event) = event else {
+                return;
             };
-            if let Some(window) = shown.borrow().upgrade() {
-                window.set_away(away);
+            let Some(window) = shown.borrow().upgrade() else {
+                return;
+            };
+            match event {
+                MainEvent::Start => window.set_away(false),
+                MainEvent::Stop => window.set_away(true),
+                MainEvent::InitWindow { .. } => measure_again(&window),
+                _ => {}
             }
         }
     })
@@ -89,6 +94,20 @@ pub fn run(
     window.invoke_bars_changed();
     window.set_splash(true);
     window.run()
+}
+
+/// Slint 1.19 forgets its measured texts whenever the app leaves the screen, and
+/// a text that changes later keeps its old size. Only a new scale makes it
+/// measure all of them.
+fn measure_again(window: &AppWindow) {
+    let window = window.window();
+    let scale = window.scale_factor();
+    for scale_factor in [scale * 1.001, scale] {
+        let event = WindowEvent::ScaleFactorChanged { scale_factor };
+        if let Err(error) = window.dispatch_event_with_result(event) {
+            tracing::warn!(%error, "texts may have a wrong size");
+        }
+    }
 }
 
 fn is_dark(color: slint::Color) -> bool {

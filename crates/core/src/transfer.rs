@@ -21,7 +21,7 @@ use crate::library::{new_roll, older_roll_id, roll_id};
 use crate::messages::{Line, Problem, Step};
 use crate::protocol::gatt::{
     ACCESS_POINT_ADDRESS, Characteristic, ERROR_NOT_OWNER, SERVICE, WifiFailure, WifiMode,
-    WifiStatus, wifi_setup,
+    WifiStatus, set_clock, wifi_setup,
 };
 use crate::protocol::http::{
     CAMERA_PATH, CameraInfo, PARAMS_PATH, ReplyError, RollParams, TERMINATE_PATH, parse_listing,
@@ -318,6 +318,9 @@ impl Run<'_> {
                 Err(LinkError::Refused(ERROR_NOT_OWNER)) => return Err(TransferError::NotOwner),
                 result => result?,
             }
+            if write.characteristic == Characteristic::Token {
+                self.set_clock(link);
+            }
         }
 
         let address = self.camera_address(link)?;
@@ -329,6 +332,16 @@ impl Run<'_> {
             self.end_session(address);
         }
         result
+    }
+
+    /// The camera writes its time into the photos. They are worth more than the
+    /// right date, so a failure changes nothing.
+    fn set_clock(&self, link: &dyn CameraLink) {
+        let write = set_clock(&self.tools.clock.local());
+        match link.write(write.characteristic.uuid(), &write.value) {
+            Ok(()) => tracing::info!("the clock of the camera is set"),
+            Err(error) => tracing::warn!(%error, "the clock of the camera was not set"),
+        }
     }
 
     /// Without this the camera keeps showing the old number of shots after its

@@ -199,6 +199,7 @@ fn photos_arrive_over_the_home_network() {
         [
             "connect",
             "write fb00",
+            "write fb23",
             "write fb01",
             "write fb05",
             "write fb06",
@@ -225,7 +226,7 @@ fn photos_arrive_over_the_cameras_network() {
     let report = running.done(running.order(WifiMode::AccessPoint));
     assert_eq!(report.downloaded, 6);
     let log = steps(running.setup.camera.take_log());
-    assert_eq!(log[6], "join Home");
+    assert_eq!(log[7], "join Home");
     assert_eq!(log[log.len() - 3..], END);
 }
 
@@ -645,6 +646,21 @@ fn nothing_is_deleted_if_the_jpgs_are_unknown() {
     );
     assert!(report.kept_all);
     assert_eq!(running.setup.camera.files().len(), 6);
+}
+
+#[test]
+fn the_camera_gets_the_local_time() {
+    let running = start();
+    let camera = &running.setup.camera;
+    camera.change(|camera| camera.refuses_clock = true);
+    let report = running.done(running.order(WifiMode::Station));
+    assert_eq!((report.downloaded, report.failed.len()), (6, 0));
+    assert_eq!(camera.time(), None);
+
+    camera.change(|camera| camera.refuses_clock = false);
+    running.done(running.order(WifiMode::Station));
+    // Noon on 15 August 2026, which is today in these tests.
+    assert_eq!(camera.time(), Some(1_786_795_200));
 }
 
 #[test]

@@ -63,6 +63,8 @@ pub struct Behaviour {
     pub jpg: Vec<FakeFile>,
     /// Body of `/params`; `None` answers with an error.
     pub params: Option<String>,
+    /// The answer to a write that sets the clock is an error.
+    pub refuses_clock: bool,
     /// Status of the reply when the folder of the DNGs is listed.
     pub raw_folder_status: u16,
     /// Status of the reply when the JPG folder is listed.
@@ -101,6 +103,7 @@ impl Default for Behaviour {
             params: Some(
                 r##"{"film_type_id":7,"film_type_name":"#flashbackgold","length":27}"##.to_owned(),
             ),
+            refuses_clock: false,
             raw_folder_status: 200,
             jpg_folder_status: 200,
             hide_sizes: false,
@@ -121,6 +124,8 @@ struct State {
     linked: bool,
     authorised: bool,
     password: String,
+    /// What the clock was set to.
+    time: Option<u64>,
     /// The Wi-Fi of the camera works.
     online: bool,
     /// 1 joins a network, 2 opens one.
@@ -226,6 +231,11 @@ impl FakeCamera {
     /// What happened so far, one line for each step. Clears the list.
     pub fn take_log(&self) -> Vec<String> {
         std::mem::take(&mut lock(&self.state).log)
+    }
+
+    /// What the clock was set to, in seconds.
+    pub fn time(&self) -> Option<u64> {
+        lock(&self.state).time
     }
 
     /// Names of the files that are still on the camera.
@@ -340,6 +350,8 @@ impl CameraLink for FakeLink {
         match id {
             0xfb01 => state.mode = value.first().copied().unwrap_or_default(),
             0xfb11 if value == [1] => return state.shoot(),
+            0xfb23 if state.behaviour.refuses_clock => return Err(LinkError::Refused(0x03)),
+            0xfb23 => state.time = value.try_into().ok().map(u64::from_le_bytes),
             0xfb06 => state.password = String::from_utf8_lossy(value).into_owned(),
             0xfb04 => {
                 let expected = &state.behaviour.wifi_password;

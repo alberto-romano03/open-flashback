@@ -3,6 +3,8 @@
 use std::fmt;
 use std::net::Ipv4Addr;
 
+use flashback_ports::datetime::LocalDateTime;
+
 use crate::token::OwnerToken;
 
 /// The camera's Bluetooth service.
@@ -29,6 +31,7 @@ pub enum Characteristic {
     Password = 0xfb06,
     /// `01` takes a photo at once.
     Shutter = 0xfb11,
+    Clock = 0xfb23,
 }
 
 impl Characteristic {
@@ -79,6 +82,15 @@ pub fn wifi_setup(token: &OwnerToken, mode: WifiMode, ssid: &str, password: &str
         characteristic,
         value,
     })
+}
+
+/// Sets the clock of the camera. It knows no time zones and gets the time on
+/// the wall, in seconds since 1970. The token must come first.
+pub fn set_clock(now: &LocalDateTime) -> Write {
+    Write {
+        characteristic: Characteristic::Clock,
+        value: now.seconds_since_1970().to_le_bytes().to_vec(),
+    }
 }
 
 /// What [`Characteristic::WifiStatus`] says.
@@ -164,6 +176,15 @@ mod tests {
             wifi_setup(&token, WifiMode::AccessPoint, "", "")[1].value,
             [2]
         );
+    }
+
+    #[test]
+    fn the_clock_gets_the_time_on_the_wall() {
+        let now = LocalDateTime::new((2026, 12, 30), (19, 30, 5), 0).unwrap();
+        let write = set_clock(&now);
+        assert_eq!(write.characteristic.uuid() >> 96, 0xfb23);
+        // 1798659005
+        assert_eq!(write.value, [0xBD, 0x5B, 0x35, 0x6B, 0, 0, 0, 0]);
     }
 
     #[test]

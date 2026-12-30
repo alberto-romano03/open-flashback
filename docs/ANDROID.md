@@ -53,6 +53,8 @@ same way as for a real roll.
 - Photos in `Documents/OpenFlashback` stay when the app is uninstalled. Android does not let the app see them after it is installed
   again or after its data is cleared in the settings of the phone. An update keeps them.
 - Two fingers zoom in an open photo.
+- Android shows a start screen of its own before the app draws anything. It has the sun of the opening, and follows the dark mode of
+  the phone, not the one of the app.
 - The app can save only in `Documents` and `Download` on the phone itself, not on a memory card or in a cloud. Android 11 and later
   allow no more without access to all files, which the app does not ask for.
 - **Add new filter** copies the picture into the app's folder `Filters`. Filters that another app or a PC put there stay hidden from

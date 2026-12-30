@@ -1,6 +1,6 @@
 # Testing with a camera
 
-All steps worked with a ONE35 V2. Repeat them after changes to the connection, the transfer or the key.
+Steps 1 to 13 worked with a ONE35 V2. Repeat them after changes to the connection, the transfer or the key.
 Do the steps in order and stop at the first one that fails.
 The log is in `%LOCALAPPDATA%\OpenFlashback\logs\openflashback.log`; it contains no password and no key.
 
@@ -22,10 +22,31 @@ Switch **"Delete from camera after" off** for each transfer until step 7.
 | 12 | With shots left and the shutter wound: Camera page, **Self-timer**, "Start" | The camera takes one photo about a second after zero, the page says "Photo taken", then "Wind the camera", and the camera has one shot less. Write down how late the photo was; the log has the time as `took` |
 | 13 | On the same page, press the shutter button of the camera by hand. Wind it, start again and press "Cancel" | "Wind the camera" while it is not wound. After "Cancel" no photo is taken |
 
+| 14 | After a transfer with the clock of the PC right, take a photo and transfer it. Look at its date and time in the properties of the file | The time of the photo, not hours or years off. **Not tested yet** |
+
 To see step 10 with a camera that this app owns already, use "New key" in Settings first. A PC that used an earlier version keeps
 its old key until then, so steps 1 to 9 alone do not test a new one.
 
 Also worth a try: drag the title bar and the window edges with the mouse, and move the window to a screen with another scale.
+
+## ONE75
+
+Nobody has tried the app with a ONE75 yet. If you have one, thank you for testing it.
+
+Save your roll with the official app first, or use photos that you can lose. Leave "Delete from camera after" **off** until step 6, and
+do not hold the reset button down: what that erases on a ONE75 is unknown. Then open an issue and choose **ONE75 test**. Do not post your
+serial number or your key.
+
+| | Do this | Write down |
+|---|---|---|
+| 1 | Open the app near the camera | Are name, colour, battery and shots left right? Which firmware is it? |
+| 2 | Transfer with **Your Wi-Fi** and both kinds of files | Number and size of the JPEGs and DNGs. Are they the right way up? |
+| 3 | Transfer with **The camera's Wi-Fi** | Does your own Wi-Fi come back? |
+| 4 | Self-timer with the shutter wound | One photo and one shot less? |
+| 5 | Take one double exposure and transfer it | One file or two? How many shots less? |
+| 6 | With everything stored twice: switch "Delete from camera after" on | Are the photos gone, and is the counter back to the full roll? How many shots is that? |
+| 7 | Take a photo after a transfer and transfer it | Are the date and time of the file right? |
+| 8 | Develop a roll with two films | Do the colours look right? |
 
 ## Android
 

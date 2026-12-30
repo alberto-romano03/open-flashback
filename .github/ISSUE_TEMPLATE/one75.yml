@@ -1,0 +1,52 @@
+name: ONE75 test
+description: You have a Flashback ONE75 and tried the app with it
+title: "ONE75: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Nobody has tested the app with a ONE75 before you, so every answer helps, also "it does not work".
+
+        **Do not post** the serial number of your camera, your key, the name or password of your Wi-Fi, or photos of people.
+        The log contains the serial number. Replace it before you paste anything.
+
+        The steps are in [HARDWARE_TEST.md](https://github.com/alberto-romano03/open-flashback/blob/develop/docs/HARDWARE_TEST.md#one75).
+        Leave "Delete from camera after" off until you have all photos twice.
+  - type: input
+    id: app
+    attributes:
+      label: App and system
+      placeholder: 1.3.0, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: camera
+    attributes:
+      label: Colour and firmware of the camera
+      description: On the Camera page, the round "i" button
+      placeholder: Black, 0.9.9
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: What happened at each step
+      placeholder: |
+        1. Name, colour, battery and shots left are right
+        2. 12 JPEGs and 12 DNGs, 4160 x 3120
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log, if something went wrong
+      description: Without the serial number
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no serial number, key, network name or password in this text
+          required: true

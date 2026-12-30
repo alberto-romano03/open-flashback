@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2026-12-30 12:48+0000\n"
+"POT-Creation-Date: 2026-12-30 13:03+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -493,12 +493,12 @@ msgstr ""
 msgid "Sample photo"
 msgstr ""
 
-#: ui/screens/editor.slint:468 ui/screens/roll.slint:308
+#: ui/screens/editor.slint:468 ui/screens/roll.slint:310
 msgid "Photo {}"
 msgstr ""
 
-#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:242
-#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:242
+#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:245
+#: ui/screens/editor.slint:522 ui/widgets/roll_cards.slint:245
 msgid "Export"
 msgstr ""
 
@@ -640,27 +640,27 @@ msgid_plural "{0} of {n} photos selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/roll.slint:203 ui/widgets/roll_cards.slint:265
+#: ui/screens/roll.slint:204 ui/widgets/roll_cards.slint:257
 msgid "Save to gallery"
 msgstr ""
 
-#: ui/screens/roll.slint:212
+#: ui/screens/roll.slint:214
 msgid "Select none"
 msgstr ""
 
-#: ui/screens/roll.slint:212
+#: ui/screens/roll.slint:214
 msgid "Select all"
 msgstr ""
 
-#: ui/screens/roll.slint:224
+#: ui/screens/roll.slint:226
 msgid "No photos"
 msgstr ""
 
-#: ui/screens/roll.slint:225
+#: ui/screens/roll.slint:227
 msgid "This roll is empty."
 msgstr ""
 
-#: ui/screens/roll.slint:241
+#: ui/screens/roll.slint:243
 msgid "Photos"
 msgstr ""
 

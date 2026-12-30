@@ -487,22 +487,19 @@ fn the_splash_blocks_clicks_and_goes_away() {
     let setup = setup();
     let screen = open(&setup);
     screen.0.set_splash(true);
-    // Halfway, the teal stripe is on the page.
-    let teal = |screen: &Screen| {
+    // The sun is in the middle, where the page is empty.
+    let sun = |screen: &Screen| {
         let picture = screen.draw();
-        let below_the_bar = &picture.as_slice()[440 * 60..440 * 200];
-        let is_teal =
-            |pixel: &&slint::Rgba8Pixel| (pixel.r, pixel.g, pixel.b) == (0x3b, 0x7b, 0x80);
-        below_the_bar.iter().filter(is_teal).count()
+        let middle = &picture.as_slice()[440 * 260..440 * 460];
+        let is_sun = |pixel: &&slint::Rgba8Pixel| (pixel.r, pixel.g, pixel.b) == (0xf5, 0xb8, 0x45);
+        middle.iter().filter(is_sun).count()
     };
-    let mut most = 0;
-    screen.until("the stripe", |app| {
+    screen.until("the sun", |app| {
         if !app.get_splash() {
             // A busy computer missed it. Show it again.
             app.set_splash(true);
         }
-        most = teal(&screen);
-        most > 5000
+        sun(&screen) > 3000
     });
     // Gallery in the navigation bar.
     screen.click(265.0, 675.0);

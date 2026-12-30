@@ -32,7 +32,6 @@ export component AppWindow inherits Window {
     in property <[image]> sunburst-frames;
     // The opening animation; off until the program asks for it.
     in-out property <bool> splash;
-    pure callback splash-stripe(length, length, color) -> image;
     in-out property <int> current-section: 0;
     callback toggle-maximize();
     // The background threads have news.
@@ -438,7 +437,7 @@ export component AppWindow inherits Window {
             y: 0;
             width: root.width;
             height: root.height;
-            stripe: root.splash-stripe(root.width, root.height, Theme.look.strap);
+            frames: root.sunburst-frames;
             finished => {
                 root.splash = false;
                 title-bar.spin(1);

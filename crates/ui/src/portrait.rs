@@ -2,8 +2,6 @@
 
 use slint::{Color, Image};
 
-use crate::splash::hex;
-
 /// A camera with this body and strap. One can look inside a clear one.
 pub(crate) fn portrait(body: Color, strap: Color, clear: bool) -> Image {
     // The same colour all around, also where the strap crosses the edge.
@@ -13,6 +11,16 @@ pub(crate) fn portrait(body: Color, strap: Color, clear: bool) -> Image {
         tracing::warn!(%error, "a theme could not be drawn");
         Image::default()
     })
+}
+
+/// The way colours are written in drawings.
+fn hex(colour: Color) -> String {
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        colour.red(),
+        colour.green(),
+        colour.blue()
+    )
 }
 
 /// The edge lies wholly inside the picture; otherwise its outer half is cut off.

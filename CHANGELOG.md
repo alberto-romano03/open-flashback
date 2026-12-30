@@ -23,6 +23,7 @@
   JPEG and DNG and deleted nothing
 - Name and password of the camera's Wi-Fi are folded away, because they work as they are. The log is gone from the transfer page
 - Dark mode spreads in a circle from its switch, which is only in the settings now
+- A new opening: the sun of the logo turns to the side, and the word grows out from behind it
 - A new logo in the title bar; its sun turns when something happens
 - Photos glide from one to the next instead of jumping. They follow the finger or the mouse, and a short swipe is enough. Zooming with
   a button, the wheel or a double click and scrolling with the keyboard are smooth too

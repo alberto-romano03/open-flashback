@@ -129,7 +129,7 @@ Developing real 12.8-megapixel photos, including reading and writing the files:
 | Earlier Flutter version, GPU | 1260 to 1513 ms | about 850 MB |
 
 Scrolling needs up to 62 % of one core in a maximised window. Moving a zoomed photo stays just under 60 frames per second there.
-The opening animation covers the window for 1.75 seconds while the app loads.
+The opening animation covers the window for 1.6 seconds while the app loads.
 
 To repeat it:
 

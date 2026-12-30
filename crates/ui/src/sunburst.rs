@@ -1,4 +1,4 @@
-//! Frames of the turning sunburst in the title bar.
+//! Frames of the turning sunburst in the title bar and in the opening animation.
 //!
 //! Slint's software renderer cannot rotate images, so the star is drawn at a
 //! few angles up front. It has 12 points and looks the same every 30 degrees,

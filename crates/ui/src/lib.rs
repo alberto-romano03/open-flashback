@@ -17,7 +17,6 @@ mod rows;
 mod scene;
 mod self_timer;
 mod sharing;
-mod splash;
 mod sunburst;
 mod texts;
 mod viewer;
@@ -52,7 +51,6 @@ pub fn main_window() -> Result<AppWindow, PlatformError> {
         // Decoration only: the app works without it.
         Err(error) => tracing::warn!(%error, "the sunburst could not be drawn"),
     }
-    window.on_splash_stripe(splash::stripe);
     window
         .global::<Theme>()
         .set_mobile(cfg!(target_os = "android"));

@@ -29,4 +29,4 @@ The project uses git flow:
 Version numbers follow [semantic versioning](https://semver.org): 1.1.1 only fixes mistakes, 1.2.0 adds something, and 2.0.0 breaks
 something that people rely on, such as reading older rolls.
 
-Your contribution is published under the [MIT licence](LICENSE) of this project.
+Your contribution is published under the [MIT license](LICENSE) of this project.

@@ -503,7 +503,7 @@ mod tests {
 
         // What somebody else added stays.
         let file = own[1].details_file.clone().unwrap();
-        fs::write(&file, r#"{"name":"Old","licence":"CC0"}"#).unwrap();
+        fs::write(&file, r#"{"name":"Old","license":"CC0"}"#).unwrap();
         filters.describe(&own[1], &details).unwrap();
         assert!(fs::read_to_string(&file).unwrap().contains("CC0"));
         assert_eq!(filters.own(&["gold"]).unwrap()[1].details, details);

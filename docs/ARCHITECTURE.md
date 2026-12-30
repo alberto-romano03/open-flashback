@@ -8,11 +8,11 @@ crates/
   core/              all rules: protocol, transfer, library, films, engine
   adapters/          works everywhere: files, JPEG, HTTP, zip, simulated camera
   platform-windows/  Bluetooth, Wi-Fi, encryption, folders, Recycle Bin
-  platform-android/  so far only the clock
+  platform-android/  what only Android can do: Bluetooth, Wi-Fi, key store, reminders, sharing
   ui/                pages, themes, texts
   app-desktop/       puts everything together for Windows
   app-android/       puts everything together for Android
-android/             what turns `app-android` into an app: manifest, icon, Gradle
+android/             what turns `app-android` into an app: manifest, icon, a few Java classes, Gradle
 ```
 
 ```mermaid

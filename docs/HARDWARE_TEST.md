@@ -26,3 +26,24 @@ To see step 10 with a camera that this app owns already, use "New key" in Settin
 its old key until then, so steps 1 to 9 alone do not test a new one.
 
 Also worth a try: drag the title bar and the window edges with the mouse, and move the window to a screen with another scale.
+
+## Android
+
+Not done yet. Do the steps in order and stop at the first one that fails. The log comes with
+`adb logcat -s RustStdoutStderr`; it contains no password and no key.
+
+The app on the phone has a key of its own. For a camera that belongs to the app on the PC, either enter the key of the PC on the
+phone in Settings, or press the reset button of the camera **briefly**. **Never hold it down: that erases the photos.**
+
+Keep **"Delete from camera after" off** until step 8.
+
+| | Do this | Expected |
+|---|---|---|
+| 1 | Open **OpenFlashback**, not the demo, with the camera switched on nearby. Allow what Android asks for | The camera appears with its serial number, battery and shots left. No question for pairing |
+| 2 | Turn Bluetooth off, then on, and press "Try again" | "Bluetooth is off", then the camera again |
+| 3 | In the settings of the phone take the permission away, open the app and refuse it | A message with "Open settings", which opens the page of the app |
+| 4 | Shutter wound: **Self-timer**, "Start" | One photo, about a second after zero |
+| 5 | Transfer with **Your Wi-Fi**. The phone must be in the same network | All photos arrive in `Documents/OpenFlashback`; the roll appears in Lab |
+| 6 | The same again, and look at another app meanwhile, with the screen off for a minute | A notification, and the transfer goes on. Files already here are skipped |
+| 7 | Transfer with **The camera's Wi-Fi**, with mobile data on. Choose "Connect" when Android asks | The files are skipped or arrive, then the phone is back in its own network. Again, but press Cancel: a message, and the phone is back in its network |
+| 8 | Last, with a roll that you have safely stored twice: switch "Delete from camera after" on | All photos are gone from the camera, and it shows 27 shots again |

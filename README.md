@@ -167,9 +167,9 @@ Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep yo
 
 ## Contributing
 
-Bug reports, fixes, translations and new features are welcome. Versions for Android and iOS and support for other Flashback
-cameras are the largest open tasks. The transfer and film code does not depend on Windows and already compiles for Android; a
-mobile version still needs its own Bluetooth, Wi-Fi and app layer. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Bug reports, fixes, translations and new features are welcome. Finishing the version for Android, one for iOS and support for
+other Flashback cameras are the largest open tasks. The transfer and film code does not depend on Windows. See
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 Much of the code, text and artwork was produced with AI tools, directed by a person who also tested the app with a real camera.
 

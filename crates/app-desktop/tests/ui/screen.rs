@@ -3,6 +3,8 @@
 #![allow(clippy::unwrap_used, reason = "helpers of a test may panic")]
 
 use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
 
 use flashback_adapters::fake::{FakeFilters, FakeTokens};
 use flashback_adapters::filters_fs::FsFilters;
@@ -597,6 +599,9 @@ fn only_visible_photos_are_loaded() {
     screen.settle();
     assert!((15..=30).contains(&thumbnails()), "{}", thumbnails());
     screen.press(Key::End);
+    // The list glides there, and a fast computer sees more photos go by. Without
+    // drawing, none does.
+    thread::sleep(Duration::from_millis(400));
     let last = setup
         .store
         .file_path(&id, RollFolder::Jpg, "120.JPG")

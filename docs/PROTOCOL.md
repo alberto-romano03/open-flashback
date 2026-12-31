@@ -1,8 +1,11 @@
-# Camera protocol (Flashback ONE35 V2)
+# Camera protocol (Flashback ONE35 V2 and ONE75)
 
 How the app talks to the camera, byte by byte.
 
 This was worked out only so that owners can use their camera with other programs. It is not an official description and may be wrong for other firmware versions.
+
+**The ONE75** has not been tested. What is said about it here comes from version 1.28.0 of the official app, which treats it like the
+ONE35 V2 everywhere except where this page names a difference. "V2 family" means both.
 
 Two links are used at once:
 
@@ -19,9 +22,9 @@ the data. Payloads under 20 bytes are ignored.
 
 | Offset | Type | Field | Notes |
 |---|---|---|---|
-| 0–1 | u16 | Model | `309` = ONE35, `310` = ONE35 V2 |
+| 0–1 | u16 | Model | `309` = ONE35, `310` = ONE35 V2, `373` = ONE75 **[K]** |
 | 2–5 | u32 | Serial number | |
-| 6–7 | u16 | Variant (body colour) | 0–7 have a drawing in the app; higher values use 7 |
+| 6–7 | u16 | Variant (body colour) | ONE35 V2: 0–7 have a drawing in the app; higher values use 7. ONE75 **[K]**: 0 = silver, 1 = black |
 | 8–11 | u32 | Film type id | Decoded but never shown |
 | 12–13 | u16 | Shots remaining | The app's "shot counter" |
 | 14 | u8 | Battery and charger | `& 0x7F` = percent (clamped to 100), `& 0x80` = charging |
@@ -29,6 +32,7 @@ the data. Payloads under 20 bytes are ignored.
 | 16–17 | u16 | Firmware major | |
 | 18 | u8 | Firmware minor | |
 | 19 | u8 | Firmware patch | |
+| 20–21 | u16 | Length of the roll | Only the V2 family, from firmware 0.9.9 on **[K]**. Missing or 0 means unknown |
 
 Invented example:
 
@@ -36,6 +40,13 @@ Invented example:
 36 01 | 15 CD 5B 07 | 05 00 | 07 00 00 00 | 0C 00 | D7 | 08 | 00 00 | 09 | 06
 model   serial        variant film id       shots   bat  flg  fw maj  min  pat
 310     123456789     5       7             12      87%+charging, wound, fw 0.9.6
+```
+
+A ONE75 with a black body, firmware 0.9.9 and 12 of 27 shots left, also invented:
+
+```
+75 01 | 15 CD 5B 07 | 01 00 | 07 00 00 00 | 0C 00 | D7 | 08 | 00 00 | 09 | 09 | 1B 00
+model   serial        variant film id       shots   bat  flg  fw maj  min  pat  length
 ```
 
 Whether the payload sits in the advertisement or the scan response is **[?]**, so the app scans in **active** mode.
@@ -52,6 +63,7 @@ Whether the payload sits in the advertisement or the scan response is **[?]**, s
 | Char | Access | Payload | Purpose |
 |---|---|---|---|
 | `fb00` | write with response | 16 raw bytes | Owner token. **Must be written first.** |
+| `fb23` | write with response | 8-byte LE u64: seconds since 1970 of the local time | Set the clock, see below |
 | `fb01` | write with response | 1 byte: `00` none, `01` station, `02` access point | Wi-Fi mode |
 | `fb05` | write with response | SSID as UTF-8, no terminator, no length prefix | Network to join (station) or host (AP) |
 | `fb06` | write with response | Password as UTF-8, same format | Wi-Fi password |
@@ -65,10 +77,14 @@ Whether the payload sits in the advertisement or the scan response is **[?]**, s
 |---|---|---|
 | `fb21` | UTF-8 JSON `{film_type_id, film_type_name, length?}` | Set the film. |
 | `fb22` | UTF-8 basename | Delete one frame. Whether the extension is expected is **[?]**. |
-| `fb23` | 8-byte LE u64, seconds | Set clock. Whether local or UTC is **[?]**. |
 | `fbfe` | `01`, write without response | Turn off camera Bluetooth |
 | `fb10` | `01` wound, `00` fired | Read or indicate. The app uses the same flag of the advertisement instead. |
 | `fb03` | none | **[?]** |
+
+**The clock.** The camera gets the time that a clock on the wall shows, counted as if it were UTC: 19:30:05 on 30 December 2026 is
+1798659005, or `BD 5B 35 6B 00 00 00 00`, in every time zone. The official app does this after each connection **[K]**. This app
+does it before a transfer, but not for the self-timer, because it would delay the photo. An error changes nothing. That the dates in the
+photos are right afterwards has not been checked with a camera yet.
 
 [K] also lists `fb12`, `fb20`, `fb30`, `fb31`, `fbff`.
 
@@ -125,6 +141,7 @@ Polling: read, wait 1 s, repeat for up to 30 s. Read errors are tolerated. Any n
 ```
 connect (no pairing)
  fb00  <- token
+ fb23  <- local time (an error is ignored)
  fb01  <- 01 station | 02 AP
  fb05  <- SSID
  fb06  <- password
@@ -164,7 +181,7 @@ disconnect Bluetooth  <- also after an error
   connecting and firing took 1.74 to 1.79 s in four tries, so those photos came about a second after zero.
 - **ATT error `0x82`** as the answer to `fb11` means that the shutter is not wound.
 - After a photo the app ignores the "wound" flag for 2 seconds, because older advertisements may still arrive.
-- The ONE35 V2 can do it with every firmware, the first ONE35 from 0.2.13 on **[K]**.
+- The V2 family can do it with every firmware (the ONE75 **[K]**), the first ONE35 from 0.2.13 on **[K]**.
 - Whether the flash fires, and what `fb11` does with other values, is **[?]**.
 
 ## 6. HTTP
@@ -176,7 +193,7 @@ Timeouts: connect 5 s, send 5 s, receive 10 s (30 s for file downloads).
 |---|---|
 | `GET /camera` | JSON: `modelId`, `variantId`, `serialNumber`, `hardwareRevision?`, `firmwareVersion` |
 | `GET /params` | JSON: `film_type_id`, `film_type_name`, `length`, `captured_media`, `frame_odometer`, `flash_odometer`. Failure is tolerated. |
-| `GET /files/` | Listing, see below. Contains the `.dng` files. |
+| `GET /files/` | Listing, see below. Contains the `.dng` files. The official app expects a `500` here from the ONE35 V2 **[K]**. If JPEGs are wanted too, they are fetched and nothing is deleted. |
 | `GET /files/UNPROCESSED_JPG/` | Listing with the `.jpg` files. Failure is tolerated. |
 | `GET /files/<name>` and `GET /files/UNPROCESSED_JPG/<name>` | File bytes |
 | `DELETE` on either file path | `204` = deleted; `404` = already gone, also success |
@@ -218,3 +235,5 @@ app does the same. A DNG without a JPEG is downloaded first with "Only JPEG", be
 2. **Colour names** of the variants are unknown. The names of the themes are ours.
 3. **JPEG integrity**: the camera sends no checksum. Size and JPEG structure are all that can be checked.
 4. **Large rolls**: how the listing of a full roll behaves is **[?]**.
+5. **ONE75**: what a long press of its reset button erases, how long its rolls are, whether a double exposure is one file or two, and
+   how large its files are, is **[?]**.

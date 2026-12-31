@@ -56,6 +56,7 @@ pub fn main_window() -> Result<AppWindow, PlatformError> {
         .set_mobile(cfg!(target_os = "android"));
     reveal::connect(&window);
     window.global::<Theme>().on_portrait(portrait::portrait);
+    window.global::<Theme>().on_one75(portrait::one75);
     Ok(window)
 }
 

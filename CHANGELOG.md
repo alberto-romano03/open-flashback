@@ -1,10 +1,10 @@
 # Changes
 
-## 1.3.0 (not released yet)
+## 1.3.0 (2026-12-31)
 
 - The Flashback ONE75 as a beta: the app knows its name, both colours and how long its roll is, and transfers and uses the self-timer
   as with the ONE35 V2. Nobody has tested this with a real ONE75 yet, so "Delete from camera after" starts switched off for it
-- The app sets the clock of the camera at the start of a transfer
+- The app sets the clock of the camera at the start of a transfer. Not checked with a real camera yet
 - If the camera cannot list its DNGs, the JPEGs still arrive, and nothing is deleted
 - The camera page shows the length of the roll if the camera tells it, such as "12 of 27"
 

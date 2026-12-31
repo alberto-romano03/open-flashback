@@ -180,6 +180,55 @@ fn camera_pages(screen: &Screen, camera: &FakeCamera, save: Saver) -> Result<(),
     Ok(())
 }
 
+/// What looks different with a ONE75, silver and black.
+fn one75(screen: &Screen, camera: &FakeCamera, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let shell = app.global::<Shell>();
+    app.set_current_section(0);
+    for (variant, colour) in [(0, "silver"), (1, "black")] {
+        camera.change(|camera| {
+            camera.model = 373;
+            camera.variant = variant;
+            camera.firmware = (9, 9);
+        });
+        screen.until("the ONE75", |app| {
+            let cameras = app.global::<Camera>().get_cameras();
+            cameras
+                .iter()
+                .any(|card| card.one75 && card.black == (variant == 1))
+        });
+        for (size, width, height) in [("phone", 360, 640), ("wide", 1280, 720)] {
+            screen.resize(width, height);
+            for night in [false, true] {
+                app.global::<Theme>().set_night(night);
+                screen.settle();
+                let time = if night { "night" } else { "day" };
+                save(&format!("{size}-one75-{colour}-{time}"))?;
+            }
+            app.global::<Theme>().set_night(false);
+        }
+    }
+    for (size, width, height) in [("phone", 360, 640), ("wide", 1280, 720)] {
+        screen.resize(width, height);
+        app.global::<Camera>().invoke_unload(0);
+        app.global::<Unload>().invoke_choose(false);
+        screen.settle();
+        save(&format!("{size}-one75-form"))?;
+        for (kind, name) in [
+            (DialogKind::NotOwner, "not-owner"),
+            (DialogKind::CameraInfo, "info"),
+        ] {
+            shell.set_dialog(kind);
+            screen.settle();
+            save(&format!("{size}-one75-{name}"))?;
+            shell.set_dialog(DialogKind::None);
+        }
+        app.global::<Unload>().invoke_close();
+    }
+    camera.change(|camera| *camera = Behaviour::default());
+    Ok(())
+}
+
 fn wait(screen: &Screen, seconds: f32) {
     let start = std::time::Instant::now();
     while start.elapsed().as_secs_f32() < seconds {
@@ -528,7 +577,7 @@ fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
-    let usage = "usage: screens <library copy> <folder> [scale] [camera|chip|motion|themes|settings|pages|no-filters|own-filters|editor]";
+    let usage = "usage: screens <library copy> <folder> [scale] [camera|one75|chip|motion|themes|settings|pages|no-filters|own-filters|editor]";
     let library = PathBuf::from(arguments.next().ok_or(usage)?);
     let folder = PathBuf::from(arguments.next().ok_or(usage)?);
     let scale: f32 = arguments.next().map_or(Ok(1.0), |scale| scale.parse())?;
@@ -596,6 +645,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         .set_filter_folder(r"C:\Users\You\Documents\OpenFlashback\filters".into());
     if wanted("camera") {
         camera_pages(&screen, &camera, &save)?;
+    }
+    if wanted("one75") {
+        one75(&screen, &camera, &save)?;
     }
     if wanted("chip") {
         navigation(&screen, &save)?;

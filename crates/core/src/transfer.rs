@@ -21,7 +21,7 @@ use crate::library::{new_roll, older_roll_id, roll_id};
 use crate::messages::{Line, Problem, Step};
 use crate::protocol::gatt::{
     ACCESS_POINT_ADDRESS, Characteristic, ERROR_NOT_OWNER, SERVICE, WifiFailure, WifiMode,
-    WifiStatus, wifi_setup,
+    WifiStatus, set_clock, wifi_setup,
 };
 use crate::protocol::http::{
     CAMERA_PATH, CameraInfo, PARAMS_PATH, ReplyError, RollParams, TERMINATE_PATH, parse_listing,
@@ -318,6 +318,9 @@ impl Run<'_> {
                 Err(LinkError::Refused(ERROR_NOT_OWNER)) => return Err(TransferError::NotOwner),
                 result => result?,
             }
+            if write.characteristic == Characteristic::Token {
+                self.set_clock(link);
+            }
         }
 
         let address = self.camera_address(link)?;
@@ -329,6 +332,16 @@ impl Run<'_> {
             self.end_session(address);
         }
         result
+    }
+
+    /// The camera writes its time into the photos. They are worth more than the
+    /// right date, so a failure changes nothing.
+    fn set_clock(&self, link: &dyn CameraLink) {
+        let write = set_clock(&self.tools.clock.local());
+        match link.write(write.characteristic.uuid(), &write.value) {
+            Ok(()) => tracing::info!("the clock of the camera is set"),
+            Err(error) => tracing::warn!(%error, "the clock of the camera was not set"),
+        }
     }
 
     /// Without this the camera keeps showing the old number of shots after its
@@ -404,6 +417,8 @@ impl Run<'_> {
         let web = self.tools.web;
         self.step(Phase::Listing, Step::ReadingDetails)?;
         let info = CameraInfo::parse(&web.get(address, CAMERA_PATH)?)?;
+        // For testers with another model. The serial number is private.
+        tracing::info!(model = ?info.model_id, variant = ?info.variant_id, firmware = info.firmware_version, "the camera answers");
         let params = match web.get(address, PARAMS_PATH) {
             Ok(body) => RollParams::parse(&body).unwrap_or_default(),
             Err(error) => {
@@ -424,7 +439,16 @@ impl Run<'_> {
         let wanted = self.order.wanted;
         let mut files = Vec::new();
         if wanted.includes(MediaKind::Raw) {
-            files = list(MediaKind::Raw)?;
+            match list(MediaKind::Raw) {
+                Ok(raws) => files = raws,
+                // The official app expects this from a ONE35 V2. The JPEGs can
+                // still be fetched, and then nothing is deleted.
+                Err(TransferError::Web(error @ WebError::Status(_))) if wanted == Wanted::Both => {
+                    tracing::warn!(%error, "no list of DNGs");
+                    report.failed.push(("DNG".to_owned(), Problem::Web(error)));
+                }
+                Err(error) => return Err(error),
+            }
         }
         let jpgs = if wanted.includes(MediaKind::Jpg) {
             list(MediaKind::Jpg)
@@ -435,8 +459,8 @@ impl Run<'_> {
             Ok(jpgs) => files.extend(jpgs),
             // A camera without this folder has no JPGs.
             Err(TransferError::Web(WebError::Status(404))) => {}
-            // Nothing else was asked for.
-            Err(error) if wanted == Wanted::Jpg => return Err(error),
+            // There is nothing else to fetch.
+            Err(error) if wanted == Wanted::Jpg || !report.failed.is_empty() => return Err(error),
             Err(error) => {
                 tracing::warn!(%error, "no list of JPEGs");
                 let problem = Problem::from(&error);

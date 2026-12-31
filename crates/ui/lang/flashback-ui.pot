@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2026-12-30 13:03+0000\n"
+"POT-Creation-Date: 2026-12-30 18:44+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -12,58 +12,62 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: ui/screens/camera.slint:78 ui/screens/dialogs.slint:496
+#: ui/screens/camera.slint:77
+msgid "Beta: not tested with a real ONE75 yet"
+msgstr ""
+
+#: ui/screens/camera.slint:88 ui/screens/dialogs.slint:496
 msgid "Camera details"
 msgstr ""
 
-#: ui/screens/camera.slint:95
+#: ui/screens/camera.slint:105
 msgid "{n} shot left"
 msgid_plural "{n} shots left"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/camera.slint:101 ui/texts.slint:176
+#: ui/screens/camera.slint:111 ui/texts.slint:178
 msgid "Armed"
 msgstr ""
 
-#: ui/screens/camera.slint:101 ui/texts.slint:176
+#: ui/screens/camera.slint:111 ui/texts.slint:178
 msgid "Fired"
 msgstr ""
 
-#: ui/screens/camera.slint:111 ui/screens/unload.slint:553
-#: ui/screens/camera.slint:111 ui/screens/unload.slint:553
+#: ui/screens/camera.slint:121 ui/screens/unload.slint:561
+#: ui/screens/camera.slint:121 ui/screens/unload.slint:561
 msgid "Transfer photos"
 msgstr ""
 
-#: ui/screens/camera.slint:119 ui/screens/self_timer.slint:62
-#: ui/screens/camera.slint:119 ui/screens/self_timer.slint:62
+#: ui/screens/camera.slint:129 ui/screens/self_timer.slint:62
+#: ui/screens/camera.slint:129 ui/screens/self_timer.slint:62
 msgid "Self-timer"
 msgstr ""
 
-#: ui/screens/camera.slint:133 ui/widgets/nav_bar.slint:129
+#: ui/screens/camera.slint:143 ui/widgets/nav_bar.slint:129
 msgid "Camera"
 msgstr ""
 
-#: ui/screens/camera.slint:150 ui/screens/library.slint:32
-#: ui/screens/camera.slint:150 ui/screens/library.slint:32
+#: ui/screens/camera.slint:160 ui/screens/library.slint:32
+#: ui/screens/camera.slint:160 ui/screens/library.slint:32
 msgid "Try again"
 msgstr ""
 
-#: ui/screens/camera.slint:158
+#: ui/screens/camera.slint:168
 msgid "Open settings"
 msgstr ""
 
-#: ui/screens/camera.slint:189 ui/screens/self_timer.slint:110
+#: ui/screens/camera.slint:199 ui/screens/self_timer.slint:110
 msgid "Looking for your camera…"
 msgstr ""
 
-#: ui/screens/camera.slint:190
+#: ui/screens/camera.slint:200
 msgid ""
 "Switch the camera on and wind the shutter. Then it can be found over "
 "Bluetooth."
 msgstr ""
 
-#: ui/screens/camera.slint:197
+#: ui/screens/camera.slint:207
 msgid "{n} camera nearby"
 msgid_plural "{n} cameras nearby"
 msgstr[0] ""
@@ -71,7 +75,7 @@ msgstr[1] ""
 
 #: ui/screens/dialogs.slint:61 ui/screens/dialogs.slint:168
 #: ui/screens/dialogs.slint:61 ui/screens/dialogs.slint:168 ui/screens/roll.slint:94
-#: ui/screens/dialogs.slint:61 ui/screens/dialogs.slint:168 ui/screens/roll.slint:94 ui/screens/unload.slint:505
+#: ui/screens/dialogs.slint:61 ui/screens/dialogs.slint:168 ui/screens/roll.slint:94 ui/screens/unload.slint:513
 msgid "Cancel"
 msgstr ""
 
@@ -138,7 +142,7 @@ msgstr ""
 msgid "Exporting…"
 msgstr ""
 
-#: ui/screens/dialogs.slint:286 ui/screens/unload.slint:492
+#: ui/screens/dialogs.slint:286 ui/screens/unload.slint:500
 msgid "{0}/{n} file"
 msgid_plural "{0}/{n} files"
 msgstr[0] ""
@@ -198,6 +202,13 @@ msgstr ""
 msgid ""
 "To make OpenFlashback the owner, briefly press the reset button on the "
 "camera and repeat the transfer."
+msgstr ""
+
+#: ui/screens/dialogs.slint:351
+msgid ""
+"Warning: do not hold the reset button down. That may erase the photos on the "
+"camera. A short press should keep them, but nobody has tested it with a "
+"ONE75 yet."
 msgstr ""
 
 #: ui/screens/dialogs.slint:351
@@ -493,7 +504,7 @@ msgstr ""
 msgid "Sample photo"
 msgstr ""
 
-#: ui/screens/editor.slint:468 ui/screens/roll.slint:310
+#: ui/screens/editor.slint:468 ui/screens/roll.slint:311
 msgid "Photo {}"
 msgstr ""
 
@@ -640,27 +651,27 @@ msgid_plural "{0} of {n} photos selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/roll.slint:204 ui/widgets/roll_cards.slint:257
+#: ui/screens/roll.slint:205 ui/widgets/roll_cards.slint:257
 msgid "Save to gallery"
 msgstr ""
 
-#: ui/screens/roll.slint:214
+#: ui/screens/roll.slint:215
 msgid "Select none"
 msgstr ""
 
-#: ui/screens/roll.slint:214
+#: ui/screens/roll.slint:215
 msgid "Select all"
 msgstr ""
 
-#: ui/screens/roll.slint:226
+#: ui/screens/roll.slint:227
 msgid "No photos"
 msgstr ""
 
-#: ui/screens/roll.slint:227
+#: ui/screens/roll.slint:228
 msgid "This roll is empty."
 msgstr ""
 
-#: ui/screens/roll.slint:243
+#: ui/screens/roll.slint:244
 msgid "Photos"
 msgstr ""
 
@@ -1058,46 +1069,52 @@ msgid "Quicker, and all that the Lab needs."
 msgstr ""
 
 #: ui/screens/unload.slint:395
+msgid ""
+"Nobody has tested a transfer from a ONE75 yet. Leave the switch below off "
+"until you have checked that all photos arrived."
+msgstr ""
+
+#: ui/screens/unload.slint:403
 msgid "Delete from camera after"
 msgstr ""
 
-#: ui/screens/unload.slint:396
+#: ui/screens/unload.slint:404
 msgid "Only if every photo arrived. Otherwise all stay on the camera."
 msgstr ""
 
-#: ui/screens/unload.slint:396
+#: ui/screens/unload.slint:404
 msgid ""
 "Only if every DNG arrived. Deletes whole photos: the JPEGs go too, without "
 "being downloaded."
 msgstr ""
 
-#: ui/screens/unload.slint:396
+#: ui/screens/unload.slint:404
 msgid ""
 "Only if everything arrived. The DNGs go too, without being downloaded. If a "
 "photo has only a DNG, that is downloaded first."
 msgstr ""
 
-#: ui/screens/unload.slint:409
+#: ui/screens/unload.slint:417
 msgid "Start transfer"
 msgstr ""
 
-#: ui/screens/unload.slint:435
+#: ui/screens/unload.slint:443
 msgid "Transfer"
 msgstr ""
 
-#: ui/screens/unload.slint:479
+#: ui/screens/unload.slint:487
 msgid "All photos are here"
 msgstr ""
 
-#: ui/screens/unload.slint:479
+#: ui/screens/unload.slint:487
 msgid "Transfer failed"
 msgstr ""
 
-#: ui/screens/unload.slint:479
+#: ui/screens/unload.slint:487
 msgid "Transferring…"
 msgstr ""
 
-#: ui/screens/unload.slint:535
+#: ui/screens/unload.slint:543
 msgid "Open the Lab"
 msgstr ""
 
@@ -1724,184 +1741,192 @@ msgid "Firmware"
 msgstr ""
 
 #: ui/texts.slint:171
-msgid "Battery"
+msgid "Shots left"
 msgstr ""
 
 #: ui/texts.slint:172
-msgid "Charging"
+msgid "{} of {}"
 msgstr ""
 
 #: ui/texts.slint:173
-msgid "Shutter"
+msgid "Battery"
 msgstr ""
 
 #: ui/texts.slint:174
+msgid "Charging"
+msgstr ""
+
+#: ui/texts.slint:175
+msgid "Shutter"
+msgstr ""
+
+#: ui/texts.slint:176
 msgid "Signal"
 msgstr ""
 
-#: ui/texts.slint:175
+#: ui/texts.slint:177
 msgid "Yes"
 msgstr ""
 
-#: ui/texts.slint:175
+#: ui/texts.slint:177
 msgid "No"
 msgstr ""
 
-#: ui/texts.slint:180
+#: ui/texts.slint:182
 msgid "{n} photo"
 msgid_plural "{n} photos"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:185
 msgid "{n} frame"
 msgid_plural "{n} frames"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:185
 msgid "{n} DNG"
 msgid_plural "{n} DNGs"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/texts.slint:183
+#: ui/texts.slint:185
 msgid "Unknown film"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:188
 msgid "Sun"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:188
 msgid "Mon"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:188
 msgid "Tue"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:188
 msgid "Wed"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:188
 msgid "Thu"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:188
 msgid "Fri"
 msgstr ""
 
 #. The first weekday is Sunday, the first month January.
-#: ui/texts.slint:186
+#: ui/texts.slint:188
 msgid "Sat"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:190
 msgid "Jan"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:190
 msgid "Feb"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:190
 msgid "Mar"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:190
 msgid "Apr"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:190
 msgid "May"
 msgstr ""
 
-#: ui/texts.slint:188
+#: ui/texts.slint:190
 msgid "Jun"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:191
 msgid "Jul"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:191
 msgid "Aug"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:191
 msgid "Sep"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:191
 msgid "Oct"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:191
 msgid "Nov"
 msgstr ""
 
-#: ui/texts.slint:189
+#: ui/texts.slint:191
 msgid "Dec"
 msgstr ""
 
-#: ui/texts.slint:193
+#: ui/texts.slint:195
 msgid "{0} {1} {2} {3}"
 msgstr ""
 
 #. The windows that ask for a folder.
-#: ui/texts.slint:197
+#: ui/texts.slint:199
 msgid "Save new photos in…"
 msgstr ""
 
-#: ui/texts.slint:198
+#: ui/texts.slint:200
 msgid "Choose a filter"
 msgstr ""
 
-#: ui/texts.slint:199
+#: ui/texts.slint:201
 msgid "Where are your filters?"
 msgstr ""
 
-#: ui/texts.slint:200
+#: ui/texts.slint:202
 msgid "Export roll to…"
 msgstr ""
 
-#: ui/theme.slint:59
+#: ui/theme.slint:66
 msgid "Black & orange"
 msgstr ""
 
-#: ui/theme.slint:60
+#: ui/theme.slint:67
 msgid "Black & yellow"
 msgstr ""
 
-#: ui/theme.slint:61
+#: ui/theme.slint:68
 msgid "White & red"
 msgstr ""
 
-#: ui/theme.slint:62
+#: ui/theme.slint:69
 msgid "White & teal"
 msgstr ""
 
-#: ui/theme.slint:63
+#: ui/theme.slint:70
 msgid "White & pink"
 msgstr ""
 
-#: ui/theme.slint:64
+#: ui/theme.slint:71
 msgid "Clear & orange"
 msgstr ""
 
-#: ui/theme.slint:65
+#: ui/theme.slint:72
 msgid "Clear & teal"
 msgstr ""
 
-#: ui/theme.slint:66
+#: ui/theme.slint:73
 msgid "Cream & brown"
 msgstr ""
 

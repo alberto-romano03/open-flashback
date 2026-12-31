@@ -15,6 +15,9 @@ pub struct LocalDateTime {
     parts: Parts,
 }
 
+/// From March of the year 0 to January 1970.
+const DAYS_BEFORE_1970: i64 = 719_468;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Parts {
     year: u16,
@@ -98,6 +101,29 @@ impl LocalDateTime {
     /// Year, month (from 1) and day (from 1).
     pub fn date(&self) -> (u16, u8, u8) {
         (self.parts.year, self.parts.month, self.parts.day)
+    }
+
+    /// Seconds from the start of 1970 to this moment on the same wall clock.
+    /// Earlier moments count as the start.
+    pub fn seconds_since_1970(&self) -> u64 {
+        let Parts {
+            year,
+            month,
+            day,
+            hour,
+            minute,
+            second,
+            ..
+        } = self.parts;
+        // Years that begin in March have their leap day at the end.
+        let (year, month) = match (i64::from(year), i64::from(month)) {
+            (year, month @ ..=2) => (year - 1, month + 9),
+            (year, month) => (year, month - 3),
+        };
+        let leap_days = year.div_euclid(4) - year.div_euclid(100) + year.div_euclid(400);
+        let days = year * 365 + leap_days + (153 * month + 2) / 5 + i64::from(day) - 1;
+        let minutes = (days - DAYS_BEFORE_1970) * 1440 + i64::from(hour) * 60 + i64::from(minute);
+        u64::try_from(minutes * 60 + i64::from(second)).unwrap_or_default()
     }
 
     /// Exactly what is stored in the file.
@@ -224,6 +250,22 @@ mod tests {
         assert!(at("2026-08-12T12:15:27.5") > at("2026-08-12T12:15:27.427952"));
         assert!(at("2025-12-31T23:59:59") < at("2026-01-01T00:00:00"));
         assert_eq!(at("2026-08-12T12:15:27"), at("2026-08-12 12:15:27.000"));
+    }
+
+    #[test]
+    fn counts_the_seconds_since_1970() {
+        for (text, seconds) in [
+            ("1970-01-01T00:00:00", 0),
+            ("2026-08-15T12:00:00.9", 1_786_795_200),
+            ("2026-12-30T19:30:05", 1_798_659_005),
+            ("2028-02-29T23:59:59", 1_835_481_599),
+            ("2100-03-01T00:00:00", 4_107_542_400),
+            ("1969-12-31T23:59:59", 0),
+            ("0000-01-01T00:00:00", 0),
+        ] {
+            let moment = LocalDateTime::parse(text).unwrap();
+            assert_eq!(moment.seconds_since_1970(), seconds, "{text}");
+        }
     }
 
     #[test]

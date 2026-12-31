@@ -10,26 +10,26 @@ license.
 
 ![The app on a phone: Camera, Lab, Gallery and an open roll](docs/images/android.png)
 
-This project is not affiliated with, endorsed by or supported by Flashback. "Flashback" and "ONE35" belong to their owner and
-are used here only to say which camera the app works with.
+This project is not affiliated with, endorsed by or supported by Flashback. "Flashback", "ONE35" and "ONE75" belong to their
+owner and are used here only to say which cameras the app works with.
 
 ## Status
 
-The current version is 1.2.0.
+The current version is 1.3.0.
 
 | System | |
 |---|---|
-| Windows 10 and 11 | Everything that uses the camera has been tested with a real ONE35 V2 |
+| Windows 10 and 11 | Everything that uses the camera has been tested with a real ONE35 V2, except setting its clock |
 | Android 8 and later | New, and tested on one phone with Android 13. [ANDROID.md](docs/ANDROID.md) lists what has been tested |
 
 | Camera | |
 |---|---|
 | ONE35 V2 | Supported and tested |
 | The first ONE35 | Not tested |
-| ONE75 | Not supported yet |
+| ONE75 | Beta: built from what is known about it, not tested with a real one. [Can you test it?](docs/HARDWARE_TEST.md#one75) |
 
-"Delete from camera after" is switched on. Switch it off the first time, until you have checked that your photos arrived. With "Only
-JPEG", the DNGs on the camera are deleted too, without being downloaded.
+"Delete from camera after" is switched on, except for a ONE75. Switch it off the first time, until you have checked that your photos
+arrived. With "Only JPEG", the DNGs on the camera are deleted too, without being downloaded.
 
 ## Features
 
@@ -64,7 +64,7 @@ the phone too.
 
 - Windows 10 or 11, 64-bit, or a 64-bit phone (`arm64-v8a`) with Android 8 or later
 - Bluetooth and Wi-Fi
-- A Flashback ONE35 V2
+- A Flashback ONE35 V2, or a ONE75 to help with testing
 
 ## Installation
 
@@ -178,6 +178,8 @@ To work on the app without a camera, use the simulated one:
 ```powershell
 cargo run -p app-desktop --features fake-camera -- --fake-camera
 ```
+
+`--fake-camera=one75` and `--fake-camera=one75-black` simulate a ONE75.
 
 Set the environment variable `OPENFLASHBACK_LIBRARY` to a test folder to keep your own rolls out of it.
 

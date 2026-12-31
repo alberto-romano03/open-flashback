@@ -4,7 +4,8 @@ Everybody is welcome. Especially useful:
 
 - **Mobile versions.** The one for [Android](docs/ANDROID.md) needs tests on more phones. For iOS a crate like `platform-android`
   is missing, and an app that puts it together. See [ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- **Other Flashback cameras**, such as the first ONE35 and models to come. See [PROTOCOL.md](docs/PROTOCOL.md) for what is known.
+- **Other Flashback cameras.** The ONE75 needs [somebody who has one](docs/HARDWARE_TEST.md#one75), and the first ONE35 is not
+  tested either. See [PROTOCOL.md](docs/PROTOCOL.md) for what is known.
 - **New features, fixes, and [translations](docs/TRANSLATING.md).** For something big, open an issue first.
 
 ## Rules

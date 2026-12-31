@@ -76,7 +76,7 @@ impl Readiness {
 /// Whether this camera can be told to take a photo.
 pub fn supported(camera: &Advertisement) -> bool {
     match camera.model {
-        Model::One35V2 => true,
+        Model::One35V2 | Model::One75 => true,
         Model::One35 => camera.firmware >= FIRST_ONE35,
         Model::Other(_) => false,
     }
@@ -334,6 +334,7 @@ mod tests {
             variant: 0,
             film_type_id: 7,
             shots_remaining: 3,
+            roll_length: None,
             battery_percent: 50,
             charging: false,
             wound: true,
@@ -344,6 +345,7 @@ mod tests {
             },
         };
         assert!(supported(&camera(Model::One35V2, (0, 0, 1))));
+        assert!(supported(&camera(Model::One75, (0, 0, 1))));
         assert!(supported(&camera(Model::One35, (0, 2, 13))));
         assert!(supported(&camera(Model::One35, (1, 0, 0))));
         assert!(!supported(&camera(Model::One35, (0, 2, 12))));

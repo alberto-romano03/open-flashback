@@ -15,11 +15,11 @@ owner and are used here only to say which cameras the app works with.
 
 ## Status
 
-The current version is 1.2.0.
+The current version is 1.3.0.
 
 | System | |
 |---|---|
-| Windows 10 and 11 | Everything that uses the camera has been tested with a real ONE35 V2 |
+| Windows 10 and 11 | Everything that uses the camera has been tested with a real ONE35 V2, except setting its clock |
 | Android 8 and later | New, and tested on one phone with Android 13. [ANDROID.md](docs/ANDROID.md) lists what has been tested |
 
 | Camera | |
@@ -28,8 +28,8 @@ The current version is 1.2.0.
 | The first ONE35 | Not tested |
 | ONE75 | Beta: built from what is known about it, not tested with a real one. [Can you test it?](docs/HARDWARE_TEST.md#one75) |
 
-"Delete from camera after" is switched on, except for a ONE75. Switch it off the first time, until you have checked that your photos arrived. With "Only
-JPEG", the DNGs on the camera are deleted too, without being downloaded.
+"Delete from camera after" is switched on, except for a ONE75. Switch it off the first time, until you have checked that your photos
+arrived. With "Only JPEG", the DNGs on the camera are deleted too, without being downloaded.
 
 ## Features
 

@@ -55,7 +55,10 @@ fn no_text_is_written_directly_into_a_page() {
                 continue;
             }
             for (before, text) in quoted(line) {
-                let translated = before.contains("@tr(") || before.ends_with("@image-url(");
+                // The second is a file, and the third a drawing.
+                let translated = before.contains("@tr(")
+                    || before.ends_with("@image-url(")
+                    || before.ends_with("commands: ");
                 let letters = words(text).chars().filter(|c| c.is_alphabetic()).count();
                 assert!(
                     translated || letters < 2 || ["OpenFlashback", "Open"].contains(&text),

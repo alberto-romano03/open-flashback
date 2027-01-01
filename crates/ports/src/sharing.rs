@@ -3,6 +3,17 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
+/// What a file outside the app is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileKind {
+    /// A PNG with colours.
+    Filter,
+    /// TrueType or OpenType.
+    Font,
+    /// A JPEG.
+    Photo,
+}
+
 /// Files and folders outside the app.
 pub trait FolderPicker: Send + Sync {
     /// Asks the user for a folder. Waits for the answer.
@@ -10,11 +21,16 @@ pub trait FolderPicker: Send + Sync {
     /// `None` if the user changed their mind.
     fn pick(&self, title: &str) -> Result<Option<PathBuf>, ShareError>;
 
-    /// Asks for the picture of a filter in the same way.
-    fn pick_filter(&self, title: &str) -> Result<Option<PathBuf>, ShareError>;
+    /// Asks for a file in the same way.
+    fn pick_file(&self, title: &str, kind: FileKind) -> Result<Option<PathBuf>, ShareError>;
 
-    /// Asks where to save a filter. `name` is the suggestion, with its ending.
-    fn save_filter(&self, title: &str, name: &str) -> Result<Option<PathBuf>, ShareError>;
+    /// Asks where to save a file. `name` is the suggestion, with its ending.
+    fn save_file(
+        &self,
+        title: &str,
+        kind: FileKind,
+        name: &str,
+    ) -> Result<Option<PathBuf>, ShareError>;
 
     /// Shows a folder in the file manager.
     fn show(&self, folder: &Path) -> Result<(), ShareError>;
@@ -40,6 +56,10 @@ pub trait Exporter: Send + Sync {
         cancel: &AtomicBool,
         progress: &mut dyn FnMut(usize),
     ) -> Result<(), ShareError>;
+
+    /// Writes a single file, also over an old one. Creates its folder if
+    /// needed.
+    fn write(&self, file: &Path, content: &[u8]) -> Result<(), ShareError>;
 }
 
 /// The pictures of the device, which its own app shows.

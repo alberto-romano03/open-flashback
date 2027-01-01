@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use flashback_ports::sharing::{FolderPicker, ShareError};
+use flashback_ports::sharing::{FileKind, FolderPicker, ShareError};
 use jni::errors::Error;
 use jni::objects::{JString, JValue};
 use jni::{jni_sig, jni_str};
@@ -14,8 +14,8 @@ use crate::events::{CHOSEN, Mailbox};
 use crate::rules::{chosen_folder, document_name, free_name, may_write, plain_name};
 
 const ANDROID_11: i32 = 30;
-/// Filters are small pictures.
-const LARGEST_FILTER: i64 = 32 * 1024 * 1024;
+/// Larger than any filter, and than fonts for all languages of Asia.
+const LARGEST_FILE: i64 = 48 * 1024 * 1024;
 
 pub struct AndroidFolders {
     activity: Arc<Activity>,
@@ -81,7 +81,7 @@ impl AndroidFolders {
                 JValue::from(activity),
                 JValue::from(&file),
                 JValue::from(&target),
-                JValue::from(LARGEST_FILTER),
+                JValue::from(LARGEST_FILE),
             ];
             PHONE.call(env, activity, jni_str!("copy"), kind, &arguments)?;
             Ok(())
@@ -119,15 +119,23 @@ impl FolderPicker for AndroidFolders {
         }
     }
 
-    fn pick_filter(&self, _title: &str) -> Result<Option<PathBuf>, ShareError> {
+    fn pick_file(&self, _title: &str, kind: FileKind) -> Result<Option<PathBuf>, ShareError> {
         let mailbox = Mailbox::new();
         let asked = self.activity.with(|env, activity| {
-            let png = JString::new(env, "image/png")?;
+            let wanted = JString::new(
+                env,
+                match kind {
+                    FileKind::Filter => "image/png",
+                    // Many apps do not know what a font is.
+                    FileKind::Font => "*/*",
+                    FileKind::Photo => "image/jpeg",
+                },
+            )?;
             let kind = jni_sig!("(Landroid/app/Activity;ILjava/lang/String;)V");
             let arguments = [
                 JValue::from(activity),
                 JValue::from(mailbox.id()),
-                JValue::from(&png),
+                JValue::from(&wanted),
             ];
             PHONE
                 .call(env, activity, jni_str!("chooseFile"), kind, &arguments)
@@ -151,7 +159,12 @@ impl FolderPicker for AndroidFolders {
 
     /// Without a question, because Android would give only a place to write to
     /// and no path. The app says where the file is.
-    fn save_filter(&self, _title: &str, name: &str) -> Result<Option<PathBuf>, ShareError> {
+    fn save_file(
+        &self,
+        _title: &str,
+        _kind: FileKind,
+        name: &str,
+    ) -> Result<Option<PathBuf>, ShareError> {
         let folder = self.root.join("Download").join("OpenFlashback");
         fs::create_dir_all(&folder).map_err(|error| ShareError::Failed(error.to_string()))?;
         Ok(Some(free_name(&folder, name)))

@@ -8,6 +8,7 @@ pub use flashback_ports as ports;
 pub mod app;
 pub mod develop;
 pub mod discovery;
+pub mod edit;
 pub mod film;
 pub mod library;
 pub mod messages;

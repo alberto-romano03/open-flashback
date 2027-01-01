@@ -6,12 +6,42 @@ use std::rc::Rc;
 
 use flashback_core::pictures::{Pictures, Request, Shape, Source};
 use flashback_core::ports::image::Picture;
-use slint::{Image, Model, Rgb8Pixel, SharedPixelBuffer, VecModel};
+use slint::{Image, Model, Rgb8Pixel, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
 use crate::{Tile, TileState};
 
 /// Called when a picture arrives, or with `None` if it cannot be read.
 type Waiter = Box<dyn FnOnce(Option<Image>)>;
+
+/// What a tile tells about its photo.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Marks {
+    pub(crate) raw: bool,
+    pub(crate) edited: bool,
+    /// Has a frame, so all of it has to be seen.
+    pub(crate) framed: bool,
+}
+
+impl Marks {
+    pub(crate) fn tile(self, state: TileState, picture: Option<Image>) -> Tile {
+        Tile {
+            state,
+            picture: picture.unwrap_or_default(),
+            raw: self.raw,
+            edited: self.edited,
+            framed: self.framed,
+        }
+    }
+
+    /// With the answer of an [`Album`].
+    pub(crate) fn answer(self, picture: Option<Image>) -> Tile {
+        let state = match picture {
+            Some(_) => TileState::Ready,
+            None => TileState::Missing,
+        };
+        self.tile(state, picture)
+    }
+}
 
 /// Keeps the pictures that were used last, one size of each.
 pub(crate) struct Album {
@@ -82,7 +112,10 @@ impl Album {
         let Some(waiters) = self.state.borrow_mut().waiting.remove(&request) else {
             return;
         };
-        let image = picture.map(to_image);
+        let image = picture.map(|picture| match request.source {
+            Source::Font(_) => to_mask(picture),
+            _ => to_image(picture),
+        });
         if let (Some(image), Some(picture)) = (&image, picture) {
             self.keep(request, image.clone(), picture.rgb.len());
         }
@@ -140,42 +173,23 @@ impl Album {
         model: &Rc<VecModel<Tile>>,
         index: usize,
         request: Option<Request>,
-        raw: bool,
+        marks: Marks,
     ) -> Tile {
-        let missing = Tile {
-            state: TileState::Missing,
-            picture: Image::default(),
-            raw,
-        };
         let Some(request) = request else {
-            return missing;
+            return marks.tile(TileState::Missing, None);
         };
         let weak = Rc::downgrade(model);
         let found = self.get(request, move |picture| {
             // Nobody holds the model if the row was scrolled away.
             if let Some(model) = weak.upgrade()
-                && let Some(mut tile) = model.row_data(index)
+                && index < model.row_count()
             {
-                tile.state = if picture.is_some() {
-                    TileState::Ready
-                } else {
-                    TileState::Missing
-                };
-                tile.picture = picture.unwrap_or_default();
-                model.set_row_data(index, tile);
+                model.set_row_data(index, marks.answer(picture));
             }
         });
         match found {
-            Some(picture) => Tile {
-                state: TileState::Ready,
-                picture,
-                raw,
-            },
-            None => Tile {
-                state: TileState::Loading,
-                picture: Image::default(),
-                raw,
-            },
+            Some(picture) => marks.answer(Some(picture)),
+            None => marks.tile(TileState::Loading, None),
         }
     }
 }
@@ -186,4 +200,14 @@ pub(crate) fn to_image(picture: &Picture) -> Image {
         picture.width,
         picture.height,
     ))
+}
+
+/// White on black becomes something that can be drawn in any colour.
+fn to_mask(picture: &Picture) -> Image {
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(picture.width, picture.height);
+    let (samples, _) = picture.rgb.as_chunks::<3>();
+    for (pixel, [light, ..]) in pixels.make_mut_slice().iter_mut().zip(samples) {
+        *pixel = Rgba8Pixel::new(255, 255, 255, *light);
+    }
+    Image::from_rgba8(pixels)
 }

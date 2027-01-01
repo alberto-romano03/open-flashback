@@ -1,0 +1,361 @@
+import { Curves, Theme } from "../../theme.slint";
+import { Editor } from "../../state.slint";
+import { ButtonKind, PillButton } from "../../widgets/button.slint";
+import { Section } from "../../widgets/page.slint";
+import { Chip, Choice, Reach, Shared, Slider } from "parts.slint";
+
+struct CropShape {
+    name: string,
+    note: string,
+    // Of the drawing, in any unit.
+    width: float,
+    height: float,
+}
+
+component ShapeTile inherits Choice {
+    in property <CropShape> shape;
+    in property <bool> dashed;
+    in property <bool> tall;
+    property <float> longer: max(root.shape.width, root.shape.height);
+    property <float> shorter: min(root.shape.width, root.shape.height);
+    property <float> wide: root.tall ? root.shorter : root.longer;
+    property <float> high: root.tall ? root.longer : root.shorter;
+    property <color> ink: root.checked ? Theme.text : Theme.text-secondary;
+
+    label: root.shape.name + ", " + root.shape.note;
+    height: 84px;
+    border-radius: 14px;
+    background: root.checked ? Theme.soft : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : transparent;
+    border-width: root.has-focus ? Theme.focus-ring : 1px;
+    border-color: root.has-focus ? Theme.text : root.checked ? Theme.soft : Theme.outline;
+    animate background { duration: Theme.quick; }
+
+    Rectangle {
+        y: 0;
+        height: parent.height - words.height;
+
+        drawing := Rectangle {
+            width: max(9px, 26px * root.wide / root.longer);
+            height: max(9px, 26px * root.high / root.longer);
+            border-radius: 3px;
+            border-width: root.dashed ? 0px : 2px;
+            border-color: root.ink;
+            animate width, height { duration: Theme.normal; easing: Curves.slide; }
+
+            if root.dashed: Path {
+                width: 100%;
+                height: 100%;
+                viewbox-width: 26;
+                viewbox-height: 21;
+                stroke: root.ink;
+                stroke-width: 2px;
+                commands: "M1 6V1h5M10 1h6M20 1h5v5M25 9v4M25 16v4h-5M16 20h-6M6 20H1v-4M1 13V9";
+            }
+        }
+    }
+
+    words := VerticalLayout {
+        y: parent.height - self.height;
+        height: self.preferred-height;
+        width: parent.width;
+        padding-bottom: Theme.space-8;
+
+        Text {
+            text: root.shape.name;
+            color: Theme.text;
+            font-size: Theme.size-body;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        Text {
+            text: root.shape.note;
+            color: root.ink;
+            font-size: Theme.size-label;
+            horizontal-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+}
+
+// Which shape the photo gets. Where it is cut is chosen on the photo.
+export component CropPart inherits VerticalLayout {
+    // The order is that in `editor/controls.rs`.
+    property <[CropShape]> shapes: [
+        { name: @tr("Original"), note: @tr("Whole photo"), width: Editor.photo-width, height: Editor.photo-height },
+        { name: @tr("Free"), note: @tr("Any shape"), width: 26, height: 21 },
+        { name: "1:1", note: @tr("Square"), width: 1, height: 1 },
+        { name: "5:4", note: @tr("Large format"), width: 5, height: 4 },
+        { name: "4:3", note: @tr("Classic"), width: 4, height: 3 },
+        { name: "7:5", note: @tr("Print"), width: 7, height: 5 },
+        { name: "3:2", note: @tr("35 mm film"), width: 3, height: 2 },
+        { name: "16:9", note: @tr("Wide"), width: 16, height: 9 },
+        { name: "65:24", note: @tr("Panorama"), width: 65, height: 24 },
+    ];
+    property <bool> photo-stands: Editor.photo-height > Editor.photo-width;
+    // A filter cuts every photo around its middle.
+    property <int> first: Editor.in-roll ? 0 : 1;
+
+    spacing: Theme.space-16;
+
+    Section {
+        title: @tr("SHAPE");
+
+        tiles := Shared {
+            columns: 3;
+            count: root.shapes.length - root.first;
+            line: 84px;
+            accessible-role: groupbox;
+            accessible-label: @tr("Shape");
+
+            for shape[index] in root.shapes: ShapeTile {
+                // "Free" leaves its place to the others.
+                property <int> place: index > 1 ? index - root.first : index;
+
+                visible: index != 1 || Editor.in-roll;
+                enabled: self.visible;
+                x: tiles.left(self.place);
+                y: tiles.top(self.place);
+                width: tiles.share;
+                shape: shape;
+                dashed: index == 1;
+                tall: index == 1 ? false : index == 0 ? root.photo-stands : Editor.crop-stands;
+                checked: Editor.crop-shape == index;
+                clicked => {
+                    Editor.pick-shape(index);
+                }
+            }
+        }
+
+        if Editor.in-roll: directions := Shared {
+            columns: 2;
+            count: 2;
+
+            Chip {
+                x: 0;
+                width: directions.share;
+                text: @tr("Landscape");
+                enabled: Editor.crop-turns;
+                checked: Editor.crop-turns && !Editor.crop-stands;
+                clicked => {
+                    Editor.turn-crop(false);
+                }
+            }
+
+            Chip {
+                x: directions.left(1);
+                width: directions.share;
+                text: @tr("Portrait");
+                enabled: Editor.crop-turns;
+                checked: Editor.crop-turns && Editor.crop-stands;
+                clicked => {
+                    Editor.turn-crop(true);
+                }
+            }
+        }
+    }
+
+    // Every photo needs something else here, so a filter has none of it.
+    if Editor.in-roll: Section {
+        title: @tr("ROTATION");
+
+        PillButton {
+            text: @tr("Rotate 90°");
+            icon: @image-url("../../../assets/icons/rotate-cw.svg");
+            kind: ButtonKind.outline;
+            clicked => {
+                Editor.turn-photo();
+            }
+            changed has-focus => {
+                if (self.has-focus) {
+                    Reach.to(self.absolute-position.y, self.height);
+                }
+            }
+        }
+
+        Slider {
+            label: @tr("Angle");
+            unit: "°";
+            fineness: 10;
+            minimum: -450;
+            maximum: 450;
+            value: Editor.tilt;
+            moved(value) => {
+                Editor.tilt-photo(value);
+            }
+        }
+    }
+
+    Text {
+        text: Editor.in-roll ? @tr("Result: {} pixels", Editor.result-size) : @tr("The filter cuts every photo around its middle.");
+        color: Theme.text-secondary;
+        font-size: Theme.size-label;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+// Pulls one side or corner, or moves everything.
+component Handle inherits TouchArea {
+    // -1 for left or top, 1 for right or bottom, 0 for neither.
+    in property <int> across;
+    in property <int> down;
+    in property <length> photo-width;
+    in property <length> photo-height;
+    // Where the finger went down. The area itself moves with the finger.
+    property <length> from-x;
+    property <length> from-y;
+
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+            self.from-x = self.absolute-position.x + self.mouse-x;
+            self.from-y = self.absolute-position.y + self.mouse-y;
+            Editor.hold-crop();
+        }
+    }
+    moved => {
+        Editor.pull-crop(root.across, root.down, (self.absolute-position.x + self.mouse-x - self.from-x) / root.photo-width, (self.absolute-position.y + self.mouse-y - self.from-y) / root.photo-height);
+    }
+}
+
+component Corner inherits Handle {
+    property <length> reach: 22px;
+
+    width: 2 * root.reach;
+    height: 2 * root.reach;
+    mouse-cursor: root.across == root.down ? nwse-resize : nesw-resize;
+
+    Rectangle {
+        x: root.across < 0 ? root.reach : root.reach - self.width;
+        y: root.down < 0 ? root.reach : root.reach - self.height;
+        width: 18px;
+        height: 4px;
+        background: Theme.on-photo;
+    }
+
+    Rectangle {
+        x: root.across < 0 ? root.reach : root.reach - self.width;
+        y: root.down < 0 ? root.reach : root.reach - self.height;
+        width: 4px;
+        height: 18px;
+        background: Theme.on-photo;
+    }
+}
+
+component Edge inherits Handle {
+    width: 44px;
+    height: 44px;
+    mouse-cursor: root.across == 0 ? ns-resize : ew-resize;
+
+    Rectangle {
+        x: root.across == 0 ? 11px : root.across < 0 ? 22px : 18px;
+        y: root.down == 0 ? 11px : root.down < 0 ? 22px : 18px;
+        width: root.across == 0 ? 22px : 4px;
+        height: root.across == 0 ? 4px : 22px;
+        background: Theme.on-photo;
+    }
+}
+
+// Lies on the photo and shows which part stays.
+export component CropBox inherits Rectangle {
+    property <duration> time: Editor.crop-glides ? Theme.normal : 0ms;
+    // Shares, so that nothing glides when the window gets another size.
+    property <float> left: Editor.crop-left;
+    property <float> top: Editor.crop-top;
+    property <float> wide: Editor.crop-width;
+    property <float> high: Editor.crop-height;
+    animate left, top, wide, high { duration: root.time; easing: Curves.slide; }
+
+    clip: true;
+
+    // What goes.
+    Rectangle { x: 0; y: 0; width: root.width; height: box.y; background: Theme.cut-off; }
+    Rectangle { x: 0; y: box.y + box.height; width: root.width; height: root.height - self.y; background: Theme.cut-off; }
+    Rectangle { x: 0; y: box.y; width: box.x; height: box.height; background: Theme.cut-off; }
+    Rectangle { x: box.x + box.width; y: box.y; width: root.width - self.x; height: box.height; background: Theme.cut-off; }
+
+    box := Rectangle {
+        x: root.left * root.width;
+        y: root.top * root.height;
+        width: root.wide * root.width;
+        height: root.high * root.height;
+        border-width: keys.has-focus ? 3px : 1.5px;
+        border-color: Theme.on-photo;
+
+        keys := FocusScope {
+            enabled: Editor.in-roll;
+            accessible-role: groupbox;
+            accessible-label: @tr("The part of the photo that stays. The arrow keys move it.");
+            key-pressed(event) => {
+                if (event.text == Key.LeftArrow) {
+                    Editor.nudge-crop(-0.01, 0);
+                } else if (event.text == Key.RightArrow) {
+                    Editor.nudge-crop(0.01, 0);
+                } else if (event.text == Key.UpArrow) {
+                    Editor.nudge-crop(0, -0.01);
+                } else if (event.text == Key.DownArrow) {
+                    Editor.nudge-crop(0, 0.01);
+                } else {
+                    return reject;
+                }
+                accept
+            }
+        }
+
+        for third in [1, 2]: Rectangle {
+            x: parent.width * third / 3;
+            width: 1px;
+            background: Theme.on-photo.with-alpha(0.45);
+        }
+
+        for third in [1, 2]: Rectangle {
+            y: parent.height * third / 3;
+            height: 1px;
+            background: Theme.on-photo.with-alpha(0.45);
+        }
+    }
+
+    if Editor.in-roll: Rectangle {
+        Handle {
+            x: box.x;
+            y: box.y;
+            width: box.width;
+            height: box.height;
+            photo-width: root.width;
+            photo-height: root.height;
+            mouse-cursor: move;
+        }
+
+        for side in [-1, 1]: Edge {
+            visible: Editor.crop-is-free;
+            enabled: Editor.crop-is-free;
+            x: box.x + (side + 1) / 2 * box.width - self.width / 2;
+            y: box.y + box.height / 2 - self.height / 2;
+            across: side;
+            photo-width: root.width;
+            photo-height: root.height;
+        }
+
+        for side in [-1, 1]: Edge {
+            visible: Editor.crop-is-free;
+            enabled: Editor.crop-is-free;
+            x: box.x + box.width / 2 - self.width / 2;
+            y: box.y + (side + 1) / 2 * box.height - self.height / 2;
+            down: side;
+            photo-width: root.width;
+            photo-height: root.height;
+        }
+
+        for corner in [0, 1, 2, 3]: Corner {
+            across: mod(corner, 2) == 0 ? -1 : 1;
+            down: corner < 2 ? -1 : 1;
+            x: box.x + (self.across + 1) / 2 * box.width - self.width / 2;
+            y: box.y + (self.down + 1) / 2 * box.height - self.height / 2;
+            photo-width: root.width;
+            photo-height: root.height;
+        }
+    }
+}

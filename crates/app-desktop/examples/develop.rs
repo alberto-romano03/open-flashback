@@ -11,7 +11,9 @@ use std::time::Instant;
 
 use flashback_adapters::filters_fs::FsFilters;
 use flashback_adapters::jpeg::JpegCodec;
-use flashback_core::film::{Digits, Film, Look, Stamp};
+use flashback_core::edit::{Draft, Drawing};
+use flashback_core::film::{Film, Letters, Look};
+use flashback_ports::datetime::LocalDateTime;
 use flashback_ports::image::ImageCodec as _;
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -35,7 +37,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
     photos.sort();
-    let digits = Digits::new()?;
+    let letters = Letters::digital()?;
+    let otherwise = LocalDateTime::parse("2026-01-01T12:00:00")?;
     let filters = FsFilters::new("filters".into());
 
     for film in Film::ALL {
@@ -47,16 +50,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             while let Some(photo) = photos.get(next.fetch_add(1, Ordering::Relaxed)) {
                 let jpeg = fs::read(photo).map_err(|error| error.to_string())?;
                 let size = JpegCodec.size(&jpeg).map_err(|error| error.to_string())?;
-                let stamp = JpegCodec
-                    .taken(&jpeg)
-                    .map(|date| Stamp::new(&digits, &film, &date, size));
-                let developed = JpegCodec
-                    .edit(&jpeg, &mut |row, rgb| {
-                        look.apply(rgb);
-                        if let Some(stamp) = &stamp {
-                            stamp.apply(row, rgb);
-                        }
-                    })
+                let drawing = Drawing {
+                    codec: &JpegCodec,
+                    draft: &Draft::of_film(Some(&film), size, true),
+                    look: &look,
+                    letters: &letters,
+                };
+                let developed = drawing
+                    .finish(&jpeg, &otherwise)
                     .map_err(|error| error.to_string())?;
                 let stem = photo.file_stem().unwrap_or_default().to_string_lossy();
                 fs::write(output.join(format!("{stem}.{}.jpg", film.key())), developed)

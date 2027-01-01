@@ -1,0 +1,283 @@
+import { Theme } from "../../theme.slint";
+import { Editor } from "../../state.slint";
+import { ButtonKind, PillButton } from "../../widgets/button.slint";
+import { Switch } from "../../widgets/field.slint";
+import { Section } from "../../widgets/page.slint";
+import { Chip, Choice, Colours, Reach, Shared, Slider } from "parts.slint";
+
+component FontRow inherits Choice {
+    in property <string> name;
+    in property <string> note;
+    in property <image> sample;
+
+    label: root.name;
+    height: 52px;
+    border-radius: 14px;
+    background: root.checked ? Theme.soft : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : transparent;
+    border-width: root.has-focus ? Theme.focus-ring : 1px;
+    border-color: root.has-focus ? Theme.text : root.checked ? Theme.soft : Theme.outline;
+    animate background { duration: Theme.quick; }
+
+    HorizontalLayout {
+        padding-left: Theme.space-16;
+        padding-right: Theme.space-16;
+        spacing: Theme.space-12;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+
+            Text {
+                text: root.name;
+                color: Theme.text;
+                font-size: Theme.size-body;
+                font-weight: 600;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.note;
+                color: root.checked ? Theme.text : Theme.text-secondary;
+                font-size: Theme.size-label;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: root.sample;
+                width: root.sample.width * 1phx;
+                height: root.sample.height * 1phx;
+                colorize: Theme.text;
+            }
+        }
+    }
+}
+
+component CornerButton inherits Choice {
+    in property <bool> right;
+    in property <bool> bottom;
+
+    border-radius: 6px;
+    background: root.hovered ? Theme.hover : transparent;
+    border-width: root.has-focus ? Theme.focus-ring : 0px;
+    border-color: Theme.text;
+
+    Rectangle {
+        x: root.right ? parent.width - self.width - 7px : 7px;
+        y: root.bottom ? parent.height - self.height - 7px : 7px;
+        width: 20px;
+        height: 6px;
+        border-radius: 3px;
+        background: root.checked ? Theme.accent : Theme.outline;
+    }
+}
+
+component CloseUp inherits Rectangle {
+    height: 92px;
+    border-radius: 14px;
+    background: Theme.surface-cream;
+    clip: true;
+    accessible-role: image;
+    accessible-label: @tr("The date from close up");
+    init => {
+        Editor.close-up-resized(self.width, self.height);
+    }
+    changed width => {
+        Editor.close-up-resized(self.width, self.height);
+    }
+
+    Image {
+        accessible-role: none;
+        width: 100%;
+        height: 100%;
+        image-fit: fill;
+        source: Editor.close-up;
+    }
+}
+
+export component DatePart inherits VerticalLayout {
+    spacing: Theme.space-24;
+
+    Rectangle {
+        height: on.preferred-height;
+        border-radius: Theme.radius-card;
+        background: Theme.surface;
+
+        on := VerticalLayout {
+            padding-left: Theme.space-20;
+            padding-right: Theme.space-20;
+            padding-top: Theme.space-12;
+            padding-bottom: Theme.space-12;
+
+            Switch {
+                text: @tr("Print the date");
+                note: Editor.in-roll ? @tr("The day when the photo was taken.") : @tr("The day when a photo was taken.");
+                checked <=> Editor.date-on;
+                clicked => {
+                    self.checked = !self.checked;
+                    Editor.adjusted();
+                }
+            }
+        }
+    }
+
+    if Editor.date-on: VerticalLayout {
+        spacing: Theme.space-8;
+
+        Text {
+            text: @tr("CLOSE-UP");
+            color: Theme.text-muted;
+            font-size: Theme.size-label;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+        }
+
+        CloseUp { }
+    }
+
+    if Editor.date-on: Section {
+        title: @tr("DATE");
+
+        orders := Shared {
+            columns: 2;
+            count: Editor.date-texts.length;
+
+            for text[index] in Editor.date-texts: Chip {
+                x: orders.left(index);
+                y: orders.top(index);
+                width: orders.share;
+                text: text;
+                drawing: Editor.date-samples[index].picture;
+                marked: false;
+                checked: Editor.date-order == index;
+                clicked => {
+                    Editor.pick-date-order(index);
+                }
+            }
+        }
+    }
+
+    if Editor.date-on: Section {
+        title: @tr("FONT");
+
+        VerticalLayout {
+            spacing: 6px;
+
+            for name[index] in Editor.font-names: FontRow {
+                name: name;
+                note: index == 0 ? @tr("Comes with the app") : Editor.font-files[index];
+                sample: Editor.font-samples[index].picture;
+                checked: Editor.font == index;
+                clicked => {
+                    Editor.pick-font(index);
+                }
+            }
+        }
+
+        PillButton {
+            text: @tr("Add font");
+            icon: @image-url("../../../assets/icons/plus.svg");
+            kind: ButtonKind.outline;
+            clicked => {
+                Editor.add-font();
+            }
+            changed has-focus => {
+                if (self.has-focus) {
+                    Reach.to(self.absolute-position.y, self.height);
+                }
+            }
+        }
+    }
+
+    if Editor.date-on: Section {
+        title: @tr("COLOUR");
+
+        Colours {
+            palette: Theme.date-colours;
+            can-be-automatic: true;
+            automatic: Editor.date-colour-automatic;
+            colour: Editor.date-colour;
+            picked(colour) => {
+                Editor.date-colour-automatic = false;
+                Editor.date-colour = colour;
+                Editor.adjusted();
+            }
+            picked-automatic => {
+                Editor.date-colour-automatic = true;
+                Editor.adjusted();
+            }
+        }
+    }
+
+    if Editor.date-on: Section {
+        title: @tr("SIZE AND PLACE");
+
+        Slider {
+            label: @tr("Size");
+            minimum: 50;
+            maximum: 400;
+            usual: 100;
+            unit: "%";
+            value: Editor.date-size;
+            moved(value) => {
+                Editor.date-size = value;
+                Editor.adjusted();
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-16;
+
+            corners := Rectangle {
+                width: 96px;
+                height: 72px;
+                border-radius: Theme.space-8;
+                background: Theme.surface-cream;
+                accessible-role: groupbox;
+                accessible-label: @tr("Corner");
+
+                for name[index] in [
+                    @tr("Top left"),
+                    @tr("Top right"),
+                    @tr("Bottom left"),
+                    @tr("Bottom right")
+                ]: CornerButton {
+                    x: 2px + mod(index, 2) * self.width;
+                    y: 2px + floor(index / 2) * self.height;
+                    width: (corners.width - 4px) / 2;
+                    height: (corners.height - 4px) / 2;
+                    right: mod(index, 2) == 1;
+                    bottom: index > 1;
+                    label: name;
+                    checked: Editor.date-corner == index;
+                    clicked => {
+                        Editor.date-corner = index;
+                        Editor.adjusted();
+                    }
+                }
+            }
+
+            Switch {
+                horizontal-stretch: 1;
+                text: @tr("On the frame");
+                note: Editor.frame-size > 0 ? @tr("Instead of on the photo.") : @tr("Needs a frame.");
+                enabled: Editor.frame-size > 0;
+                opacity: self.enabled ? 1 : 0.45;
+                checked: Editor.date-on-frame && Editor.frame-size > 0;
+                clicked => {
+                    Editor.date-on-frame = !Editor.date-on-frame;
+                    Editor.adjusted();
+                }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        Reach.to(self.absolute-position.y, self.height);
+                    }
+                }
+            }
+        }
+    }
+}

@@ -12,9 +12,10 @@ use std::hash::{Hash, Hasher};
 use std::io::{self, ErrorKind};
 use std::sync::Arc;
 
-use flashback_ports::filters::{Effects, FilterDetails, FilterStore};
+use flashback_ports::filters::{Effects, FilterDetails, FilterStore, Recipe};
 
 use super::Film;
+use super::grade;
 use super::table::{EDGE, Table};
 
 const COLOURS: usize = 256 * EDGE * EDGE;
@@ -26,6 +27,9 @@ pub enum LookError {
     Missing(Film),
     #[error("the filter for {0:?} is not a PNG picture of 512 x 512 pixels")]
     Unusable(Film),
+    /// Something was made from a film that is not there any more.
+    #[error("there is no film {0}")]
+    Gone(String),
     #[error("the filter for {film:?} cannot be read: {source}")]
     Unreadable { film: Film, source: io::Error },
 }
@@ -99,6 +103,8 @@ pub struct Look {
     strength: u8,
     /// Whether what is left of the photo is grey, like the film.
     grey: bool,
+    /// Whether the photo will have no colours at all.
+    colourless: bool,
     effects: Effects,
 }
 
@@ -139,6 +145,20 @@ pub fn colours_of(film: &Film, filters: &dyn FilterStore) -> Result<Table, LookE
     })
 }
 
+/// The film that a recipe starts from, if there is one.
+fn start_of(recipe: &Recipe, filters: &dyn FilterStore) -> Result<Option<Film>, LookError> {
+    let find = |key: &String| Film::find(key, filters).ok_or_else(|| LookError::Gone(key.clone()));
+    recipe.from.as_ref().map(find).transpose()
+}
+
+/// The colours that a recipe leads to.
+pub fn cook(recipe: &Recipe, filters: &dyn FilterStore) -> Result<Table, LookError> {
+    let film = start_of(recipe, filters)?;
+    let colours = film.map(|film| colours_of(&film, filters));
+    let colours = colours.transpose()?.unwrap_or_else(Table::neutral);
+    Ok(grade(&colours, &recipe.adjustments))
+}
+
 /// A table that needs no details any more, except for the effects.
 pub fn finished(table: &Table, details: &FilterDetails) -> Table {
     if details.strength >= 100 && !details.black_and_white {
@@ -163,6 +183,28 @@ impl Look {
             Film::Own(own) => Self::of_table(&table, &own.filter().details),
             _ => Self::new(film, &table),
         })
+    }
+
+    /// A look that the user made for a single photo.
+    pub fn made(details: &FilterDetails, filters: &dyn FilterStore) -> Result<Self, LookError> {
+        let film = match &details.recipe {
+            Some(recipe) => start_of(recipe, filters)?,
+            None => None,
+        };
+        let colours = film.as_ref().map(|film| colours_of(film, filters));
+        let colours = colours.transpose()?.unwrap_or_else(Table::neutral);
+        Ok(Self::cooked(film.as_ref(), &colours, details))
+    }
+
+    /// The same if the film and its colours are known already.
+    pub fn cooked(film: Option<&Film>, colours: &Table, details: &FilterDetails) -> Self {
+        let recipe = details.recipe.as_ref();
+        let adjustments = recipe.map(|recipe| recipe.adjustments).unwrap_or_default();
+        let look = Self::of_table(&grade(colours, &adjustments), details);
+        Self {
+            colourless: look.colourless || film.is_some_and(Film::is_grey),
+            ..look
+        }
     }
 
     /// `None` if the picture is no filter.
@@ -224,6 +266,7 @@ impl Look {
             smooth: false,
             strength: 100,
             grey: is_grey,
+            colourless: is_grey,
             effects: Effects::default(),
         }
     }
@@ -232,8 +275,9 @@ impl Look {
         self.effects
     }
 
-    pub fn is_grey(&self) -> bool {
-        self.grey
+    /// Whether photos lose their colours.
+    pub fn is_colourless(&self) -> bool {
+        self.colourless
     }
 
     /// Gives pixels the colours of the film. `rgb` holds three bytes for each.

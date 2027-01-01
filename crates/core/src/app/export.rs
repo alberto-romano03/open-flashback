@@ -9,6 +9,7 @@ use std::thread::{self, JoinHandle};
 use flashback_ports::library::{Roll, RollFolder, RollId};
 use flashback_ports::sharing::{Export, ShareError};
 
+use super::edits::PhotoError;
 use super::{Engine, Event, Message, shown_film};
 use crate::library::{export_name, title};
 use crate::messages::{Notice, Task};
@@ -23,6 +24,9 @@ pub(super) enum ExportMessage {
     Saved(Result<usize, ShareError>),
     /// The zip file is there, or not.
     Packed(Result<Packed, ShareError>),
+    /// A single photo is in this file, or in the gallery. The outer `None`
+    /// means that the user chose no file.
+    Photo(Result<Option<Option<PathBuf>>, PhotoError>),
 }
 
 pub(super) struct Exported {
@@ -37,10 +41,10 @@ pub(super) struct Packed {
 }
 
 pub(super) struct ExportJob {
-    cancel: Arc<AtomicBool>,
-    thread: JoinHandle<()>,
+    pub cancel: Arc<AtomicBool>,
+    pub thread: JoinHandle<()>,
     /// The folder was chosen, so files are being written.
-    writing: bool,
+    pub writing: bool,
 }
 
 /// The files of a roll that belong into an export.
@@ -250,6 +254,11 @@ impl Engine {
                     }
                     Err(error) => self.report(Task::SaveToGallery, &error),
                 };
+            }
+            ExportMessage::Photo(result) => {
+                self.export = None;
+                self.emit(Event::ExportEnded);
+                return self.photo_exported(result);
             }
             ExportMessage::Packed(result) => {
                 self.export = None;

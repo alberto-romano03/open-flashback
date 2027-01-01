@@ -7,7 +7,9 @@
 pub mod camera;
 pub mod clock;
 pub mod datetime;
+pub mod edits;
 pub mod filters;
+pub mod fonts;
 pub mod image;
 pub mod library;
 pub mod networks;
@@ -17,3 +19,4 @@ pub mod settings;
 pub mod sharing;
 pub mod thumbnails;
 pub mod trash;
+pub mod written;

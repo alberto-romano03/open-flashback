@@ -38,7 +38,7 @@ An arrow means "knows about". `core` knows nothing about Windows or the screen; 
 | `WifiJoiner` | Use the camera's network, then go back | `platform-windows` |
 | `CameraWeb` | List, download and delete photos | `adapters` |
 | `RollStore`, `ThumbnailCache`, `Exporter` | Files | `adapters` |
-| `FilterStore` | The filters that the user adds | `adapters` |
+| `FilterStore`, `FontStore` | The filters and fonts that the user adds | `adapters` |
 | `ImageCodec` | Read, write, recolour and resize photos | `adapters` |
 | `TokenStore`, `NetworkStore` | Encrypted for the Windows user (DPAPI) | `platform-windows` |
 | `SettingsStore` | Theme, dark mode, waiting for a day, notifications, date on photos, photo folders | `adapters` |
@@ -86,6 +86,11 @@ A photo has 12.8 megapixels: 37 MB once it is decoded.
 - **Filters of the user** also blend red and green, because strong changes would show steps in a clear sky. The editor works its sliders
   into the table: light and colour are one curve per channel, then saturation. Its preview lives in a thread of its own (`studio.rs`)
   only while the editor is open, keeps the photo in the size of the window, and skips all positions of a slider except the last.
+- **Edits** of a photo are a look, a crop, a frame and a date (`core/src/edit`). Each is stored in `roll.json` only if it differs from
+  what the film does. They are drawn in the same pass as the film, a few rows at a time: a crop leaves rows and columns out, and a frame
+  adds some. Sizes are fractions of the photo, so the editor shows what will be saved. Only a turned or tilted photo is decoded as a
+  whole, because its rows come from everywhere in the file. It is turned first, and everything else works as on any other photo.
+- **Fonts** of the user are only drawn for the few digits of a date, with [swash](https://github.com/dfrg/swash).
 - **Lens and film effects** see a few rows at a time like everything else. Light that spreads comes from a blurred copy of 384 pixels.
   Only fringes need the whole decoded photo, one per worker. All sizes are fractions of the photo, so the preview looks like the result.
 - **Thumbnails** come from a decode at quarter size and are kept on disk, 200 MB at most.

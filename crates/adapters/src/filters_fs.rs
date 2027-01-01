@@ -6,9 +6,8 @@ use std::io::{self, ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
-use flashback_ports::filters::{
-    Adjustments, Effects, FilterDetails, FilterStore, OwnFilter, Recipe,
-};
+use flashback_ports::filters::{FilterDetails, FilterStore, OwnFilter};
+use flashback_ports::written;
 use serde_json::{Map, Value};
 
 /// Real filters have less than 1 MB.
@@ -120,87 +119,6 @@ fn read_object(file: &Path) -> Option<Map<String, Value>> {
         .ok()
 }
 
-/// Every value that makes no sense is left out.
-fn read_details(file: &Path) -> FilterDetails {
-    let values = read_object(file).unwrap_or_default();
-    let text = |name: &str| {
-        let text = values.get(name).and_then(Value::as_str);
-        text.unwrap_or_default().trim().to_owned()
-    };
-    let strength = values.get("strength").and_then(Value::as_f64);
-    FilterDetails {
-        name: text("name"),
-        description: text("description"),
-        author: text("author"),
-        // `as` keeps the value between 0 and 255.
-        strength: strength.map_or(100, |value| (value.round() as u8).min(100)),
-        black_and_white: values.get("blackAndWhite") == Some(&Value::Bool(true)),
-        effects: values.get("effects").map(read_effects).unwrap_or_default(),
-        recipe: values
-            .get("recipe")
-            .and_then(Value::as_object)
-            .map(read_recipe),
-    }
-}
-
-/// The names of all effects, in the order in which the app shows them.
-fn effects(effects: &mut Effects) -> [(&'static str, &mut bool); 5] {
-    [
-        ("bloom", &mut effects.bloom),
-        ("aberration", &mut effects.aberration),
-        ("vignette", &mut effects.vignette),
-        ("halation", &mut effects.halation),
-        ("grain", &mut effects.grain),
-    ]
-}
-
-fn read_effects(value: &Value) -> Effects {
-    let names = value.as_array().map(Vec::as_slice).unwrap_or_default();
-    let mut found = Effects::default();
-    for (name, on) in effects(&mut found) {
-        *on = names.iter().any(|value| value == name);
-    }
-    found
-}
-
-fn adjustments(values: &mut Adjustments) -> [(&'static str, &mut i8); 8] {
-    [
-        ("exposure", &mut values.exposure),
-        ("contrast", &mut values.contrast),
-        ("highlights", &mut values.highlights),
-        ("shadows", &mut values.shadows),
-        ("blackPoint", &mut values.black_point),
-        ("saturation", &mut values.saturation),
-        ("temperature", &mut values.temperature),
-        ("tint", &mut values.tint),
-    ]
-}
-
-fn read_recipe(values: &Map<String, Value>) -> Recipe {
-    let mut found = Adjustments::default();
-    for (name, amount) in adjustments(&mut found) {
-        let value = values.get(name).and_then(Value::as_f64).unwrap_or_default();
-        // `as` keeps the value between -128 and 127.
-        *amount = (value.round() as i8).clamp(-100, 100);
-    }
-    Recipe {
-        from: values
-            .get("from")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        adjustments: found,
-    }
-}
-
-fn recipe(recipe: &Recipe) -> Value {
-    let mut values = Map::new();
-    values.insert("from".to_owned(), recipe.from.as_deref().into());
-    for (name, amount) in adjustments(&mut recipe.adjustments.clone()) {
-        values.insert(name.to_owned(), (*amount).into());
-    }
-    Value::Object(values)
-}
-
 /// Keeps what else is in the file.
 fn write_details(file: &Path, details: &FilterDetails) -> io::Result<()> {
     let mut values = if file.exists() {
@@ -208,29 +126,7 @@ fn write_details(file: &Path, details: &FilterDetails) -> io::Result<()> {
     } else {
         Map::new()
     };
-    for (name, value) in [
-        ("name", Value::from(details.name.as_str())),
-        ("description", details.description.as_str().into()),
-        ("author", details.author.as_str().into()),
-        ("strength", details.strength.into()),
-        ("blackAndWhite", details.black_and_white.into()),
-    ] {
-        values.insert(name.to_owned(), value);
-    }
-    // Most filters have none of these.
-    let names: Vec<_> = effects(&mut details.effects.clone())
-        .into_iter()
-        .filter(|(_, on)| **on)
-        .map(|(name, _)| Value::from(name))
-        .collect();
-    if names.is_empty() {
-        values.remove("effects");
-    } else {
-        values.insert("effects".to_owned(), names.into());
-    }
-    if let Some(made) = &details.recipe {
-        values.insert("recipe".to_owned(), recipe(made));
-    }
+    written::write_details(details, &mut values);
     let temp = file.with_extension("tmp");
     fs::write(&temp, format!("{:#}\n", Value::Object(values)))?;
     fs::rename(temp, file)
@@ -265,7 +161,8 @@ impl FilterStore for FsFilters {
                 details: entry
                     .details
                     .as_deref()
-                    .map(read_details)
+                    .and_then(read_object)
+                    .map(|values| written::read_details(&values))
                     .unwrap_or_default(),
             });
         }
@@ -362,6 +259,9 @@ impl FilterStore for FsFilters {
 
 #[cfg(test)]
 mod tests {
+    use flashback_ports::edits::{Border, DateStyle, Ratio};
+    use flashback_ports::filters::{Adjustments, Effects, Recipe};
+
     use super::*;
 
     #[test]
@@ -484,6 +384,12 @@ mod tests {
                 grain: true,
                 ..Effects::default()
             },
+            crop: Some(Ratio(5, 4)),
+            border: Some(Border {
+                size: 6,
+                ..Border::default()
+            }),
+            date: Some(DateStyle::default()),
             recipe: Some(Recipe {
                 from: Some("flashbackgold".to_owned()),
                 adjustments: Adjustments {

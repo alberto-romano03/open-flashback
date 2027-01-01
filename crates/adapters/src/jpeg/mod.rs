@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use fast_image_resize::images::{Image, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use flashback_ports::datetime::LocalDateTime;
-use flashback_ports::image::{Area, ImageCodec, ImageError, Picture};
+use flashback_ports::image::{Area, EditRows, ImageCodec, ImageError, Picture, Sheet};
 
 use jpeg_encoder::{ColorType, Encoder, ImageBuffer, JpegColorType, rgb_to_ycbcr};
 use zune_core::bytestream::ZCursor;
@@ -29,59 +29,77 @@ const BAND_ROWS: usize = 32;
 pub struct JpegCodec;
 
 impl ImageCodec for JpegCodec {
-    fn edit(
+    fn compose(
         &self,
         jpeg: &[u8],
-        edit: &mut dyn FnMut(usize, &mut [u8]),
+        instead: Option<&Picture>,
+        sheet: &Sheet,
+        edit_part: EditRows<'_>,
+        edit_sheet: EditRows<'_>,
     ) -> Result<Vec<u8>, ImageError> {
         let mut decoder = JpegDecoder::new(ZCursor::new(jpeg));
         decoder.decode_headers().map_err(decode_error)?;
-        let (width, height) = decoder
+        let stored = decoder
             .dimensions()
             .ok_or_else(|| ImageError::Decode("no size".to_owned()))?;
         let mut exif = decoder.exif().cloned().and_then(Exif::parse);
         let orientation = exif.as_ref().map_or(1, Exif::orientation);
+        let size = match instead {
+            Some(photo) => (photo.width as usize, photo.height as usize),
+            None => upright_size(stored, orientation),
+        };
+        if !fits(sheet, size) {
+            return Err(ImageError::Encode("a part outside the photo".to_owned()));
+        }
 
         // Developed photos are bigger than the originals: finer colour, and a
         // higher quality.
         let mut output = Vec::with_capacity(jpeg.len() * 2);
         let mut encoder = Encoder::new(&mut output, QUALITY);
         if let Some(exif) = &mut exif {
-            exif.describe_new_photo();
+            exif.describe_new_photo(sheet.size);
             // Metadata that does not fit is not worth losing the photo.
             if let Err(error) = encoder.add_exif_metadata(exif.as_bytes()) {
                 tracing::warn!(%error, "leaving out the metadata of a photo");
             }
         }
 
-        if orientation == 1 {
-            let mut rows = decoder.scanline_output();
-            let mut first = 0;
+        if let Some(photo) = instead {
+            let mut bands = photo.rgb.chunks(size.0 * 3 * BAND_ROWS);
             let mut read = |band: &mut Vec<u8>| {
-                band.resize(width * 3 * BAND_ROWS, 0);
-                match rows.read_scanlines(band, width * 3).map_err(decode_error)? {
-                    ScanlineReadStatus::RowsProcessed { rows } if rows > 0 => {
-                        band.truncate(rows * width * 3);
-                    }
-                    _ => return Err(ImageError::Decode("its end is missing".to_owned())),
-                }
-                edit(first, band);
-                first += band.len() / (width * 3);
+                let next = bands.next();
+                let next = next.ok_or_else(|| ImageError::Decode("too short".to_owned()))?;
+                band.clear();
+                band.extend_from_slice(next);
                 Ok(())
             };
-            encode(encoder, (width, height), &mut read)?;
+            lay_out(encoder, size.0, sheet, &mut read, edit_part, edit_sheet)?;
+        } else if orientation == 1 {
+            let mut rows = decoder.scanline_output();
+            let mut read = |band: &mut Vec<u8>| {
+                band.resize(size.0 * 3 * BAND_ROWS, 0);
+                match rows
+                    .read_scanlines(band, size.0 * 3)
+                    .map_err(decode_error)?
+                {
+                    ScanlineReadStatus::RowsProcessed { rows } if rows > 0 => {
+                        band.truncate(rows * size.0 * 3);
+                        Ok(())
+                    }
+                    _ => Err(ImageError::Decode("its end is missing".to_owned())),
+                }
+            };
+            lay_out(encoder, size.0, sheet, &mut read, edit_part, edit_sheet)?;
         } else {
             let pixels = decoder.decode().map_err(decode_error)?;
-            let (mut pixels, size) = upright(&pixels, (width, height), orientation);
-            edit(0, &mut pixels);
-            let mut whole = Some(pixels);
+            let mut whole = Some(upright(&pixels, stored, orientation).0);
             let mut read = |band: &mut Vec<u8>| {
                 *band = whole
                     .take()
                     .ok_or_else(|| ImageError::Decode("too short".to_owned()))?;
                 Ok(())
             };
-            encode(encoder, size, &mut read)?;
+            lay_out(encoder, size.0, sheet, &mut read, edit_part, edit_sheet)?;
         }
         Ok(output)
     }
@@ -195,6 +213,81 @@ impl ImageCodec for JpegCodec {
     }
 }
 
+fn upright_size((width, height): (usize, usize), orientation: u16) -> (usize, usize) {
+    if orientation >= 5 {
+        (height, width)
+    } else {
+        (width, height)
+    }
+}
+
+/// Whether the part is inside the photo and on the sheet.
+fn fits(sheet: &Sheet, photo: (usize, usize)) -> bool {
+    let inside = |start: u32, length: u32, all: usize| {
+        length > 0 && u64::from(start) + u64::from(length) <= all as u64
+    };
+    let on = |start, length, all: u32| inside(start, length, all as usize);
+    inside(sheet.from.0, sheet.part.0, photo.0)
+        && inside(sheet.from.1, sheet.part.1, photo.1)
+        && on(sheet.place.0, sheet.part.0, sheet.size.0)
+        && on(sheet.place.1, sheet.part.1, sheet.size.1)
+}
+
+/// Encodes a sheet. `read` gives the rows of the whole photo.
+fn lay_out(
+    encoder: Encoder<&mut Vec<u8>>,
+    photo_width: usize,
+    sheet: &Sheet,
+    read: ReadRows<'_>,
+    edit_part: EditRows<'_>,
+    edit_sheet: EditRows<'_>,
+) -> Result<(), ImageError> {
+    let pair = |(a, b): (u32, u32)| (a as usize, b as usize);
+    let (size, from) = (pair(sheet.size), pair(sheet.from));
+    let (part, place) = (pair(sheet.part), pair(sheet.place));
+    let is_plain = part == size && part.0 == photo_width && from == (0, 0);
+    let row_bytes = photo_width * 3;
+    // The rows of the photo that were read last, and the number of the first.
+    let (mut rows, mut first_row) = (Vec::new(), 0);
+    let mut cut = Vec::new();
+    let mut next = 0;
+    let mut fill = |band: &mut Vec<u8>| {
+        let first = next;
+        if is_plain {
+            read(band)?;
+            // A group of rows may go on below the part.
+            band.truncate((size.1 - first) * row_bytes);
+            edit_part(first, band);
+        } else {
+            let count = BAND_ROWS.min(size.1 - first);
+            band.clear();
+            band.resize(count * size.0 * 3, 0);
+            let (top, bottom) = (first.max(place.1), (first + count).min(place.1 + part.1));
+            if top < bottom {
+                cut.clear();
+                for row in top..bottom {
+                    let wanted = from.1 + row - place.1;
+                    while wanted >= first_row + rows.len() / row_bytes {
+                        first_row += rows.len() / row_bytes;
+                        read(&mut rows)?;
+                    }
+                    let start = (wanted - first_row) * row_bytes + from.0 * 3;
+                    cut.extend_from_slice(&rows[start..start + part.0 * 3]);
+                }
+                edit_part(top - place.1, &mut cut);
+                let lines = band.chunks_exact_mut(size.0 * 3).skip(top - first);
+                for (line, cut) in lines.zip(cut.chunks_exact(part.0 * 3)) {
+                    line[place.0 * 3..][..cut.len()].copy_from_slice(cut);
+                }
+            }
+        }
+        edit_sheet(first, band);
+        next += band.len() / (size.0 * 3);
+        Ok(())
+    };
+    encode(encoder, size, &mut fill)
+}
+
 /// Replaces the band with the next rows of the photo, at least one.
 type ReadRows<'a> = &'a mut dyn FnMut(&mut Vec<u8>) -> Result<(), ImageError>;
 
@@ -287,11 +380,7 @@ fn upright(
     orientation: u16,
 ) -> (Vec<u8>, (usize, usize)) {
     let (right, bottom) = (width - 1, height - 1);
-    let size = if orientation >= 5 {
-        (height, width)
-    } else {
-        (width, height)
-    };
+    let size = upright_size((width, height), orientation);
     let pixels = pixels.as_chunks::<3>().0;
     let mut result = Vec::with_capacity(pixels.len() * 3);
     for y in 0..size.1 {
@@ -373,6 +462,83 @@ mod tests {
             };
             JpegCodec.edit(jpeg, &mut count).unwrap();
             assert_eq!(bytes, 215 * 149 * 3);
+        }
+    }
+
+    #[test]
+    fn a_part_lies_on_a_sheet_with_a_margin() {
+        for jpeg in [SCENE, TURNED] {
+            let mut photo = Vec::new();
+            let whole = JpegCodec.size(jpeg).unwrap();
+            let mut keep = |_, rows: &mut [u8]| photo.extend_from_slice(rows);
+            JpegCodec.edit(jpeg, &mut keep).unwrap();
+            for (from, part) in [((0, 0), whole), ((11, 40), (100, 90)), ((148, 0), (1, 149))] {
+                let sheet = Sheet {
+                    size: (part.0 + 9, part.1 + 50),
+                    from,
+                    part,
+                    place: (4, 37),
+                };
+                let (mut cut, mut all) = (Vec::new(), Vec::new());
+                let result = JpegCodec.compose(
+                    jpeg,
+                    None,
+                    &sheet,
+                    &mut |first, rows| {
+                        assert_eq!(first * part.0 as usize * 3, cut.len());
+                        cut.extend_from_slice(rows);
+                        rows.fill(200);
+                    },
+                    &mut |first, rows| {
+                        assert_eq!(first * sheet.size.0 as usize * 3, all.len());
+                        all.extend_from_slice(rows);
+                    },
+                );
+                let (size, _) = info(&result.unwrap());
+                assert_eq!(size, (sheet.size.0 as usize, sheet.size.1 as usize));
+                let pixel = |x: u32, y: u32| ((y * whole.0 + x) * 3) as usize;
+                let expected: Vec<_> = (from.1..from.1 + part.1)
+                    .flat_map(|y| &photo[pixel(from.0, y)..pixel(from.0 + part.0, y)])
+                    .collect();
+                assert!(cut.iter().collect::<Vec<_>>() == expected, "{from:?}");
+                for (index, pixel) in all.chunks(3).enumerate() {
+                    let index = index as u32;
+                    let (x, y) = (index % sheet.size.0, index / sheet.size.0);
+                    let on_part = (4..4 + part.0).contains(&x) && (37..37 + part.1).contains(&y);
+                    assert_eq!(pixel, [if on_part { 200 } else { 0 }; 3], "{x} {y}");
+                }
+            }
+        }
+        let outside = Sheet {
+            from: (1, 0),
+            ..Sheet::whole((215, 149))
+        };
+        let result = JpegCodec.compose(SCENE, None, &outside, &mut |_, _| {}, &mut |_, _| {});
+        assert!(matches!(result, Err(ImageError::Encode(_))));
+    }
+
+    #[test]
+    fn other_pixels_get_the_metadata_of_the_photo() {
+        let picture = Picture {
+            width: 40,
+            height: 90,
+            rgb: (0..40 * 90 * 3).map(|byte| byte as u8).collect(),
+        };
+        let sheet = Sheet {
+            size: (30, 50),
+            from: (7, 35),
+            part: (30, 50),
+            place: (0, 0),
+        };
+        for jpeg in [SCENE, TURNED] {
+            let mut part = Vec::new();
+            let mut keep = |_, rows: &mut [u8]| part.extend_from_slice(rows);
+            let result = JpegCodec.compose(jpeg, Some(&picture), &sheet, &mut keep, &mut |_, _| {});
+            let (size, exif) = info(&result.unwrap());
+            assert_eq!((size, exif.orientation()), ((30, 50), 1));
+            assert_eq!(exif.taken(), info(jpeg).1.taken());
+            assert_eq!(part[..90], picture.rgb[(35 * 40 + 7) * 3..][..90]);
+            assert_eq!(part[49 * 90..], picture.rgb[(84 * 40 + 7) * 3..][..90]);
         }
     }
 

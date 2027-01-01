@@ -292,6 +292,30 @@ export component ExportingDialog inherits ProgressDialog {
     }
 }
 
+// Edited photos are saved. Mostly it takes no longer than a blink, and then
+// nothing is shown.
+export component SavingDialog inherits ProgressDialog {
+    property <bool> late;
+
+    opacity: root.late ? 1 : 0;
+    work: @tr("Saving…");
+    count: @tr("{0}/{n} photo" | "{0}/{n} photos" % max(1, root.total), root.done);
+    cancelling: Developing.cancelling;
+    done: Developing.done;
+    total: Developing.total;
+    cancelled => {
+        Developing.cancel();
+    }
+
+    Timer {
+        interval: Theme.normal;
+        running: !root.late;
+        triggered => {
+            root.late = true;
+        }
+    }
+}
+
 export component ExportDialog inherits Dialog {
     title: @tr("Export roll");
     init => {
@@ -546,6 +570,60 @@ export component CameraInfoDialog inherits Dialog {
     }
 }
 
+// What a filter from the editor does besides the colours.
+component MadeParts inherits VerticalLayout {
+    callback reached();
+
+    spacing: Theme.space-4;
+
+    Switch {
+        text: @tr("Look");
+        note: @tr("Colours, light and effects. Always included.");
+        enabled: false;
+        opacity: 0.6;
+        checked: true;
+    }
+
+    Switch {
+        text: @tr("Crop");
+        note: FilterForm.crop-note;
+        in-dialog: true;
+        enabled: FilterForm.has-crop;
+        opacity: self.enabled ? 1 : 0.6;
+        checked <=> FilterForm.with-crop;
+        clicked => {
+            FilterForm.with-crop = !FilterForm.with-crop;
+        }
+        changed has-focus => { if (self.has-focus) { root.reached(); } }
+    }
+
+    Switch {
+        text: @tr("Frame");
+        note: FilterForm.frame-note;
+        in-dialog: true;
+        enabled: FilterForm.has-frame;
+        opacity: self.enabled ? 1 : 0.6;
+        checked <=> FilterForm.with-frame;
+        clicked => {
+            FilterForm.with-frame = !FilterForm.with-frame;
+        }
+        changed has-focus => { if (self.has-focus) { root.reached(); } }
+    }
+
+    Switch {
+        text: @tr("Date");
+        note: FilterForm.date-note;
+        in-dialog: true;
+        enabled: FilterForm.has-date;
+        opacity: self.enabled ? 1 : 0.6;
+        checked <=> FilterForm.with-date;
+        clicked => {
+            FilterForm.with-date = !FilterForm.with-date;
+        }
+        changed has-focus => { if (self.has-focus) { root.reached(); } }
+    }
+}
+
 // Takes the picture and the details of a filter. Taller than the other dialogs,
 // so its middle scrolls in a low window.
 export component FilterDialog inherits Rectangle {
@@ -707,6 +785,12 @@ export component FilterDialog inherits Rectangle {
                         }
                     }
 
+                    if FilterForm.made-here: MadeParts {
+                        reached => {
+                            root.show-end();
+                        }
+                    }
+
                     // The editor has these.
                     if !FilterForm.made-here: VerticalLayout {
                         spacing: Theme.space-12;
@@ -804,6 +888,56 @@ export component DiscardFilterDialog inherits Dialog {
         accepted => {
             Shell.dialog = DialogKind.none;
             Editor.close();
+        }
+    }
+}
+
+export component SaveEditsDialog inherits Dialog {
+    title: @tr("Save your changes?");
+    init => {
+        save.focus-quietly();
+    }
+
+    Paragraph {
+        text: @tr("You changed {n} photo." | "You changed {n} photos." % Editor.unsaved-count);
+    }
+
+    // Three buttons are too wide for a phone.
+    VerticalLayout {
+        spacing: Theme.space-8;
+
+        save := PillButton {
+            text: @tr("Save");
+            in-dialog: true;
+            clicked => {
+                Shell.dialog = DialogKind.none;
+                Editor.save();
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-8;
+
+            PillButton {
+                horizontal-stretch: 1;
+                text: @tr("Discard");
+                kind: ButtonKind.destructive;
+                in-dialog: true;
+                clicked => {
+                    Shell.dialog = DialogKind.none;
+                    Editor.close();
+                }
+            }
+
+            PillButton {
+                horizontal-stretch: 1;
+                text: @tr("Keep editing");
+                kind: ButtonKind.outline;
+                in-dialog: true;
+                clicked => {
+                    Shell.dialog = DialogKind.none;
+                }
+            }
         }
     }
 }

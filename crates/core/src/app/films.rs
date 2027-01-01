@@ -5,15 +5,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
 
-use flashback_ports::filters::{Effects, FilterDetails, Recipe};
+use flashback_ports::filters::{FilterDetails, Recipe};
 use flashback_ports::library::Roll;
-use flashback_ports::sharing::ShareError;
+use flashback_ports::sharing::{FileKind, ShareError};
 use flashback_ports::trash::TrashError;
 
 use super::folder::Answer;
 use super::{Engine, Event, Message};
 use crate::film::{
-    Film, LookError, OwnFilm, Table, colours_of, file_name, finished, grade, readable_name,
+    Film, LookError, OwnFilm, Table, colours_of, cook, file_name, finished, readable_name,
 };
 use crate::library::{sort_newest_first, title};
 use crate::messages::{Notice, Problem, Task};
@@ -42,14 +42,13 @@ pub struct Originals {
 /// A filter that waits for the user to choose a file.
 pub(super) struct Finished {
     png: Vec<u8>,
-    has_effects: bool,
+    /// It does more than a picture can hold.
+    has_more: bool,
 }
 
 /// Why a filter could not be made.
 enum MakeError {
     Film(LookError),
-    /// The film to start from is gone.
-    Gone,
     Encode(png::EncodingError),
 }
 
@@ -60,21 +59,8 @@ impl From<LookError> for MakeError {
 }
 
 impl Engine {
-    /// The films that every app has, then those of the user.
     fn films(&self) -> Vec<Film> {
-        let words: Vec<_> = Film::ALL
-            .iter()
-            .flat_map(|film| film.filters())
-            .copied()
-            .collect();
-        let own = self.services.filters.own(&words).unwrap_or_else(|error| {
-            tracing::warn!(%error, "the filter folder cannot be read");
-            Vec::new()
-        });
-        Film::ALL
-            .into_iter()
-            .chain(own.into_iter().map(Film::own))
-            .collect()
+        Film::list(&*self.services.filters)
     }
 
     /// Looks into the folder again, and tells if there is something new.
@@ -88,7 +74,7 @@ impl Engine {
 
     /// Finds a film by what is written in a roll.
     pub(super) fn find_film(&self, name: &str) -> Option<Film> {
-        Film::by_name(name).or_else(|| self.films().into_iter().find(|film| film.key() == name))
+        Film::find(name, &*self.services.filters)
     }
 
     /// The film to suggest for a roll: the one it was developed with, or else
@@ -135,7 +121,9 @@ impl Engine {
         let (services, messages) = (self.services.clone(), self.messages.clone());
         // The dialog waits for the user, and the engine must not.
         thread::spawn(move || {
-            let _ = messages.send(Message::Filter(services.folders.pick_filter(&title)));
+            let _ = messages.send(Message::Filter(
+                services.folders.pick_file(&title, FileKind::Filter),
+            ));
         });
     }
 
@@ -191,14 +179,7 @@ impl Engine {
     }
 
     fn cook(&self, recipe: &Recipe) -> Result<Table, MakeError> {
-        let film = match &recipe.from {
-            Some(key) => {
-                let film = self.find_film(key).ok_or(MakeError::Gone)?;
-                colours_of(&film, &*self.services.filters)?
-            }
-            None => Table::neutral(),
-        };
-        Ok(grade(&film, &recipe.adjustments))
+        Ok(cook(recipe, &*self.services.filters)?)
     }
 
     pub(super) fn make_filter(&mut self, film: Option<String>, details: FilterDetails) {
@@ -225,7 +206,13 @@ impl Engine {
         let filter = match table.and_then(|table| table.encode().map_err(MakeError::Encode)) {
             Ok(png) => Finished {
                 png,
-                has_effects: details.effects != Effects::default(),
+                has_more: FilterDetails {
+                    effects: details.effects,
+                    crop: details.crop,
+                    border: details.border,
+                    date: details.date.clone(),
+                    ..FilterDetails::default()
+                } != FilterDetails::default(),
             },
             Err(error) => return self.cannot_make(Task::ExportFilter, &error),
         };
@@ -234,7 +221,7 @@ impl Engine {
         let (services, messages) = (self.services.clone(), self.messages.clone());
         // The dialog waits for the user, and the engine must not.
         thread::spawn(move || {
-            let chosen = services.folders.save_filter(&title, &name);
+            let chosen = services.folders.save_file(&title, FileKind::Filter, &name);
             let _ = messages.send(Message::FilterFile(chosen, filter));
         });
     }
@@ -251,7 +238,7 @@ impl Engine {
         }
         self.emit(Event::Notice(Notice::FilterExported {
             file,
-            without_effects: filter.has_effects,
+            colours_only: filter.has_more,
         }));
         // It may be in the folder of the filters.
         self.list_films();
@@ -259,7 +246,7 @@ impl Engine {
 
     fn cannot_make(&mut self, task: Task, error: &MakeError) {
         match error {
-            MakeError::Gone => self.filter_gone(),
+            MakeError::Film(LookError::Gone(_)) => self.filter_gone(),
             MakeError::Film(error) => self.report(task, error),
             MakeError::Encode(error) => {
                 self.report(task, &ShareError::Failed(error.to_string()));

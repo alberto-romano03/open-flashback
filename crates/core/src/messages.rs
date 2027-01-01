@@ -61,9 +61,12 @@ pub enum Notice {
     /// A filter was written to this file.
     FilterExported {
         file: PathBuf,
-        /// It has effects, which are not part of the file.
-        without_effects: bool,
+        /// It has effects, a crop, a frame or a date, which are not part of
+        /// the file.
+        colours_only: bool,
     },
+    /// A single photo was written to this file.
+    PhotoExported(PathBuf),
     Failed(Task, Problem),
 }
 
@@ -85,6 +88,8 @@ pub enum Task {
     SaveFilter,
     RemoveFilter,
     ExportFilter,
+    AddFont,
+    ExportPhoto,
     Export,
     SaveToGallery,
     Share,
@@ -143,8 +148,12 @@ pub enum Problem {
     /// The user has to add the filter of this film first.
     FilterMissing(Film),
     FilterUnusable(Film),
+    /// A look was made from a film whose filter is gone.
+    FilmGone,
     /// The chosen picture is no filter.
     NotAFilter,
+    /// The chosen file is no font, or has no digits.
+    NotAFont,
     /// Notifications are off in the system settings.
     NotificationsOff,
     /// A part of the app crashed.
@@ -247,6 +256,7 @@ impl From<&LookError> for Problem {
         match error {
             LookError::Missing(film) => Self::FilterMissing(film.clone()),
             LookError::Unusable(film) => Self::FilterUnusable(film.clone()),
+            LookError::Gone(_) => Self::FilmGone,
             LookError::Unreadable { .. } => Self::Other(error.to_string()),
         }
     }

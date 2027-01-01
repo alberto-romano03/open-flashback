@@ -9,6 +9,7 @@ Part of the releases since 1.2.0, and tested on one phone so far.
 | Finding the camera, transfer over the own Wi-Fi, "Delete from camera after", self-timer | Work on Android 13 with a ONE35 V2 |
 | Joining the camera's own Wi-Fi | Works on Android 13. Not tested on Android 8 and 9, which do it in another way |
 | Choosing a folder, adding and exporting filters, Pick and Share | Work on Android 13 |
+| Photo editor | Written, not tested on a phone |
 | Save to gallery | Written, not tested on a phone |
 | Showing folders | Written, not tested on a phone |
 | Reminders | A test reminder works on Android 13. Not tested with a real roll or after the phone was switched off |
@@ -69,6 +70,7 @@ the version before, so the owner of the project keeps that key, outside the proj
   allow no more without access to all files, which the app does not ask for.
 - **Add new filter** copies the picture into the app's folder `Filters`. Filters that another app or a PC put there stay hidden from
   the app. An exported filter goes to `Download/OpenFlashback`, without a question for the place.
+- **Add font** in the editor does the same with the folder `Fonts`. **Export** in the editor of a photo saves to the gallery.
 - **Save to gallery**, on the card of a roll and at the top of an open one, copies its photos to the album `OpenFlashback` in
   `Pictures`. Saving a roll again replaces its photos there. Android 10 and later lets the app replace only what it saved itself, so
   after a new installation there can be two copies.

@@ -5,6 +5,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::edits::{Border, DateStyle, Ratio};
+
 /// What the user wrote about a filter, kept in a `.json` file next to it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FilterDetails {
@@ -16,6 +18,12 @@ pub struct FilterDetails {
     pub strength: u8,
     pub black_and_white: bool,
     pub effects: Effects,
+    /// Cuts every photo to this shape, around its middle.
+    pub crop: Option<Ratio>,
+    /// Puts a frame around every photo.
+    pub border: Option<Border>,
+    /// Prints the date on every photo.
+    pub date: Option<DateStyle>,
     /// How the filter was made, if it was made in the app.
     pub recipe: Option<Recipe>,
 }
@@ -64,7 +72,25 @@ impl Default for FilterDetails {
             strength: 100,
             black_and_white: false,
             effects: Effects::default(),
+            crop: None,
+            border: None,
+            date: None,
             recipe: None,
+        }
+    }
+}
+
+impl FilterDetails {
+    /// Without words, crop, frame and date: only what changes colours and
+    /// light.
+    #[must_use]
+    pub fn only_look(self) -> Self {
+        Self {
+            strength: self.strength,
+            black_and_white: self.black_and_white,
+            effects: self.effects,
+            recipe: self.recipe,
+            ..Self::default()
         }
     }
 }

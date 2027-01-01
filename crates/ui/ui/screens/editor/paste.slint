@@ -1,0 +1,170 @@
+import { Theme } from "../../theme.slint";
+import { Editor } from "../../state.slint";
+import { ButtonKind, PillButton } from "../../widgets/button.slint";
+import { PhotoTile } from "../../widgets/photo_tile.slint";
+import { Sheet } from "../../widgets/sheet.slint";
+import { Chip, Choice, Shared } from "parts.slint";
+
+// Chooses what to paste, and onto which photos. Takes the place of the panel.
+export component PastePanel inherits Rectangle {
+    property <float> arrived;
+
+    background: Theme.background;
+    accessible-role: groupbox;
+    accessible-label: @tr("Paste onto");
+    init => {
+        root.arrived = 1;
+        keys.focus();
+    }
+
+    // It must not let go of the keys: behind it is the panel.
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+    }
+
+    TouchArea { }
+
+    VerticalLayout {
+        y: (1 - root.arrived) * 24px;
+        opacity: root.arrived;
+        animate y, opacity { duration: Theme.normal; easing: ease-out; }
+
+        VerticalLayout {
+            padding-left: Theme.page-margin;
+            padding-right: Theme.page-margin;
+            padding-bottom: Theme.space-12;
+            spacing: Theme.space-4;
+
+            Text {
+                text: @tr("Paste onto");
+                color: Theme.text;
+                font-family: Theme.font-display;
+                font-size: Theme.size-title;
+                font-weight: 700;
+            }
+
+            Text {
+                text: @tr("Choose what to paste, then the photos.");
+                color: Theme.text-secondary;
+                font-size: Theme.size-label;
+                wrap: word-wrap;
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: Theme.page-margin;
+            padding-right: Theme.page-margin;
+            padding-bottom: Theme.space-12;
+
+            parts := Shared {
+                columns: 4;
+                count: 4;
+                gap: 6px;
+
+                for on[index] in Editor.paste-parts: Chip {
+                    x: parts.left(index);
+                    width: parts.share;
+                    text: [
+                        @tr("Look"),
+                        @tr("Crop"),
+                        @tr("Frame"),
+                        @tr("Date")
+                    ][index];
+                    accessible-role: AccessibleRole.switch;
+                    checked: on;
+                    clicked => {
+                        Editor.paste-part(index);
+                    }
+                }
+            }
+        }
+
+        sheet := Sheet {
+            vertical-stretch: 1;
+            min-height: 0px;
+            content-height: grid.height + Theme.space-16;
+            bar: true;
+
+            grid := Shared {
+                x: Theme.page-margin;
+                y: Theme.space-4;
+                width: sheet.width - 2 * Theme.page-margin;
+                columns: max(3, floor(self.width / 128px));
+                line: self.share;
+                count: Editor.paste-tiles.length;
+                init => {
+                    Editor.paste-resized(self.share);
+                }
+                changed share => {
+                    Editor.paste-resized(self.share);
+                }
+
+                for tile[index] in Editor.paste-tiles: item := Choice {
+                    x: grid.left(index);
+                    y: grid.top(index);
+                    width: grid.share;
+                    height: grid.share;
+                    label: @tr("Photo {}", Editor.paste-numbers[index]);
+                    accessible-role: AccessibleRole.checkbox;
+                    checked: Editor.paste-picked[index];
+                    clicked => {
+                        Editor.paste-pick(index);
+                    }
+
+                    PhotoTile {
+                        tile: tile;
+                        highlighted: item.checked || item.has-focus;
+
+                        Rectangle {
+                            x: parent.width - self.width - 6px;
+                            y: 6px;
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 12px;
+                            background: Editor.paste-picked[index] ? Theme.accent : Theme.badge;
+                            border-width: 2px;
+                            border-color: Editor.paste-picked[index] ? Theme.on-accent : Theme.on-dark;
+
+                            if Editor.paste-picked[index]: Image {
+                                accessible-role: none;
+                                source: @image-url("../../../assets/icons/check.svg");
+                                width: 14px;
+                                height: 14px;
+                                colorize: Theme.on-accent;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: Theme.page-margin;
+            padding-right: Theme.page-margin;
+            padding-top: Theme.space-8;
+            padding-bottom: Theme.space-20;
+            spacing: Theme.space-8;
+
+            PillButton {
+                text: @tr("Cancel");
+                kind: ButtonKind.outline;
+                clicked => {
+                    Editor.stop-pasting();
+                }
+            }
+
+            PillButton {
+                horizontal-stretch: 1;
+                text: Editor.paste-count == 0 ? @tr("All photos") : @tr("Paste onto {n} photo" | "Paste onto {n} photos" % Editor.paste-count);
+                kind: Editor.paste-count == 0 ? ButtonKind.soft : ButtonKind.accent;
+                clicked => {
+                    if (Editor.paste-count == 0) {
+                        Editor.paste-pick-all();
+                    } else {
+                        Editor.paste();
+                    }
+                }
+            }
+        }
+    }
+}

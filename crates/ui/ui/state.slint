@@ -7,6 +7,10 @@ export struct Tile {
     state: TileState,
     picture: image,
     raw: bool,
+    // The user changed this photo.
+    edited: bool,
+    // The picture is the whole photo with its frame, and not a square.
+    framed: bool,
 }
 
 export struct Date {
@@ -64,7 +68,7 @@ export struct FilmCard {
     index: int,
 }
 
-export enum DialogKind { none, delete-roll, discard-roll, rename-roll, export-roll, not-owner, share-key, new-key, camera-info, about, edit-filter, remove-filter, discard-filter }
+export enum DialogKind { none, delete-roll, discard-roll, rename-roll, export-roll, not-owner, share-key, new-key, camera-info, about, edit-filter, remove-filter, discard-filter, save-edits }
 
 export struct InfoField {
     label: string,
@@ -271,6 +275,8 @@ export global Developing {
     // The roll is ready, and the animation comes to its end.
     in-out property <bool> ending;
     in property <bool> cancelling;
+    // Only edited photos, and not a roll.
+    in property <bool> saving;
     in property <int> done;
     in property <int> total;
     callback cancel();
@@ -347,6 +353,18 @@ export global FilterForm {
     in-out property <bool> black-and-white;
     // The filter that will be removed.
     in property <string> doomed;
+
+    // What a filter from the editor brings besides its look. Words tell what
+    // it is, or why there is nothing.
+    in property <bool> has-crop;
+    in property <bool> has-frame;
+    in property <bool> has-date;
+    in property <string> crop-note;
+    in property <string> frame-note;
+    in property <string> date-note;
+    in-out property <bool> with-crop;
+    in-out property <bool> with-frame;
+    in-out property <bool> with-date;
     // Films in the picker are meant with `index`.
     callback add();
     callback edit(index: int);
@@ -368,19 +386,73 @@ export struct PhotoRow {
     first: int,
 }
 
-// Makes a filter by changing the colours of a photo.
+// Changes how photos look, or makes a filter that does the same to all photos.
 export global Editor {
     in property <bool> open;
+    // The name of the roll or the filter.
     in property <string> title;
-    in property <TileState> state;
-    // The photo with and without the filter.
-    in property <image> picture;
-    in property <image> original;
+    // The photos of a roll, and not a filter.
+    in property <bool> in-roll;
 
+    // ---- The photo ----
+    in property <TileState> state;
+    in property <image> picture;
+    // As the camera took it.
+    in property <image> original;
+    in-out property <bool> comparing;
+    // The picture shows everything that the crop can choose from.
+    in property <bool> whole;
+    // Look, crop, frame, date.
+    in property <int> tab;
+    in property <bool> cropping;
+    // This part is not as the film says.
+    in property <bool> can-reset;
+    callback resized(width: length, height: length);
+    callback pick-tab(index: int);
+    callback reset();
+    // One of the values below that are in-out is another one.
+    callback adjusted();
+
+    // ---- The roll ----
+    in property <int> photos;
+    in property <int> photo;
+    in property <[Tile]> strip;
+    in property <[bool]> unsaved;
+    in property <int> unsaved-count;
+    callback show-photo(index: int);
+
+    callback save();
+    callback export();
+    callback save-as-filter();
+    // Goes back, and asks first if something would be lost.
+    callback leave();
+    callback close();
+
+    // ---- Copying ----
+    in property <bool> can-paste;
+    // Chooses the photos to paste onto.
+    in property <bool> pasting;
+    // One for every tab.
+    in property <[bool]> paste-parts;
+    in property <[Tile]> paste-tiles;
+    in property <[bool]> paste-picked;
+    in property <[int]> paste-numbers;
+    in property <int> paste-count;
+    callback copy-edits();
+    callback paste-resized(side: length);
+    callback paste-here();
+    callback paste-part(index: int);
+    callback paste-pick(index: int);
+    callback paste-pick-all();
+    callback paste();
+    callback stop-pasting();
+
+    // ---- Look ----
     // The films to start from. The first one is none.
     in property <[string]> start-names;
     in property <[Tile]> start-samples;
     in property <int> start;
+    callback pick-start(index: int);
 
     // From -100 to 100: exposure, contrast, highlights, shadows, black point.
     in property <[int]> light;
@@ -393,26 +465,80 @@ export global Editor {
     in-out property <bool> black-and-white;
     // In percent.
     in-out property <int> strength: 100;
-    // Something is not in its neutral place.
-    in property <bool> adjustable;
 
+    // ---- Crop ----
+    // After its quarter turns.
+    in property <float> photo-width: 4;
+    in property <float> photo-height: 3;
+    // The place in the list of `crop.slint`.
+    in property <int> crop-shape;
+    in property <bool> crop-stands;
+    // This shape can stand or lie.
+    in property <bool> crop-turns;
+    // Any side can be pulled.
+    in property <bool> crop-is-free;
+    // Cut to a shape that only this photo has.
+    in property <bool> crop-is-cut;
+    // Shares of the photo.
+    in property <float> crop-left;
+    in property <float> crop-top;
+    in property <float> crop-width: 1;
+    in property <float> crop-height: 1;
+    in property <bool> crop-glides;
+    // How far the photo leans to the right, in tenths of a degree.
+    in property <int> tilt;
+    // Width and height in pixels.
+    in property <string> result-size;
+    callback pick-shape(index: int);
+    callback turn-crop(stands: bool);
+    callback turn-photo();
+    callback tilt-photo(tenths: int);
+    callback hold-crop();
+    // How far the finger is from where it took hold.
+    callback pull-crop(across: int, down: int, right: float, below: float);
+    callback nudge-crop(right: float, below: float);
+
+    // ---- Frame ----
+    // In percent of the short side.
+    in-out property <int> frame-size;
+    in-out property <int> frame-bottom;
+    in-out property <color> frame-colour: white;
+    pure callback colour-text(colour: color) -> string;
+    // Transparent if the text is no colour.
+    pure callback read-colour(text: string) -> color;
+
+    // ---- Date ----
+    in-out property <bool> date-on;
+    in property <image> close-up;
+    callback close-up-resized(width: length, height: length);
+    // The same day in four orders, as words and in the font.
+    in property <[string]> date-texts;
+    in property <[Tile]> date-samples;
+    in property <int> date-order;
+    callback pick-date-order(index: int);
+    // The first one comes with the app.
+    in property <[string]> font-names;
+    in property <[string]> font-files;
+    in property <[Tile]> font-samples;
+    in property <int> font;
+    callback pick-font(index: int);
+    callback add-font();
+    in-out property <bool> date-colour-automatic: true;
+    in-out property <color> date-colour;
+    // In percent.
+    in-out property <int> date-size: 100;
+    // Top left, top right, bottom left, bottom right.
+    in-out property <int> date-corner: 3;
+    in-out property <bool> date-on-frame;
+
+    // ---- The photo for a filter ----
     // The list of photos is on top.
     in property <bool> choosing;
     in property <bool> photos-loading;
     in property <[PhotoRow]> photo-rows;
     in property <length> tile-size: 100px;
-
     // With a photo of the user's choice.
     callback create();
-    callback resized(width: length, height: length);
-    callback adjusted();
-    callback pick-start(index: int);
-    callback reset();
-    callback save();
-    callback export();
-    // Goes back, and asks first if something would be lost.
-    callback leave();
-    callback close();
     callback choose-photo();
     callback chooser-resized(width: length);
     callback pick-photo(roll: int, index: int);
@@ -442,11 +568,11 @@ export global Viewer {
     in property <float> detail-width;
     in property <float> detail-height;
 
-    // There is an original, which a filter needs.
-    in property <bool> can-create-filter;
+    // There is an original, which the editor needs.
+    in property <bool> can-edit;
 
     callback close();
-    callback create-filter();
+    callback edit();
     callback resized(width: length, height: length);
     callback step(by: int);
     callback look-at(left: float, top: float, width: float, height: float);

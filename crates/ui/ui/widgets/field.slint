@@ -154,6 +154,10 @@ export component ValueSlider inherits Rectangle {
     // Where a double click goes.
     in property <int> usual: 0;
     in property <string> unit;
+    // So many steps are one of the units that are shown.
+    in property <int> fineness: 1;
+    // Only the knob, for a line that somebody else draws.
+    in property <bool> bare;
     // Whoever uses the slider changes it when the user moves the knob.
     in property <int> value;
     out property <bool> has-focus: keys.has-focus;
@@ -182,10 +186,10 @@ export component ValueSlider inherits Rectangle {
     forward-focus: keys;
     accessible-role: slider;
     accessible-label: root.label;
-    accessible-value: root.value;
-    accessible-value-minimum: root.minimum;
-    accessible-value-maximum: root.maximum;
-    accessible-value-step: 5;
+    accessible-value: root.value / root.fineness;
+    accessible-value-minimum: root.minimum / root.fineness;
+    accessible-value-maximum: root.maximum / root.fineness;
+    accessible-value-step: 5 / root.fineness;
     accessible-action-increment => {
         root.set(root.value + 5);
     }
@@ -222,6 +226,7 @@ export component ValueSlider inherits Rectangle {
     Text {
         x: 0;
         y: 0;
+        visible: !root.bare;
         text: root.label;
         color: Theme.text-secondary;
         font-size: Theme.size-label;
@@ -231,7 +236,8 @@ export component ValueSlider inherits Rectangle {
     Text {
         x: parent.width - self.width;
         y: 0;
-        text: root.minimum < 0 && root.value > 0 ? "+\{root.value}\{root.unit}" : "\{root.value}\{root.unit}";
+        visible: !root.bare;
+        text: root.minimum < 0 && root.value > 0 ? "+\{root.value / root.fineness}\{root.unit}" : "\{root.value / root.fineness}\{root.unit}";
         color: Theme.text;
         font-size: Theme.size-label;
         font-weight: 600;
@@ -246,6 +252,7 @@ export component ValueSlider inherits Rectangle {
 
         Rectangle {
             x: 0;
+            visible: !root.bare;
             width: parent.width;
             height: 6px;
             border-radius: 3px;
@@ -257,6 +264,7 @@ export component ValueSlider inherits Rectangle {
             property <length> end: root.place(root.value);
 
             x: min(self.start, self.end);
+            visible: !root.bare;
             width: abs(self.end - self.start);
             height: 6px;
             border-radius: 3px;

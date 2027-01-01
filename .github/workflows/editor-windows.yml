@@ -1,0 +1,32 @@
+# Builds a portable Windows package for the Lightroom-style editor branch.
+name: Windows build
+on:
+  push:
+    branches: [lightroom-style-editor]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install current stable Rust
+        run: rustup update stable --no-self-update
+      - name: Build and package OpenFlashback
+        run: ./scripts/package.ps1
+        shell: pwsh
+      - name: Upload portable Windows package
+        uses: actions/upload-artifact@v7
+        with:
+          name: OpenFlashback-Windows-x64
+          path: target/dist/*.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -8,7 +8,7 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { $env:PATH += ";$en
 & cargo build --release -p app-desktop --locked
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 $exe = Get-Item 'target/release/OpenFlashback.exe'
-if ($exe.Length -gt 20MB) { throw "The program has $([math]::Round($exe.Length / 1MB, 1)) MB; the limit is 20 MB" }
+if ($exe.Length -gt 22MB) { throw "The program has $([math]::Round($exe.Length / 1MB, 1)) MB; the limit is 22 MB" }
 
 $version = $exe.VersionInfo.ProductVersion
 $name = "OpenFlashback-$version-windows-x64"

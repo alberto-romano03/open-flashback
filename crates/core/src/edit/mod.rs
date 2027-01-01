@@ -3,15 +3,18 @@
 pub mod crop;
 mod draw;
 mod layout;
+mod turn;
 
 use flashback_ports::datetime::LocalDateTime;
-use flashback_ports::edits::{Border, Crop, CropShape, DateStamp, DateStyle, Edits};
+use flashback_ports::edits::{Border, Crop, CropShape, DateStamp, DateStyle, Edits, Part};
 use flashback_ports::filters::{FilterDetails, Recipe};
 
 use crop::Like as _;
 pub(crate) use draw::develop_part;
 pub use draw::{Drawing, Photo};
 pub use layout::Layout;
+pub(crate) use turn::hide_corners;
+pub use turn::{turned, turned_size};
 
 use crate::film::Film;
 
@@ -91,7 +94,12 @@ impl Draft {
         };
         self.look.effects = details.effects;
         if details.crop.is_some() {
-            self.crop = brought.crop;
+            // Which way is up does not depend on the film.
+            let turned = Crop {
+                turn: self.crop.turn,
+                ..Crop::default()
+            };
+            self.crop = crop::shaped(&turned, brought.crop.shape, None, photo);
         }
         if details.border.is_some() {
             self.border = brought.border;
@@ -183,9 +191,16 @@ pub fn paste(
                     .like(&from.crop, from_size, onto_size)
             }
             CropShape::Ratio(_) => {
-                crop::shaped(&Crop::default(), from.crop.shape, from.crop.tall, onto_size)
+                let middle = Crop {
+                    part: Part::WHOLE,
+                    ..from.crop
+                };
+                crop::shaped(&middle, from.crop.shape, from.crop.tall, onto_size)
             }
-            CropShape::Original | CropShape::Free => from.crop,
+            CropShape::Original | CropShape::Free => {
+                crop::shaped(&from.crop, from.crop.shape, from.crop.tall, onto_size)
+                    .like(&from.crop, from_size, onto_size)
+            }
         };
     }
     if parts.border {
@@ -292,7 +307,7 @@ mod tests {
     #[test]
     fn a_filter_keeps_only_the_shape_of_the_crop() {
         let mut draft = Draft::of_film(Some(&film()), WIDE, false);
-        draft.crop = crop::moved(&draft.crop, 0.0, -0.05);
+        draft.crop = crop::moved(&draft.crop, 0.0, -0.05, WIDE);
         let filter = draft.filter();
         assert_eq!(
             (filter.crop, filter.border.unwrap().bottom),
@@ -332,7 +347,7 @@ mod tests {
 
         // The place is kept, except on a photo that stands.
         let moved = Draft {
-            crop: crop::moved(&from.crop, 0.0, 1.0),
+            crop: crop::moved(&from.crop, 0.0, 1.0, WIDE),
             ..from
         };
         let pasted = paste(&moved, WIDE, &onto, WIDE, only);

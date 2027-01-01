@@ -85,6 +85,21 @@ impl PhotoEditor {
                 this.reshape(|crop, photo| crop::shaped(crop, crop.shape, Some(tall), photo));
             }
         });
+        editor.on_turn_photo(self.call(|this| {
+            // The crop does not belong to the picture that is still there.
+            this.with(|window| window.global::<Editor>().set_whole(false));
+            this.set_crop(false, |crop, _| crop::turned(crop));
+        }));
+        editor.on_tilt_photo({
+            let this = self.clone();
+            move |tenths| {
+                let tenths = i16::try_from(tenths).unwrap_or_default();
+                if let Some(desk) = this.desk.borrow_mut().as_mut() {
+                    desk.tilt(tenths);
+                }
+                this.show_crop(false);
+            }
+        });
         editor.on_hold_crop(self.call(|this| {
             if let Some(desk) = this.desk.borrow_mut().as_mut()
                 && let Some(sheet) = desk.sheet()
@@ -104,7 +119,7 @@ impl PhotoEditor {
                 };
                 this.set_crop(false, |_, photo| {
                     if (x, y) == (0, 0) {
-                        crop::moved(&held, right, down)
+                        crop::moved(&held, right, down, photo)
                     } else {
                         crop::pulled(&held, handle, right, down, photo)
                     }
@@ -114,8 +129,8 @@ impl PhotoEditor {
         editor.on_nudge_crop({
             let this = self.clone();
             move |right, down| {
-                this.set_crop(false, |crop, _| {
-                    crop::moved(crop, right.into(), down.into())
+                this.set_crop(false, |crop, photo| {
+                    crop::moved(crop, right.into(), down.into(), photo)
                 });
             }
         });

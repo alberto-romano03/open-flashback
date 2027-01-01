@@ -17,11 +17,12 @@ use flashback_adapters::fake::FakeFilters;
 use flashback_adapters::filters_fs::FsFilters;
 use flashback_adapters::jpeg::JpegCodec;
 use flashback_core::app::{App, Command, Event, Outcome, Photo, Workspace};
-use flashback_core::edit::crop::shaped;
+use flashback_core::edit::crop::{shaped, tilted};
+use flashback_core::edit::turned;
 use flashback_core::film::Film;
 use flashback_core::messages::{Notice, Problem, Task};
 use flashback_ports::edits::{
-    Border, Colour, Corner, Crop, CropShape, DateFormat, DateStamp, DateStyle, Edits, Ratio,
+    Border, Colour, Corner, Crop, CropShape, DateFormat, DateStamp, DateStyle, Edits, Ratio, Turn,
 };
 use flashback_ports::filters::FilterStore as _;
 use flashback_ports::image::ImageCodec as _;
@@ -140,6 +141,48 @@ fn size(photo: &[u8]) -> (u32, u32) {
 fn square(photo: (u32, u32)) -> Crop {
     let shape = CropShape::Ratio(Ratio(1, 1));
     shaped(&Crop::default(), shape, None, photo)
+}
+
+#[test]
+fn a_photo_can_be_turned_and_tilted() {
+    let running = start();
+    let originals = running.originals();
+    let before = JpegCodec.decode(&running.file(0), None).unwrap();
+    let (width, height) = (before.width, before.height);
+    let upright = Crop {
+        turn: Turn {
+            quarters: 1,
+            tilt: 0,
+        },
+        ..Crop::default()
+    };
+    let save = |crop: Crop| {
+        let edits = Edits {
+            crop: Some(crop),
+            ..Edits::default()
+        };
+        let outcome = running.save(vec![(0, edits.clone())]);
+        assert!(matches!(outcome, Outcome::Done(_)), "{outcome:?}");
+        let photo = &running.workspace().photos[0];
+        assert_eq!(photo.saved.edits(&photo.plain), edits);
+        JpegCodec.decode(&running.file(0), None).unwrap()
+    };
+
+    let once = save(upright);
+    assert_eq!((once.width, once.height), (height, width));
+    let wanted = turned(&before, upright.turn);
+    let pairs = once.rgb.iter().zip(&wanted.rgb);
+    let apart: u64 = pairs.map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
+    let apart = apart / once.rgb.len() as u64;
+    assert!(apart < 8, "another photo: {apart}");
+
+    // The same shape, without its corners.
+    let level = save(tilted(&upright, -100, (width, height)));
+    let shape = |width: u32, height: u32| f64::from(width) / f64::from(height);
+    let change = shape(level.width, level.height) / shape(height, width);
+    assert!((change - 1.0).abs() < 0.02, "{change}");
+    assert!(level.width < once.width * 9 / 10 && level.width > once.width / 2);
+    assert_eq!(running.originals(), originals);
 }
 
 #[test]

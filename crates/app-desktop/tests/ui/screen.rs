@@ -1579,6 +1579,30 @@ fn crop_a_photo_and_paste_it_onto_another() {
     assert!(has([0.0, 0.0, 1.0, 1.0]));
     assert_eq!(editor.get_unsaved_count(), 0, "as it was");
 
+    // Upright, and a little to the left.
+    assert!(editor.get_photo_width() > editor.get_photo_height());
+    editor.invoke_turn_photo();
+    assert!(!editor.get_whole(), "the picture is still the old one");
+    screen.until("the turned photo", |_| editor.get_whole());
+    assert!(editor.get_photo_width() < editor.get_photo_height());
+    let picture = editor.get_picture().size();
+    assert!(picture.width < picture.height);
+    editor.invoke_pick_shape(2);
+    let square = crop();
+    for tenths in [-10, -200, -450, -33] {
+        editor.invoke_tilt_photo(tenths);
+        assert_eq!(editor.get_tilt(), tenths);
+        let [_, _, width, height] = crop();
+        let (wide, high) = (editor.get_photo_width(), editor.get_photo_height());
+        assert!((width * wide / (height * high) - 1.0).abs() < 0.01);
+        assert!(width < square[2]);
+    }
+    editor.invoke_tilt_photo(0);
+    assert!(has(square), "{:?}", crop());
+    editor.invoke_reset();
+    assert!(editor.get_photo_width() > editor.get_photo_height());
+    assert_eq!(editor.get_unsaved_count(), 0);
+
     // A frame, and the same for the last photo.
     editor.invoke_pick_tab(2);
     editor.set_frame_size(10);

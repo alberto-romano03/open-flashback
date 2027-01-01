@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::edits::{
     Border, Colour, Corner, Crop, CropShape, DateFormat, DateStamp, DateStyle, Edits, Part, Ratio,
+    Turn,
 };
 use crate::filters::{Adjustments, Effects, FilterDetails, Recipe};
 
@@ -207,8 +208,26 @@ fn date(style: &DateStyle) -> Value {
 }
 
 fn read_crop(value: &Value) -> Option<Crop> {
+    let quarters = number(value, "turn").unwrap_or_default() / 90.0;
+    let tilt = value.get("tilt").and_then(Value::as_f64);
+    let most = Turn::MOST_TILT;
+    let turn = Turn {
+        // `as` makes anything odd a small number.
+        quarters: if (1.0..=3.0).contains(&quarters) {
+            quarters as u8
+        } else {
+            0
+        },
+        tilt: ((tilt.unwrap_or_default() * 10.0).round() as i16).clamp(-most, most),
+    };
     let shape = match value.get("ratio")?.as_str()? {
-        "original" => return Some(Crop::default()),
+        "original" if turn.tilt == 0 => {
+            return Some(Crop {
+                turn,
+                ..Crop::default()
+            });
+        }
+        "original" => CropShape::Original,
         "free" => CropShape::Free,
         ratio => CropShape::Ratio(Ratio::parse(ratio)?),
     };
@@ -233,23 +252,31 @@ fn read_crop(value: &Value) -> Option<Crop> {
         shape,
         tall: value.get("portrait").and_then(Value::as_bool),
         part,
+        turn,
     })
 }
 
 fn crop(crop: &Crop) -> Value {
     let ratio = match crop.shape {
-        CropShape::Original => return json!({ "ratio": "original" }),
+        CropShape::Original => "original".to_owned(),
         CropShape::Free => "free".to_owned(),
         CropShape::Ratio(ratio) => ratio.to_string(),
     };
     let share = |millionths: u32| f64::from(millionths) / f64::from(Part::ONE);
-    let mut value = json!({
-        "ratio": ratio,
-        "left": share(crop.part.left),
-        "top": share(crop.part.top),
-        "width": share(crop.part.width),
-        "height": share(crop.part.height),
-    });
+    let mut value = json!({ "ratio": ratio });
+    // A tilted photo loses its corners, whatever its shape.
+    if crop.shape != CropShape::Original || crop.turn.tilt != 0 {
+        value["left"] = share(crop.part.left).into();
+        value["top"] = share(crop.part.top).into();
+        value["width"] = share(crop.part.width).into();
+        value["height"] = share(crop.part.height).into();
+    }
+    if crop.turn.quarters > 0 {
+        value["turn"] = (u16::from(crop.turn.quarters) * 90).into();
+    }
+    if crop.turn.tilt != 0 {
+        value["tilt"] = (f64::from(crop.turn.tilt) / 10.0).into();
+    }
     if let Some(tall) = crop.tall {
         value["portrait"] = tall.into();
     }
@@ -326,6 +353,10 @@ mod tests {
                     width: 700_001,
                     height: 626_213,
                 },
+                turn: Turn {
+                    quarters: 3,
+                    tilt: -123,
+                },
             }),
             border: Some(Border {
                 size: 6,
@@ -361,6 +392,23 @@ mod tests {
         let text = serde_json::to_string(&nothing).unwrap();
         assert_eq!(serde_json::from_str::<Edits>(&text).unwrap(), nothing);
         assert_eq!(serde_json::to_string(&Edits::default()).unwrap(), "{}");
+    }
+
+    #[test]
+    fn whole_photos_can_be_turned() {
+        for (quarters, tilt) in [(0, 0), (1, 0), (2, 450), (0, -1)] {
+            let crop = Crop {
+                turn: Turn { quarters, tilt },
+                ..Crop::default()
+            };
+            assert_eq!(read_crop(&self::crop(&crop)), Some(crop));
+        }
+        let odd = json!({ "ratio": "original", "turn": 45, "tilt": "much" });
+        assert_eq!(read_crop(&odd), Some(Crop::default()));
+        let far = json!({ "ratio": "1:1", "left": 0, "top": 0, "width": 1, "height": 1,
+            "turn": 1e9, "tilt": -1e9 });
+        let turn = read_crop(&far).unwrap().turn;
+        assert_eq!((turn.quarters, turn.tilt), (0, -Turn::MOST_TILT));
     }
 
     #[test]

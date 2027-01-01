@@ -467,6 +467,7 @@ export global Editor {
     in-out property <int> strength: 100;
 
     // ---- Crop ----
+    // After its quarter turns.
     in property <float> photo-width: 4;
     in property <float> photo-height: 3;
     // The place in the list of `crop.slint`.
@@ -484,10 +485,14 @@ export global Editor {
     in property <float> crop-width: 1;
     in property <float> crop-height: 1;
     in property <bool> crop-glides;
+    // How far the photo leans to the right, in tenths of a degree.
+    in property <int> tilt;
     // Width and height in pixels.
     in property <string> result-size;
     callback pick-shape(index: int);
     callback turn-crop(stands: bool);
+    callback turn-photo();
+    callback tilt-photo(tenths: int);
     callback hold-crop();
     // How far the finger is from where it took hold.
     callback pull-crop(across: int, down: int, right: float, below: float);

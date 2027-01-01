@@ -328,7 +328,10 @@ impl Worker {
             letters: &letters,
         };
         // Good enough for a small part too.
-        let picture = self.thumbnail(&edited.original, THUMBNAIL_SIDE)?;
+        let mut picture = self.thumbnail(&edited.original, THUMBNAIL_SIDE)?;
+        if !draft.crop.turn.is_none() {
+            picture = edit::turned(&picture, draft.crop.turn);
+        }
         let small = needs_small(look.effects()).then(|| small_copy(codec, &picture));
         let small = small.transpose()?;
         let photo = edit::Photo {

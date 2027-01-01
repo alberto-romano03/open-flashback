@@ -4,10 +4,12 @@ use flashback_ports::edits::{Border, Crop, CropShape, Part};
 use flashback_ports::image::Sheet;
 
 use super::crop::{is_tall, ratio};
+use super::turn::turned_size;
 
 /// The finished photo in full size, in its pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Layout {
+    /// The photo after its quarter turns.
     pub photo: (u32, u32),
     pub sheet: Sheet,
     /// Width of the frame at the top and at both sides.
@@ -19,6 +21,7 @@ impl Layout {
     /// `photo` is the size of the upright photo.
     pub fn new(photo: (u32, u32), crop: &Crop, border: &Border) -> Self {
         let (from, part) = cut(photo, crop);
+        let photo = turned_size(crop.turn, photo);
         let short = part.0.min(part.1);
         let share = |percent: u8| (short * u32::from(percent) + 50) / 100;
         let (side, more) = if border.is_there() {
@@ -43,8 +46,9 @@ impl Layout {
 
 /// Place and size of the part in pixels. Its shape is as exact as whole pixels
 /// can be.
-fn cut((width, height): (u32, u32), crop: &Crop) -> ((u32, u32), (u32, u32)) {
-    if crop.shape == CropShape::Original {
+fn cut(photo: (u32, u32), crop: &Crop) -> ((u32, u32), (u32, u32)) {
+    let (width, height) = turned_size(crop.turn, photo);
+    if crop.shape == CropShape::Original && crop.turn.tilt == 0 {
         return ((0, 0), (width, height));
     }
     let length = |share: u32, all: u32| {
@@ -61,7 +65,7 @@ fn cut((width, height): (u32, u32), crop: &Crop) -> ((u32, u32), (u32, u32)) {
     let wide = length(wide, width).clamp(1, width);
     let high = match crop.shape {
         CropShape::Ratio(shape) => {
-            let wanted = ratio(shape, is_tall(crop, (width, height)));
+            let wanted = ratio(shape, is_tall(crop, photo));
             (f64::from(wide) / wanted).round() as u32
         }
         _ => length(high, height),

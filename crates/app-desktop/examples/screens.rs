@@ -570,6 +570,15 @@ fn photo_editor(screen: &Screen, only: Option<&str>, save: Saver) -> Result<(), 
             shot("crop-none")?;
             editor.invoke_pick_shape(4);
             shot("crop")?;
+            editor.invoke_tilt_photo(-74);
+            for _ in 0..8 {
+                screen.scroll(width as f32 - 60.0, height as f32 - 130.0, -120.0);
+            }
+            shot("tilted")?;
+            editor.invoke_turn_photo();
+            shot("turned")?;
+            editor.invoke_reset();
+            editor.invoke_pick_shape(4);
             editor.invoke_pick_tab(2);
             editor.set_frame_size(6);
             editor.set_frame_bottom(16);

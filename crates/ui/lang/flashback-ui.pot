@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2027-01-01 14:00+0000\n"
+"POT-Creation-Date: 2027-01-01 14:42+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -305,27 +305,27 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: ui/screens/dialogs.slint:582 ui/screens/editor/page.slint:280
-#: ui/screens/dialogs.slint:582 ui/screens/editor/page.slint:280
+#: ui/screens/dialogs.slint:580 ui/screens/editor/page.slint:280
+#: ui/screens/dialogs.slint:580 ui/screens/editor/page.slint:280
 msgid "Look"
 msgstr ""
 
-#: ui/screens/dialogs.slint:583
+#: ui/screens/dialogs.slint:581
 msgid "Colours, light and effects. Always included."
 msgstr ""
 
-#: ui/screens/dialogs.slint:590 ui/screens/editor/page.slint:281
-#: ui/screens/dialogs.slint:590 ui/screens/editor/page.slint:281
+#: ui/screens/dialogs.slint:588 ui/screens/editor/page.slint:281
+#: ui/screens/dialogs.slint:588 ui/screens/editor/page.slint:281
 msgid "Crop"
 msgstr ""
 
-#: ui/screens/dialogs.slint:603 ui/screens/editor/page.slint:282
-#: ui/screens/dialogs.slint:603 ui/screens/editor/page.slint:282
+#: ui/screens/dialogs.slint:601 ui/screens/editor/page.slint:282
+#: ui/screens/dialogs.slint:601 ui/screens/editor/page.slint:282
 msgid "Frame"
 msgstr ""
 
-#: ui/screens/dialogs.slint:616 ui/screens/editor/page.slint:283
-#: ui/screens/dialogs.slint:616 ui/screens/editor/page.slint:283
+#: ui/screens/dialogs.slint:614 ui/screens/editor/page.slint:283
+#: ui/screens/dialogs.slint:614 ui/screens/editor/page.slint:283
 msgid "Date"
 msgstr ""
 
@@ -455,75 +455,87 @@ msgstr ""
 msgid "Photo {}"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:87 ui/screens/editor/page.slint:233
+#: ui/screens/editor/crop.slint:88 ui/screens/editor/page.slint:233
 msgid "Original"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:87
+#: ui/screens/editor/crop.slint:88
 msgid "Whole photo"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:88
+#: ui/screens/editor/crop.slint:89
 msgid "Free"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:88
+#: ui/screens/editor/crop.slint:89
 msgid "Any shape"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:89
+#: ui/screens/editor/crop.slint:90
 msgid "Square"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:90
+#: ui/screens/editor/crop.slint:91
 msgid "Large format"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:91
+#: ui/screens/editor/crop.slint:92
 msgid "Classic"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:92
+#: ui/screens/editor/crop.slint:93
 msgid "Print"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:93
+#: ui/screens/editor/crop.slint:94
 msgid "35 mm film"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:94 ui/screens/editor/frame.slint:16
+#: ui/screens/editor/crop.slint:95 ui/screens/editor/frame.slint:16
 msgid "Wide"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:95
+#: ui/screens/editor/crop.slint:96
 msgid "Panorama"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:104
+#: ui/screens/editor/crop.slint:105
 msgid "SHAPE"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:111
+#: ui/screens/editor/crop.slint:112
 msgid "Shape"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:139
+#: ui/screens/editor/crop.slint:140
 msgid "Landscape"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:150
+#: ui/screens/editor/crop.slint:151
 msgid "Portrait"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:161
+#: ui/screens/editor/crop.slint:163
+msgid "ROTATION"
+msgstr ""
+
+#: ui/screens/editor/crop.slint:166
+msgid "Rotate 90°"
+msgstr ""
+
+#: ui/screens/editor/crop.slint:180
+msgid "Angle"
+msgstr ""
+
+#: ui/screens/editor/crop.slint:193
 msgid "Result: {} pixels"
 msgstr ""
 
-#: ui/screens/editor/crop.slint:161
+#: ui/screens/editor/crop.slint:193
 msgid "The filter cuts every photo around its middle."
 msgstr ""
 
-#: ui/screens/editor/crop.slint:259
+#: ui/screens/editor/crop.slint:291
 msgid "The part of the photo that stays. The arrow keys move it."
 msgstr ""
 

@@ -438,6 +438,10 @@ impl PhotoEditor {
             // Moving the crop changes nothing else.
             draft = Draft {
                 look: draft.look,
+                crop: Crop {
+                    turn: draft.crop.turn,
+                    ..Crop::default()
+                },
                 ..Draft::default()
             };
         }
@@ -648,6 +652,10 @@ impl PhotoEditor {
 
     fn set_crop(self: &Rc<Self>, glides: bool, change: impl FnOnce(&Crop, (u32, u32)) -> Crop) {
         self.on_sheet(|sheet| sheet.draft.crop = change(&sheet.draft.crop, sheet.size));
+        self.show_crop(glides);
+    }
+
+    fn show_crop(self: &Rc<Self>, glides: bool) {
         self.with(|window| {
             let editor = window.global::<Editor>();
             editor.set_crop_glides(glides);

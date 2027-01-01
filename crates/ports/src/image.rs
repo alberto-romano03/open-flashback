@@ -42,7 +42,7 @@ pub struct Area {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sheet {
     pub size: (u32, u32),
-    /// Left and upper edge of the part in the upright photo.
+    /// Left and upper edge of the part in the upright photo, or in what is used instead.
     pub from: (u32, u32),
     /// Width and height of the part.
     pub part: (u32, u32),
@@ -71,10 +71,12 @@ pub trait ImageCodec: Send + Sync {
     ///
     /// The result is upright and keeps the photo's metadata. `edit_part` gets
     /// the rows of the part and `edit_sheet` those of the whole sheet, both from top to
-    /// bottom, one group after the other. The margin is black before.
+    /// bottom, one group after the other. The margin is black before. If
+    /// `instead` is given, its pixels are used and not those of `jpeg`.
     fn compose(
         &self,
         jpeg: &[u8],
+        instead: Option<&Picture>,
         sheet: &Sheet,
         edit_part: EditRows<'_>,
         edit_sheet: EditRows<'_>,
@@ -83,7 +85,7 @@ pub trait ImageCodec: Send + Sync {
     /// The same for the whole photo in its size.
     fn edit(&self, jpeg: &[u8], edit: EditRows<'_>) -> Result<Vec<u8>, ImageError> {
         let sheet = Sheet::whole(self.size(jpeg)?);
-        self.compose(jpeg, &sheet, edit, &mut |_, _| {})
+        self.compose(jpeg, None, &sheet, edit, &mut |_, _| {})
     }
 
     /// When the photo was taken, if its metadata tells.

@@ -1,6 +1,6 @@
 //! Between a draft and the controls that show it.
 
-use flashback_core::edit::{Draft, crop};
+use flashback_core::edit::{Draft, crop, turned_size};
 use flashback_core::ports::edits::{Colour, Corner, Crop, CropShape, DateFormat, Part, Ratio};
 use flashback_core::ports::filters::{Adjustments, Effects, FilterDetails, Recipe};
 use slint::{Color, ComponentHandle as _, Model as _, ModelRc, VecModel};
@@ -67,8 +67,10 @@ pub(super) fn set(window: &AppWindow, draft: &Draft, photo: (u32, u32)) {
 
 pub(super) fn set_crop(editor: &Editor<'_>, new: &Crop, photo: (u32, u32)) {
     let share = |part: u32| (f64::from(part) / f64::from(Part::ONE)) as f32;
-    editor.set_photo_width(photo.0 as f32);
-    editor.set_photo_height(photo.1 as f32);
+    let (width, height) = turned_size(new.turn, photo);
+    editor.set_photo_width(width as f32);
+    editor.set_photo_height(height as f32);
+    editor.set_tilt(new.turn.tilt.into());
     editor.set_crop_shape(place(&SHAPES, &new.shape));
     editor.set_crop_stands(crop::is_tall(new, photo));
     editor.set_crop_turns(matches!(new.shape, CropShape::Ratio(Ratio(a, b)) if a != b));

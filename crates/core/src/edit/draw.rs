@@ -7,10 +7,10 @@ use flashback_ports::datetime::LocalDateTime;
 use flashback_ports::edits::Border;
 use flashback_ports::image::{Area, ImageCodec, ImageError, Picture, Sheet};
 
-use super::{Draft, Layout, words};
+use super::{Draft, Layout, turned, words};
 use crate::film::{
     FONT_SIZE, Finish, Letters, Line, Look, MARGIN, PHOTO, Place, Stamp, View, needs_photo,
-    needs_small, small_copy_of_jpeg,
+    needs_small, small_copy, small_copy_of_jpeg,
 };
 
 /// Like the light in old cameras, and what is used on photos without colours.
@@ -29,11 +29,11 @@ pub struct Drawing<'a> {
     pub letters: &'a Letters,
 }
 
-/// A photo in any size.
+/// A photo in any size, already turned as the draft says, see [`turned`].
 #[derive(Clone, Copy)]
 pub struct Photo<'a> {
     pub picture: &'a Picture,
-    /// Its full size.
+    /// Its full size as it came from the camera.
     pub size: (u32, u32),
     /// For the effects that ask for it, see [`needs_small`].
     pub small: Option<&'a Picture>,
@@ -64,9 +64,18 @@ impl Drawing<'_> {
         let layout = Layout::new(size, &self.draft.crop, &self.draft.border);
         let sheet = layout.sheet;
 
-        let whole = needs_photo(look.effects()).then(|| codec.decode(jpeg, None));
-        let whole = whole.transpose()?;
-        let small = needs_small(look.effects()).then(|| small_copy_of_jpeg(codec, jpeg));
+        let turn = self.draft.crop.turn;
+        // Turning needs all rows at once.
+        let is_turned = !turn.is_none();
+        let whole = (is_turned || needs_photo(look.effects())).then(|| codec.decode(jpeg, None));
+        let mut whole = whole.transpose()?;
+        if is_turned {
+            whole = whole.map(|whole| turned(&whole, turn));
+        }
+        let small = needs_small(look.effects()).then(|| match &whole {
+            Some(whole) if is_turned => small_copy(codec, whole),
+            _ => small_copy_of_jpeg(codec, jpeg),
+        });
         let small = small.transpose()?;
         let finish = Finish::new(
             look,
@@ -85,6 +94,7 @@ impl Drawing<'_> {
         let stamp = self.stamp(&scene, taken.as_ref().unwrap_or(otherwise));
         codec.compose(
             jpeg,
+            whole.as_ref().filter(|_| is_turned),
             &sheet,
             &mut |first_row, rgb| finish.develop(look, first_row, rgb),
             &mut |first_row, rgb| {
@@ -185,12 +195,18 @@ impl Drawing<'_> {
                 f64::from(part_width) / across,
                 f64::from(part_height) / down,
             );
-            let cut = self.cut(photo, start, size, (part_width, part_height))?;
+            let cut = self.cut(
+                photo.picture,
+                layout.photo,
+                start,
+                size,
+                (part_width, part_height),
+            )?;
             let scaled = |(a, b): (f64, f64)| ((a * across) as f32, (b * down) as f32);
             let whole = |(a, b): (u32, u32)| scaled((f64::from(a), f64::from(b)));
             let (kept_from, kept) = (whole(from), whole(part));
             let view = View {
-                photo: whole(photo.size),
+                photo: whole(layout.photo),
                 from: scaled(start),
                 width: part_width as usize,
                 kept: [kept_from.0, kept_from.1, kept.0, kept.1],
@@ -217,19 +233,19 @@ impl Drawing<'_> {
     /// Cuts out a rectangle that is given in pixels of the full size.
     fn cut(
         &self,
-        photo: &Photo<'_>,
+        picture: &Picture,
+        full: (u32, u32),
         start: (f64, f64),
         size: (f64, f64),
         pixels: (u32, u32),
     ) -> Result<Picture, ImageError> {
-        let picture = photo.picture;
         let side = |start: f64, length: f64, full: u32, there: u32| {
             let (there, share) = (f64::from(there), f64::from(there) / f64::from(full.max(1)));
             let length = (length * share).min(there);
             ((start * share).clamp(0.0, there - length), length)
         };
-        let (left, width) = side(start.0, size.0, photo.size.0, picture.width);
-        let (top, height) = side(start.1, size.1, photo.size.1, picture.height);
+        let (left, width) = side(start.0, size.0, full.0, picture.width);
+        let (top, height) = side(start.1, size.1, full.1, picture.height);
         if pixels == (picture.width, picture.height) && left + top < 0.5 {
             return Ok(picture.clone());
         }

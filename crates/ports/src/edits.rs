@@ -53,13 +53,33 @@ impl Part {
     };
 }
 
+/// How a photo is turned before anything else happens to it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub struct Turn {
+    /// Quarter turns clockwise, 0 to 3.
+    pub quarters: u8,
+    /// So much more clockwise, in tenths of a degree.
+    pub tilt: i16,
+}
+
+impl Turn {
+    /// With the quarter turns, every direction is possible.
+    pub const MOST_TILT: i16 = 450;
+
+    pub fn is_none(self) -> bool {
+        self == Self::default()
+    }
+}
+
 /// The part of a photo that stays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Crop {
     pub shape: CropShape,
     /// Upright or not, if the user chose it. Otherwise as the photo is.
     pub tall: Option<bool>,
+    /// Shares of the photo after its quarter turns.
     pub part: Part,
+    pub turn: Turn,
 }
 
 impl Default for Crop {
@@ -68,6 +88,7 @@ impl Default for Crop {
             shape: CropShape::Original,
             tall: None,
             part: Part::WHOLE,
+            turn: Turn::default(),
         }
     }
 }

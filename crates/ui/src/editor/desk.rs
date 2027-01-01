@@ -80,6 +80,15 @@ pub(super) struct Desk {
     pub(super) picked: Option<Vec<bool>>,
     /// The crop when the user took hold of it.
     pub(super) held: Crop,
+    tilted: Option<Tilted>,
+}
+
+/// The last crop that the angle has changed. Tilting starts from what was there
+/// before, so that nothing is lost on the way back.
+struct Tilted {
+    photo: usize,
+    before: Crop,
+    after: Crop,
 }
 
 impl Desk {
@@ -101,6 +110,7 @@ impl Desk {
             clip: None,
             picked: None,
             held: Crop::default(),
+            tilted: None,
         })
     }
 
@@ -142,6 +152,7 @@ impl Desk {
             clip: None,
             picked: None,
             held: Crop::default(),
+            tilted: None,
         }
     }
 
@@ -252,6 +263,25 @@ impl Desk {
             }
         }
         true
+    }
+
+    /// Tilts the open photo by this angle, in tenths of a degree.
+    pub(super) fn tilt(&mut self, tenths: i16) {
+        let photo = self.current;
+        let Some(sheet) = self.sheets.get_mut(photo) else {
+            return;
+        };
+        let now = sheet.draft.crop;
+        let known = self.tilted.as_ref();
+        let known = known.filter(|last| last.photo == photo && last.after == now);
+        let before = known.map_or(now, |last| last.before);
+        let after = crop::tilted(&before, tenths, sheet.size);
+        sheet.draft.crop = after;
+        self.tilted = Some(Tilted {
+            photo,
+            before,
+            after,
+        });
     }
 
     pub(super) fn copy(&mut self) {

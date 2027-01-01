@@ -88,7 +88,8 @@ A photo has 12.8 megapixels: 37 MB once it is decoded.
   only while the editor is open, keeps the photo in the size of the window, and skips all positions of a slider except the last.
 - **Edits** of a photo are a look, a crop, a frame and a date (`core/src/edit`). Each is stored in `roll.json` only if it differs from
   what the film does. They are drawn in the same pass as the film, a few rows at a time: a crop leaves rows and columns out, and a frame
-  adds some. Sizes are fractions of the photo, so the editor shows what will be saved.
+  adds some. Sizes are fractions of the photo, so the editor shows what will be saved. Only a turned or tilted photo is decoded as a
+  whole, because its rows come from everywhere in the file. It is turned first, and everything else works as on any other photo.
 - **Fonts** of the user are only drawn for the few digits of a date, with [swash](https://github.com/dfrg/swash).
 - **Lens and film effects** see a few rows at a time like everything else. Light that spreads comes from a blurred copy of 384 pixels.
   Only fringes need the whole decoded photo, one per worker. All sizes are fractions of the photo, so the preview looks like the result.

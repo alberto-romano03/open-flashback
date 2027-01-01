@@ -32,6 +32,7 @@ impl ImageCodec for JpegCodec {
     fn compose(
         &self,
         jpeg: &[u8],
+        instead: Option<&Picture>,
         sheet: &Sheet,
         edit_part: EditRows<'_>,
         edit_sheet: EditRows<'_>,
@@ -43,7 +44,10 @@ impl ImageCodec for JpegCodec {
             .ok_or_else(|| ImageError::Decode("no size".to_owned()))?;
         let mut exif = decoder.exif().cloned().and_then(Exif::parse);
         let orientation = exif.as_ref().map_or(1, Exif::orientation);
-        let size = upright_size(stored, orientation);
+        let size = match instead {
+            Some(photo) => (photo.width as usize, photo.height as usize),
+            None => upright_size(stored, orientation),
+        };
         if !fits(sheet, size) {
             return Err(ImageError::Encode("a part outside the photo".to_owned()));
         }
@@ -60,7 +64,17 @@ impl ImageCodec for JpegCodec {
             }
         }
 
-        if orientation == 1 {
+        if let Some(photo) = instead {
+            let mut bands = photo.rgb.chunks(size.0 * 3 * BAND_ROWS);
+            let mut read = |band: &mut Vec<u8>| {
+                let next = bands.next();
+                let next = next.ok_or_else(|| ImageError::Decode("too short".to_owned()))?;
+                band.clear();
+                band.extend_from_slice(next);
+                Ok(())
+            };
+            lay_out(encoder, size.0, sheet, &mut read, edit_part, edit_sheet)?;
+        } else if orientation == 1 {
             let mut rows = decoder.scanline_output();
             let mut read = |band: &mut Vec<u8>| {
                 band.resize(size.0 * 3 * BAND_ROWS, 0);
@@ -468,6 +482,7 @@ mod tests {
                 let (mut cut, mut all) = (Vec::new(), Vec::new());
                 let result = JpegCodec.compose(
                     jpeg,
+                    None,
                     &sheet,
                     &mut |first, rows| {
                         assert_eq!(first * part.0 as usize * 3, cut.len());
@@ -498,8 +513,33 @@ mod tests {
             from: (1, 0),
             ..Sheet::whole((215, 149))
         };
-        let result = JpegCodec.compose(SCENE, &outside, &mut |_, _| {}, &mut |_, _| {});
+        let result = JpegCodec.compose(SCENE, None, &outside, &mut |_, _| {}, &mut |_, _| {});
         assert!(matches!(result, Err(ImageError::Encode(_))));
+    }
+
+    #[test]
+    fn other_pixels_get_the_metadata_of_the_photo() {
+        let picture = Picture {
+            width: 40,
+            height: 90,
+            rgb: (0..40 * 90 * 3).map(|byte| byte as u8).collect(),
+        };
+        let sheet = Sheet {
+            size: (30, 50),
+            from: (7, 35),
+            part: (30, 50),
+            place: (0, 0),
+        };
+        for jpeg in [SCENE, TURNED] {
+            let mut part = Vec::new();
+            let mut keep = |_, rows: &mut [u8]| part.extend_from_slice(rows);
+            let result = JpegCodec.compose(jpeg, Some(&picture), &sheet, &mut keep, &mut |_, _| {});
+            let (size, exif) = info(&result.unwrap());
+            assert_eq!((size, exif.orientation()), ((30, 50), 1));
+            assert_eq!(exif.taken(), info(jpeg).1.taken());
+            assert_eq!(part[..90], picture.rgb[(35 * 40 + 7) * 3..][..90]);
+            assert_eq!(part[49 * 90..], picture.rgb[(84 * 40 + 7) * 3..][..90]);
+        }
     }
 
     #[test]

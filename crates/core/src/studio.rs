@@ -9,12 +9,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use flashback_ports::datetime::LocalDateTime;
-use flashback_ports::edits::{Border, Crop};
+use flashback_ports::edits::{Border, Crop, Turn};
 use flashback_ports::image::{ImageError, Picture};
 use flashback_ports::library::StoreError;
 
 use crate::app::Services;
-use crate::edit::{self, Draft, Drawing};
+use crate::edit::{self, Draft, Drawing, hide_corners};
 use crate::film::{
     Film, Letters, Look, LookError, StampError, Table, colours_of, needs_small, small_copy,
 };
@@ -29,6 +29,9 @@ pub enum Subject {
     File(PathBuf),
 }
 
+/// Shown where a tilted photo has no pixels. They are always cut off.
+const NOTHING: [u8; 3] = [24, 22, 20];
+
 /// What the user wants to see.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wish {
@@ -39,7 +42,8 @@ pub struct Wish {
     /// colours of the camera.
     pub film: Option<Film>,
     pub draft: Draft,
-    /// Leave out the crop, the frame and the date, to choose the crop.
+    /// Leave out the crop, the frame and the date, to choose the crop. The
+    /// photo is turned all the same.
     pub whole: bool,
     /// Also show the date from close up, in exactly this size.
     pub close_up: Option<(u32, u32)>,
@@ -170,6 +174,9 @@ struct Photo {
     large: Option<(u32, Picture)>,
     /// Made when an effect needs it.
     small: Option<Picture>,
+    /// The picture that is used, turned like this. The edge of `large` comes
+    /// with it, if it was made from that.
+    turned: Option<((Turn, Option<u32>), Picture)>,
     seed: usize,
 }
 
@@ -198,7 +205,10 @@ impl Bench {
 
         let mut draft = wish.draft.clone();
         if wish.whole {
-            draft.crop = Crop::default();
+            draft.crop = Crop {
+                turn: draft.crop.turn,
+                ..Crop::default()
+            };
             draft.border = Border::default();
             draft.date.printed = false;
         }
@@ -229,19 +239,26 @@ impl Bench {
         let Some(taken) = taken else {
             return Err(ImageError::Decode("no date".to_owned()).into());
         };
+        let turn = draft.crop.turn;
+        photo.turn(turn);
+        let large = photo.large.as_ref().map(|(_, large)| large);
+        let turned = photo.turned.as_ref().map(|(_, turned)| turned);
+        let small = photo.small.as_ref().filter(|_| !turn.is_none());
+        let small = small.map(|small| edit::turned(small, turn));
         let source = edit::Photo {
-            picture: photo
-                .large
-                .as_ref()
-                .map_or(&photo.picture, |(_, large)| large),
+            picture: turned.or(large).unwrap_or(&photo.picture),
             size: photo.size,
-            small: photo.small.as_ref(),
+            small: small.as_ref().or(photo.small.as_ref()),
             seed: photo.seed,
             taken: &taken,
         };
         let close_up = close_up.map(|pixels| drawing.close_up(&source, pixels));
+        let mut developed = drawing.preview(&source, wish.space)?;
+        if wish.whole && turn.tilt != 0 {
+            hide_corners(&mut developed, turn, NOTHING);
+        }
         Ok(Preview {
-            developed: drawing.preview(&source, wish.space)?,
+            developed,
             close_up: close_up.transpose()?.flatten(),
             photo: is_new.then(|| photo.picture.clone()),
             size: photo.size,
@@ -250,6 +267,18 @@ impl Bench {
 }
 
 impl Photo {
+    /// Turns the picture that is used, if that has not been done yet.
+    fn turn(&mut self, turn: Turn) {
+        let wanted = (turn, self.large.as_ref().map(|(edge, _)| *edge));
+        if turn.is_none() {
+            self.turned = None;
+        } else if self.turned.as_ref().is_none_or(|(made, _)| *made != wanted) {
+            let large = self.large.as_ref().map(|(_, large)| large);
+            let turned = edit::turned(large.unwrap_or(&self.picture), turn);
+            self.turned = Some((wanted, turned));
+        }
+    }
+
     /// Gets a larger version if the crop is so small that it would be blurred,
     /// and frees it when nobody needs it.
     fn enlarge(
@@ -307,6 +336,7 @@ fn open(services: &Services, wish: &Wish) -> Result<Photo, StudioError> {
         picture: fit(codec, picture, size)?,
         large: None,
         small: None,
+        turned: None,
         seed: jpeg.len(),
     })
 }

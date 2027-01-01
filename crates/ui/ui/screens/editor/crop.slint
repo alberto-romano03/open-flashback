@@ -1,7 +1,8 @@
 import { Curves, Theme } from "../../theme.slint";
 import { Editor } from "../../state.slint";
+import { ButtonKind, PillButton } from "../../widgets/button.slint";
 import { Section } from "../../widgets/page.slint";
-import { Chip, Choice, Shared } from "parts.slint";
+import { Chip, Choice, Reach, Shared, Slider } from "parts.slint";
 
 struct CropShape {
     name: string,
@@ -153,6 +154,37 @@ export component CropPart inherits VerticalLayout {
                 clicked => {
                     Editor.turn-crop(true);
                 }
+            }
+        }
+    }
+
+    // Every photo needs something else here, so a filter has none of it.
+    if Editor.in-roll: Section {
+        title: @tr("ROTATION");
+
+        PillButton {
+            text: @tr("Rotate 90°");
+            icon: @image-url("../../../assets/icons/rotate-cw.svg");
+            kind: ButtonKind.outline;
+            clicked => {
+                Editor.turn-photo();
+            }
+            changed has-focus => {
+                if (self.has-focus) {
+                    Reach.to(self.absolute-position.y, self.height);
+                }
+            }
+        }
+
+        Slider {
+            label: @tr("Angle");
+            unit: "°";
+            fineness: 10;
+            minimum: -450;
+            maximum: 450;
+            value: Editor.tilt;
+            moved(value) => {
+                Editor.tilt-photo(value);
             }
         }
     }

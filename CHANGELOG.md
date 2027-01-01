@@ -4,6 +4,7 @@
 
 - A photo editor: **Edit** on an open photo changes its look, crops it freely or to a classic shape, puts a frame around it, and prints
   the date in the order, font, colour, size and corner you like. The original stays as it is, so everything can be undone later
+- The editor turns a photo by 90 degrees, and levels it by any angle up to 45 degrees without changing the shape of the crop
 - **Copy edits** pastes the look, crop, frame or date of a photo onto others of the roll
 - **Save** puts all edited photos into the roll, where they have a small mark. **Export** saves only the open one
 - **Save as filter** makes a film from the edits of a photo, including its crop, frame and date. It replaces

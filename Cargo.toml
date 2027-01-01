@@ -125,6 +125,9 @@ opt-level = "s"
 [profile.release.package.arboard]
 opt-level = "s"
 
+[profile.release.package.chrono]
+opt-level = "s"
+
 [profile.release.package.flashback-platform-windows]
 opt-level = "s"
 
@@ -135,6 +138,9 @@ opt-level = "s"
 opt-level = "s"
 
 [profile.release.package.gif]
+opt-level = "s"
+
+[profile.release.package.harfrust]
 opt-level = "s"
 
 [profile.release.package.httparse]
@@ -158,10 +164,22 @@ opt-level = "s"
 [profile.release.package.muda]
 opt-level = "s"
 
+[profile.release.package.parley]
+opt-level = "s"
+
+[profile.release.package.parley_engine]
+opt-level = "s"
+
+[profile.release.package.png]
+opt-level = "s"
+
 [profile.release.package.pulldown-cmark]
 opt-level = "s"
 
 [profile.release.package.pxfm]
+opt-level = "s"
+
+[profile.release.package.read-fonts]
 opt-level = "s"
 
 [profile.release.package.regex-automata]
@@ -182,10 +200,16 @@ opt-level = "s"
 [profile.release.package.simplecss]
 opt-level = "s"
 
+[profile.release.package.skrifa]
+opt-level = "s"
+
 [profile.release.package.svgtypes]
 opt-level = "s"
 
 [profile.release.package.swash]
+opt-level = "s"
+
+[profile.release.package.taffy]
 opt-level = "s"
 
 [profile.release.package.tracing-subscriber]

@@ -4,12 +4,14 @@
 mod album;
 #[cfg(target_os = "android")]
 mod android;
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod backend;
 mod camera;
 mod controller;
 mod editor;
 mod filter_form;
+#[cfg(target_os = "ios")]
+mod ios;
 mod paint;
 mod portrait;
 mod reveal;
@@ -33,7 +35,7 @@ mod generated {
     slint::include_modules!();
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use flashback_core::app::Services;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -41,6 +43,8 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 pub use android::{AndroidApp, System, run};
 pub use controller::connect;
 pub use generated::*;
+#[cfg(target_os = "ios")]
+pub use ios::{System, run};
 pub use slint::PlatformError;
 
 /// Creates the main window without showing it.
@@ -51,9 +55,9 @@ pub fn main_window() -> Result<AppWindow, PlatformError> {
         // Decoration only: the app works without it.
         Err(error) => tracing::warn!(%error, "the sunburst could not be drawn"),
     }
-    window
-        .global::<Theme>()
-        .set_mobile(cfg!(target_os = "android"));
+    let theme = window.global::<Theme>();
+    theme.set_mobile(cfg!(any(target_os = "android", target_os = "ios")));
+    theme.set_iphone(cfg!(target_os = "ios"));
     reveal::connect(&window);
     window.global::<Theme>().on_portrait(portrait::portrait);
     window.global::<Theme>().on_one75(portrait::one75);
@@ -61,7 +65,7 @@ pub fn main_window() -> Result<AppWindow, PlatformError> {
 }
 
 /// Opens the main window and blocks until the user closes it.
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn run(services: &Services) -> Result<(), PlatformError> {
     backend::select()?;
     let window = main_window()?;

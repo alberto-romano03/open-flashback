@@ -15,6 +15,7 @@ $steps = [ordered]@{
     'Clippy'        = 'clippy --workspace --all-targets --features app-desktop/fake-camera --locked --target-dir target/clippy -- -D warnings'
     'Tests'         = 'test --workspace --locked'
     'Android check' = 'check -p flashback-ports -p flashback-core -p flashback-adapters -p flashback-platform-android --target aarch64-linux-android --locked --target-dir target/android'
+    'iPhone check'  = 'clippy -p flashback-ports -p flashback-core -p flashback-adapters -p flashback-platform-ios --target aarch64-apple-ios --locked --target-dir target/ios -- -D warnings'
 }
 $logs = New-Item -ItemType Directory -Force 'target/check-logs'
 $running = foreach ($name in $steps.Keys) {

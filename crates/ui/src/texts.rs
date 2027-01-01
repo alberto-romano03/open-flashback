@@ -63,7 +63,16 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
 /// one that no app for files ever mentions.
 pub(crate) fn place(path: impl AsRef<Path>) -> SharedString {
     const PHONE: &str = "/storage/emulated/0/";
+    /// On an iPhone every app has its own, which the app Files calls by the name
+    /// of the app.
+    const APPS: &str = "/Containers/Data/Application/";
+    const DOCUMENTS: &str = "/Documents";
     let path = path.as_ref().to_string_lossy();
+    if path.contains(APPS)
+        && let Some((_, inside)) = path.split_once(DOCUMENTS)
+    {
+        return slint::format!("OpenFlashback{inside}");
+    }
     path.strip_prefix(PHONE).unwrap_or(&path).into()
 }
 
@@ -214,5 +223,8 @@ mod tests {
         let folder = "Documents/OpenFlashback";
         assert_eq!(place(format!("/storage/emulated/0/{folder}")), folder);
         assert_eq!(place("C:\\Users\\me\\Pictures"), "C:\\Users\\me\\Pictures");
+        let app = "/var/mobile/Containers/Data/Application/0A1B-2C3D/Documents";
+        assert_eq!(place(app), "OpenFlashback");
+        assert_eq!(place(format!("{app}/Filters")), "OpenFlashback/Filters");
     }
 }

@@ -1,11 +1,11 @@
 # Collects the license texts of everything inside the app.
-# Usage: ./scripts/licenses.ps1 <output file> [-Android]
-param([Parameter(Mandatory)][string]$Output, [switch]$Android)
+# Usage: ./scripts/licenses.ps1 <output file> [-Android | -IPhone]
+param([Parameter(Mandatory)][string]$Output, [switch]$Android, [switch]$IPhone)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { $env:PATH += ";$env:USERPROFILE\.cargo\bin" }
 
-$app, $target = if ($Android) { 'app-android', 'aarch64-linux-android' } else { 'app-desktop', 'x86_64-pc-windows-msvc' }
+$app, $target = if ($Android) { 'app-android', 'aarch64-linux-android' } elseif ($IPhone) { 'app-ios', 'aarch64-apple-ios' } else { 'app-desktop', 'x86_64-pc-windows-msvc' }
 $metadata = & cargo metadata --format-version 1 --locked --filter-platform $target | ConvertFrom-Json
 $packages = @{}
 foreach ($package in $metadata.packages) { $packages["$($package.name) $($package.version)"] = $package }
@@ -40,7 +40,7 @@ foreach ($file in Get-ChildItem 'crates/ui/assets/licenses') {
     $text = (Get-Content $file.FullName -Raw -Encoding UTF8).Replace("`r`n", "`n").Trim()
     $parts += "$line`nIcons and fonts: $($file.BaseName)`n$line`n`n$text`n"
 }
-if ($Android) {
+if ($Android -or $IPhone) {
     # Draws the pages on phones, and is not a Rust library.
     foreach ($file in Get-ChildItem "$PSScriptRoot/licenses/skia" -Filter '*.txt') {
         $text = (Get-Content $file.FullName -Raw -Encoding UTF8).Trim()

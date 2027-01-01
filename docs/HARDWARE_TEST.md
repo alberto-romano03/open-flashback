@@ -71,3 +71,25 @@ Switch **"Delete from camera after" off** for each transfer until step 8.
 | 6 | The same again, and look at another app meanwhile, with the screen off for a minute | A notification, and the transfer goes on. Files already here are skipped |
 | 7 | Transfer with **The camera's Wi-Fi**, with mobile data on. Choose "Connect" when Android asks | The files are skipped or arrive, then the phone is back in its own network. Again, but press Cancel: a message, and the phone is back in its network |
 | 8 | Last, with a roll that you have safely stored twice: leave "Delete from camera after" on | All photos are gone from the camera, and it shows 27 shots again |
+
+## iPhone
+
+Nobody has tried the app on an iPhone yet. Do the steps in order and stop at the first one that fails. The log is in the app Files,
+under **On My iPhone > OpenFlashback > Logs**; it contains no password and no key.
+
+The app on the iPhone has a key of its own. For a camera that belongs to the app on another device, enter the key of that device in
+Settings first. Switch **"Delete from camera after" off** until step 7.
+
+| | Do this | Expected |
+|---|---|---|
+| 1 | Open the app, look at every page, change the theme and the dark mode | Nothing is cut off at the edges. The clock of the iPhone can be read in every theme |
+| 2 | Camera page with the camera switched on nearby | iOS asks for Bluetooth, then the camera appears |
+| 3 | Transfer with **Your Wi-Fi** | iOS asks for the local network. All photos arrive, also if you take ten seconds to answer |
+| 4 | Close the app, open it, transfer again | No questions and no warning about another owner |
+| 5 | Transfer with **The camera's Wi-Fi** | The app asks you to join `FlashbackCam`. The password can be pasted, and the transfer starts when you are back |
+| 6 | During a transfer, open another app for ten seconds, then for two minutes | It goes on, or reports that the connection was lost. Write down which |
+| 7 | Last, with a roll that you have safely stored twice: "Delete from camera after" on | All photos are gone from the camera |
+| 8 | Self-timer | As in step 12 at the top |
+| 9 | Develop a roll, edit a photo, **Save to Photos**, **Pick and Share** | iOS asks once. The photos are in the app Photos and in the other app |
+| 10 | Add a filter and a font, export a filter, and open its folder | The filter is in the list, and the exported one in the folder `Exported` |
+| 11 | "After a day" and "Tell me when a roll is ready", then a roll with new photos | iOS asks for notifications. One comes a day later |

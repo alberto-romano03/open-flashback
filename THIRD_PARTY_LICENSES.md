@@ -12,8 +12,8 @@ distributed with every copy of it.
 | [Slint](https://slint.dev) | 1.19.1 | Royalty-free license 2.0; credited in the About window. You may choose GPL 3 or a commercial license instead | [LICENSE](https://github.com/slint-ui/slint/tree/v1.19.1/LICENSES) |
 
 The Rust libraries are not listed here, nor is [Skia](https://skia.org) with
-its parts, which draws the pages on Android. `scripts/licenses.ps1` collects the
+its parts, which draws the pages on Android and the iPhone. `scripts/licenses.ps1` collects the
 license texts of everything inside the app into `LICENSES.txt`, and stops if one
 is missing. The file is next to the program on Windows and in the folder
-`assets` of the APK. None of them is under the GPL; Slint is
+`assets` of the APK, and next to the program in the iPhone app. None of them is under the GPL; Slint is
 used under its royalty-free license.

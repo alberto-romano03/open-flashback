@@ -53,6 +53,7 @@ fn filter(rules: Option<&str>) -> Targets {
             Targets::new()
                 .with_default(LevelFilter::WARN)
                 .with_target("OpenFlashback", LevelFilter::INFO)
+                .with_target("openflashback_ios", LevelFilter::INFO)
                 .with_target("flashback_", LevelFilter::INFO)
         })
 }

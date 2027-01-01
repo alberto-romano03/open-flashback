@@ -14,6 +14,7 @@ flashback-ports = { path = "crates/ports" }
 flashback-core = { path = "crates/core" }
 flashback-adapters = { path = "crates/adapters" }
 flashback-platform-android = { path = "crates/platform-android" }
+flashback-platform-ios = { path = "crates/platform-ios" }
 flashback-platform-windows = { path = "crates/platform-windows" }
 flashback-ui = { path = "crates/ui" }
 
@@ -22,7 +23,6 @@ slint = { version = "~1.19.1", default-features = false, features = [
     "std",
     "compat-1-2",
     "backend-winit",
-    "renderer-software",
     "accessibility",
 ] }
 slint-build = "1.19.1"
@@ -32,9 +32,20 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 thiserror = "2.0.24"
 getrandom = "0.4.4"
-# Only for Android: calls to the system, and the clock. Slint uses both too.
+# Only for phones: calls to Android, and the clock. Slint uses both too.
 jni = { version = "0.22.5", default-features = false }
 libc = "0.2.192"
+# Only for the iPhone: calls to the system. Slint uses most of them too.
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2 = "0.6.4"
+objc2-core-bluetooth = "0.3.2"
+objc2-foundation = "0.3.2"
+objc2-photos = "0.3.2"
+objc2-ui-kit = { version = "0.3.2", features = ["objc2-uniform-type-identifiers"] }
+objc2-uniform-type-identifiers = "0.3.2"
+objc2-user-notifications = "0.3.2"
+security-framework = "3.5.1"
 tracing = "0.1.45"
 # Without TLS: the camera has none, and the app talks to nobody else.
 ureq = { version = "3.6.1", default-features = false }

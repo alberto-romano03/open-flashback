@@ -1,0 +1,29 @@
+[package]
+name = "app-ios"
+description = "iPhone binary. Wiring only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "openflashback-ios"
+path = "src/main.rs"
+
+[features]
+# Uses the simulated camera, for the simulator.
+demo = ["flashback-adapters/fake"]
+
+[target.'cfg(target_os = "ios")'.dependencies]
+flashback-adapters.workspace = true
+flashback-core.workspace = true
+flashback-platform-ios.workspace = true
+flashback-ports.workspace = true
+flashback-ui.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

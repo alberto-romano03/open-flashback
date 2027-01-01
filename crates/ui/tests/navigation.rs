@@ -91,6 +91,29 @@ fn back_on_a_phone_goes_to_the_first_page() {
 }
 
 #[test]
+fn an_iphone_is_told_what_to_do_there() {
+    let window = open(390, 844);
+    let theme = window.global::<Theme>();
+    theme.set_mobile(true);
+    let texts = window.global::<Texts>();
+    let all = || {
+        [
+            texts.invoke_camera_network_missing(),
+            texts.invoke_camera_unreachable(),
+            texts.invoke_joining_camera(),
+            texts.invoke_saved_to_gallery(2),
+        ]
+    };
+    let android = all();
+    theme.set_iphone(true);
+    for (other, text) in android.iter().zip(all()) {
+        assert_ne!(*other, text);
+        assert!(!text.contains("Android"), "{text}");
+    }
+    assert!(all()[2].contains("FlashbackCam"), "the user must join it");
+}
+
+#[test]
 fn control_and_a_digit_switch_section() {
     let window = open(1280, 720);
     for (digit, section) in [("3", 2), ("1", 0), ("4", 3), ("2", 1)] {

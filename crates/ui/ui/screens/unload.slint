@@ -107,7 +107,7 @@ component Choose inherits VerticalLayout {
     Choice {
         icon: @image-url("../../assets/icons/wifi.svg");
         title: @tr("The camera's Wi-Fi");
-        text: (Theme.mobile ? @tr("This phone joins the camera for the transfer, then returns to your network.") : @tr("This PC joins the camera for the transfer, then returns to your network."));
+        text: (Theme.mobile ? (Theme.iphone ? @tr("You join the camera in the Wi-Fi settings of your iPhone when the app asks for it.") : @tr("This phone joins the camera for the transfer, then returns to your network.")) : @tr("This PC joins the camera for the transfer, then returns to your network."));
         badge: @tr("Works anywhere");
         tone: Theme.gold;
         clicked => {
@@ -331,7 +331,7 @@ component Form inherits VerticalLayout {
         }
 
         Paragraph {
-            text: Unload.own-network ? (Theme.mobile ? @tr("The camera opens a network of its own. This phone is offline on Wi-Fi until the transfer ends.") : @tr("The camera opens a network of its own. This PC is offline on Wi-Fi until the transfer ends.")) : root.choosing ? (Theme.mobile ? @tr("Pick your 2.4 GHz Wi-Fi. This phone must be on the same network.") : @tr("Pick your 2.4 GHz Wi-Fi. This PC must be on the same network.")) : (Theme.mobile ? @tr("Enter your 2.4 GHz Wi-Fi. This phone must be on the same network.") : @tr("Enter your 2.4 GHz Wi-Fi. This PC must be on the same network."));
+            text: Unload.own-network ? (Theme.mobile ? (Theme.iphone ? @tr("The camera opens a network of its own. When the app asks for it, go to the Wi-Fi settings of your iPhone and join it there.") : @tr("The camera opens a network of its own. This phone is offline on Wi-Fi until the transfer ends.")) : @tr("The camera opens a network of its own. This PC is offline on Wi-Fi until the transfer ends.")) : root.choosing ? (Theme.mobile ? @tr("Pick your 2.4 GHz Wi-Fi. This phone must be on the same network.") : @tr("Pick your 2.4 GHz Wi-Fi. This PC must be on the same network.")) : (Theme.mobile ? @tr("Enter your 2.4 GHz Wi-Fi. This phone must be on the same network.") : @tr("Enter your 2.4 GHz Wi-Fi. This PC must be on the same network."));
         }
     }
 

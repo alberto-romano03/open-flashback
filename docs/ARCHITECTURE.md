@@ -9,10 +9,13 @@ crates/
   adapters/          works everywhere: files, JPEG, HTTP, zip, simulated camera
   platform-windows/  Bluetooth, Wi-Fi, encryption, folders, Recycle Bin
   platform-android/  what only Android can do: Bluetooth, Wi-Fi, key store, reminders, sharing
+  platform-ios/      what only iOS can do: Bluetooth, Keychain, app Photos, reminders, sharing
   ui/                pages, themes, texts
   app-desktop/       puts everything together for Windows
   app-android/       puts everything together for Android
+  app-ios/           puts everything together for the iPhone
 android/             what turns `app-android` into an app: manifest, icon, a few Java classes, Gradle
+ios/                 the same for `app-ios`: description and icon
 ```
 
 ```mermaid
@@ -31,6 +34,7 @@ flowchart LR
 An arrow means "knows about". `core` knows nothing about Windows or the screen; it asks for what it needs through `ports`. A test checks that no crate breaks this rule.
 `core`, `ports`, `adapters` and `platform-android` are also compiled for Android by every check. `app-android` takes the place of
 `app-desktop` in the picture above, and `platform-android` that of `platform-windows`. See [ANDROID.md](ANDROID.md).
+The iPhone has `app-ios` and `platform-ios` in the same places. See [IOS.md](IOS.md).
 
 | Interface | For | Implemented in |
 |---|---|---|
@@ -99,7 +103,7 @@ A photo has 12.8 megapixels: 37 MB once it is decoded.
 
 ## Interface
 
-[Slint](https://slint.dev) with its software renderer. It scrolled as smoothly as the GPU renderer in our test and used about a seventh of
+[Slint](https://slint.dev) with its software renderer, except on the iPhone, where Slint draws only with the graphics chip. It scrolled as smoothly as the GPU renderer in our test and used about a seventh of
 the memory (40 MB instead of 273 MB). It cannot rotate pictures, so the sun in the title bar is a few prepared drawings. The animations of
 the transfer and the Lab are painted in `scene.rs` and `darkroom.rs`. For dark mode, `reveal.rs` lays a picture of the old window over
 the new one and cuts a growing hole into it.

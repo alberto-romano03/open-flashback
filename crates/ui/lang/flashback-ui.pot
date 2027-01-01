@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: OpenFlashback VERSION\n"
-"POT-Creation-Date: 2027-01-01 14:42+0000\n"
+"POT-Creation-Date: 2027-01-01 21:39+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -176,7 +176,7 @@ msgstr ""
 msgid "Your photos without the filter applied."
 msgstr ""
 
-#: ui/screens/dialogs.slint:341 ui/screens/settings.slint:196
+#: ui/screens/dialogs.slint:341 ui/screens/settings.slint:197
 msgid "Choose folder"
 msgstr ""
 
@@ -338,7 +338,7 @@ msgid "Save filter"
 msgstr ""
 
 #: ui/screens/dialogs.slint:630 ui/screens/picker.slint:88
-#: ui/screens/dialogs.slint:630 ui/screens/picker.slint:88 ui/screens/settings.slint:356
+#: ui/screens/dialogs.slint:630 ui/screens/picker.slint:88 ui/screens/settings.slint:357
 msgid "Add new filter"
 msgstr ""
 
@@ -1091,11 +1091,11 @@ msgstr ""
 msgid "Open"
 msgstr ""
 
-#: ui/screens/settings.slint:238
+#: ui/screens/settings.slint:239
 msgid "Can't wait?"
 msgstr ""
 
-#: ui/screens/settings.slint:246
+#: ui/screens/settings.slint:247
 msgid ""
 "{n} roll is still hanging up to dry. Bring the person in the lab a coffee, "
 "and it is ready right now."
@@ -1105,161 +1105,167 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui/screens/settings.slint:246
+#: ui/screens/settings.slint:247
 msgid ""
 "No roll is waiting right now. When one is, a coffee for the person in the "
 "lab gets it out early."
 msgstr ""
 
-#: ui/screens/settings.slint:254
+#: ui/screens/settings.slint:255
 msgid "Bribe the lab with coffee"
 msgstr ""
 
-#: ui/screens/settings.slint:268 ui/widgets/nav_bar.slint:186
+#: ui/screens/settings.slint:269 ui/widgets/nav_bar.slint:186
 msgid "Settings"
 msgstr ""
 
-#: ui/screens/settings.slint:283
+#: ui/screens/settings.slint:284
 msgid "YOUR CAMERA"
 msgstr ""
 
-#: ui/screens/settings.slint:293
+#: ui/screens/settings.slint:294
 msgid "No account needed"
 msgstr ""
 
-#: ui/screens/settings.slint:293
+#: ui/screens/settings.slint:294
 msgid "No key"
 msgstr ""
 
-#: ui/screens/settings.slint:297
+#: ui/screens/settings.slint:298
 msgid "Key on this phone"
 msgstr ""
 
-#: ui/screens/settings.slint:297
+#: ui/screens/settings.slint:298
 msgid "Key on this PC"
 msgstr ""
 
-#: ui/screens/settings.slint:303
+#: ui/screens/settings.slint:304
 msgid ""
 "This app has its own key for your camera. The camera remembers it and gives "
 "its photos to nobody else. The key is encrypted on this phone."
 msgstr ""
 
-#: ui/screens/settings.slint:303
+#: ui/screens/settings.slint:304
 msgid ""
 "This app has its own key for your camera. The camera remembers it and gives "
 "its photos to nobody else. Windows encrypts the key for your user."
 msgstr ""
 
-#: ui/screens/settings.slint:303
+#: ui/screens/settings.slint:304
 msgid ""
 "Without a key a camera gives this app no photos. The old one cannot be used, "
 "so make a new one."
 msgstr ""
 
-#: ui/screens/settings.slint:309
+#: ui/screens/settings.slint:310
 msgid "New key"
 msgstr ""
 
-#: ui/screens/settings.slint:321
+#: ui/screens/settings.slint:322
 msgid "Share key"
 msgstr ""
 
-#: ui/screens/settings.slint:331
+#: ui/screens/settings.slint:332
 msgid "PHOTO FOLDER"
 msgstr ""
 
-#: ui/screens/settings.slint:333
+#: ui/screens/settings.slint:334
 msgid ""
 "New photos are saved here. Rolls in other folders stay there and stay in the "
 "app."
 msgstr ""
 
-#: ui/screens/settings.slint:343
+#: ui/screens/settings.slint:344
 msgid "FILTER FOLDER"
 msgstr ""
 
-#: ui/screens/settings.slint:345
+#: ui/screens/settings.slint:346
+msgid ""
+"The filters that you add are kept here. You can also put them into this "
+"folder with the app Files."
+msgstr ""
+
+#: ui/screens/settings.slint:346
 msgid ""
 "The filters that you add are kept here. Android hides files from the app "
 "that other apps put there, so use the button below."
 msgstr ""
 
-#: ui/screens/settings.slint:345
+#: ui/screens/settings.slint:346
 msgid ""
 "Every filter in this folder is a film you can choose. You can add them while "
 "the app is open."
 msgstr ""
 
-#: ui/screens/settings.slint:367
+#: ui/screens/settings.slint:368
 msgid "DEVELOPING"
 msgstr ""
 
-#: ui/screens/settings.slint:372
+#: ui/screens/settings.slint:373
 msgid "When to develop"
 msgstr ""
 
-#: ui/screens/settings.slint:376
+#: ui/screens/settings.slint:377
 msgid "Right away"
 msgstr ""
 
-#: ui/screens/settings.slint:377
+#: ui/screens/settings.slint:378
 msgid "A new roll can be developed as soon as it is in the Lab."
 msgstr ""
 
-#: ui/screens/settings.slint:387
+#: ui/screens/settings.slint:388
 msgid "After a day"
 msgstr ""
 
-#: ui/screens/settings.slint:388
+#: ui/screens/settings.slint:389
 msgid ""
 "As if you had brought it to a photo shop: a new roll has to wait 24 hours."
 msgstr ""
 
-#: ui/screens/settings.slint:398
+#: ui/screens/settings.slint:399
 msgid "Only for photos that you transfer from now on."
 msgstr ""
 
-#: ui/screens/settings.slint:410
+#: ui/screens/settings.slint:411
 msgid "Tell me when a roll is ready"
 msgstr ""
 
-#: ui/screens/settings.slint:411
+#: ui/screens/settings.slint:412
 msgid ""
 "Your phone shows a notification after the 24 hours, even if the app is "
 "closed."
 msgstr ""
 
-#: ui/screens/settings.slint:411
+#: ui/screens/settings.slint:412
 msgid ""
 "Windows shows a notification after the 24 hours, even if the app is closed."
 msgstr ""
 
-#: ui/screens/settings.slint:422
+#: ui/screens/settings.slint:423
 msgid "Print the date on photos"
 msgstr ""
 
-#: ui/screens/settings.slint:423
+#: ui/screens/settings.slint:424
 msgid "Year and month in the corner, like '26 08."
 msgstr ""
 
-#: ui/screens/settings.slint:433
+#: ui/screens/settings.slint:434
 msgid "COLOURS"
 msgstr ""
 
-#: ui/screens/settings.slint:443
+#: ui/screens/settings.slint:444
 msgid "Give the app the colours of your camera."
 msgstr ""
 
-#: ui/screens/settings.slint:455
+#: ui/screens/settings.slint:456
 msgid "Colours of the app"
 msgstr ""
 
-#: ui/screens/settings.slint:474
+#: ui/screens/settings.slint:475
 msgid "Dark mode"
 msgstr ""
 
-#: ui/screens/settings.slint:475
+#: ui/screens/settings.slint:476
 msgid "Easier on the eyes in the evening."
 msgstr ""
 
@@ -1285,6 +1291,12 @@ msgstr ""
 
 #: ui/screens/unload.slint:109 ui/screens/unload.slint:330
 msgid "The camera's Wi-Fi"
+msgstr ""
+
+#: ui/screens/unload.slint:110
+msgid ""
+"You join the camera in the Wi-Fi settings of your iPhone when the app asks "
+"for it."
 msgstr ""
 
 #: ui/screens/unload.slint:110
@@ -1342,6 +1354,12 @@ msgstr ""
 
 #: ui/screens/unload.slint:289
 msgid "Filled in already"
+msgstr ""
+
+#: ui/screens/unload.slint:334
+msgid ""
+"The camera opens a network of its own. When the app asks for it, go to the "
+"Wi-Fi settings of your iPhone and join it there."
 msgstr ""
 
 #: ui/screens/unload.slint:334
@@ -1537,6 +1555,12 @@ msgstr[1] ""
 #: ui/texts.slint:21
 msgid "Exported {n} photo and its negative (.zip) to {}"
 msgid_plural "Exported {n} photos and their negatives (.zip) to {}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/texts.slint:22
+msgid "{n} photo is in the app Photos"
+msgid_plural "{n} photos are in the app Photos"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1796,6 +1820,10 @@ msgid "This PC has no Wi-Fi, or it is turned off"
 msgstr ""
 
 #: ui/texts.slint:92
+msgid "The iPhone did not join the camera's Wi-Fi network in time"
+msgstr ""
+
+#: ui/texts.slint:92
 msgid ""
 "The phone did not join the camera's Wi-Fi network. Choose Connect when "
 "Android asks"
@@ -1811,6 +1839,12 @@ msgstr ""
 
 #: ui/texts.slint:94
 msgid "Wi-Fi failed: {}"
+msgstr ""
+
+#: ui/texts.slint:95
+msgid ""
+"The camera cannot be reached over Wi-Fi. In the settings of your iPhone, "
+"OpenFlashback must be allowed to use the local network"
 msgstr ""
 
 #: ui/texts.slint:95
@@ -2080,6 +2114,12 @@ msgid "Waiting for the camera's Wi-Fi…"
 msgstr ""
 
 #: ui/texts.slint:167
+msgid ""
+"Your turn: open Settings > Wi-Fi on your iPhone, choose FlashbackCam and "
+"paste the password, which is already copied. Then come back here."
+msgstr ""
+
+#: ui/texts.slint:167
 msgid "Joining the camera's network…"
 msgstr ""
 
@@ -2168,6 +2208,13 @@ msgstr ""
 
 #: ui/texts.slint:191
 msgid "OpenFlashback may not use Bluetooth"
+msgstr ""
+
+#. Android up to version 11 calls it Location.
+#: ui/texts.slint:193
+msgid ""
+"It needs that to find your camera and for nothing else. Open the settings, "
+"allow Bluetooth and come back."
 msgstr ""
 
 #. Android up to version 11 calls it Location.
@@ -2359,35 +2406,35 @@ msgstr ""
 msgid "Export roll to…"
 msgstr ""
 
-#: ui/theme.slint:66
+#: ui/theme.slint:68
 msgid "Black & orange"
 msgstr ""
 
-#: ui/theme.slint:67
+#: ui/theme.slint:69
 msgid "Black & yellow"
 msgstr ""
 
-#: ui/theme.slint:68
+#: ui/theme.slint:70
 msgid "White & red"
 msgstr ""
 
-#: ui/theme.slint:69
+#: ui/theme.slint:71
 msgid "White & teal"
 msgstr ""
 
-#: ui/theme.slint:70
+#: ui/theme.slint:72
 msgid "White & pink"
 msgstr ""
 
-#: ui/theme.slint:71
+#: ui/theme.slint:73
 msgid "Clear & orange"
 msgstr ""
 
-#: ui/theme.slint:72
+#: ui/theme.slint:74
 msgid "Clear & teal"
 msgstr ""
 
-#: ui/theme.slint:73
+#: ui/theme.slint:75
 msgid "Cream & brown"
 msgstr ""
 
@@ -2423,6 +2470,10 @@ msgstr ""
 
 #: ui/widgets/roll_cards.slint:205
 msgid "Rename"
+msgstr ""
+
+#: ui/widgets/roll_cards.slint:257
+msgid "Save to Photos"
 msgstr ""
 
 #: ui/widgets/title_bar.slint:126

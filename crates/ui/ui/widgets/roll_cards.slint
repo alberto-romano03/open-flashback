@@ -254,7 +254,7 @@ export component GalleryCard inherits Pressable {
 
         // A phone has a place where people look for photos.
         PillButton {
-            text: Theme.mobile ? @tr("Save to gallery") : @tr("Export");
+            text: Theme.iphone ? @tr("Save to Photos") : Theme.mobile ? @tr("Save to gallery") : @tr("Export");
             icon: Theme.mobile ? @image-url("../../assets/icons/image-down.svg") : @image-url("../../assets/icons/folder-output.svg");
             kind: ButtonKind.soft;
             clicked => {

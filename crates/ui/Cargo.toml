@@ -20,11 +20,18 @@ slint.workspace = true
 tiny-skia.workspace = true
 tracing.workspace = true
 
+# The iPhone is always drawn on by its graphics chip.
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+slint = { workspace = true, features = ["renderer-software"] }
+
 [target.'cfg(windows)'.dependencies]
 slint = { workspace = true, features = ["unstable-winit-030"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { workspace = true, features = ["backend-android-activity-06"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+slint = { workspace = true, features = ["unstable-winit-030"] }
 
 [build-dependencies]
 slint-build.workspace = true

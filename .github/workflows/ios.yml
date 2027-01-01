@@ -1,0 +1,61 @@
+# Builds the iPhone app. The app is unsigned, so no account and no secret is
+# needed here: the tool that installs it signs it. See docs/IOS.md.
+name: iOS
+on:
+  push:
+    branches: [feature/ios]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    name: App for the iPhone
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update
+      - run: rustup target add aarch64-apple-ios
+      # Pinned, because it is not from GitHub.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: ./scripts/licenses.ps1 target/LICENSES-ios.txt -IPhone
+        shell: pwsh
+      - run: ./scripts/build-ios.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenFlashback-iPhone
+          path: target/OpenFlashback-*-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+  # Finds out whether the app starts, once as it is and once with a simulated camera.
+  simulator:
+    name: Start in a simulator
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable --no-self-update
+      - run: rustup target add aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: ./scripts/build-ios.sh simulator
+      - run: ./scripts/build-ios.sh simulator demo
+      - run: ./scripts/try-ios.sh real
+        timeout-minutes: 15
+      - run: ./scripts/try-ios.sh demo
+        if: success() || failure()
+        timeout-minutes: 15
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: OpenFlashback-simulator
+          path: target/ios-app/pictures
+          retention-days: 14

@@ -192,7 +192,8 @@ component FolderSection inherits Section {
             horizontal-stretch: 1;
         }
 
-        PillButton {
+        // An iPhone gives the folders of other apps only for a while.
+        if !Theme.iphone: PillButton {
             text: @tr("Choose folder");
             kind: ButtonKind.soft;
             clicked => {
@@ -342,7 +343,7 @@ export component SettingsPage inherits Page {
             FolderSection {
                 title: @tr("FILTER FOLDER");
                 folder: Preferences.filter-folder;
-                note: (Theme.mobile ? @tr("The filters that you add are kept here. Android hides files from the app that other apps put there, so use the button below.") : @tr("Every filter in this folder is a film you can choose. You can add them while the app is open."));
+                note: (Theme.mobile ? (Theme.iphone ? @tr("The filters that you add are kept here. You can also put them into this folder with the app Files.") : @tr("The filters that you add are kept here. Android hides files from the app that other apps put there, so use the button below.")) : @tr("Every filter in this folder is a film you can choose. You can add them while the app is open."));
                 show => {
                     Preferences.show-filter-folder();
                 }

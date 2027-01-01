@@ -21,6 +21,7 @@ The current version is 1.4.0.
 |---|---|
 | Windows 10 and 11 | Everything that uses the camera has been tested with a real ONE35 V2, except setting its clock |
 | Android 8 and later | New, and tested on one phone with Android 13. [ANDROID.md](docs/ANDROID.md) lists what has been tested |
+| iPhone with iOS 16 and later | Not part of the releases and not tested yet. [IOS.md](docs/IOS.md) explains how to install it |
 
 | Camera | |
 |---|---|

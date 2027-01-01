@@ -46,6 +46,8 @@ export struct Paper {
 export global Theme {
     // The app runs on a phone: other words, and a window that fills the screen.
     in property <bool> mobile;
+    // That phone is an iPhone, where some things work differently.
+    in property <bool> iphone;
 
     // What the user chose. The numbers are those of the camera pictures.
     in-out property <int> camera: 3;

@@ -27,10 +27,6 @@ sleep 4
 xcrun simctl io "$device" screenshot "$results/$variant-start.png"
 sleep 8
 xcrun simctl io "$device" screenshot "$results/$variant.png"
-xcrun simctl ui "$device" appearance dark
-sleep 3
-xcrun simctl io "$device" screenshot "$results/$variant-dark.png"
-xcrun simctl ui "$device" appearance light
 
 running=$(xcrun simctl spawn "$device" launchctl list | grep -c "$id" || true)
 data=$(xcrun simctl get_app_container "$device" "$id" data)

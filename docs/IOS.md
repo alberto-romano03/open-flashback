@@ -1,6 +1,6 @@
 # iPhone
 
-New. **Nobody has tried it on a real iPhone yet.** There is no iPhone app in the [Releases](../../../releases): Apple lets an iPhone
+New. **Nobody has tried it on a real iPhone yet.** In a simulated one it starts, draws the Camera page and finds a simulated camera. There is no iPhone app in the [Releases](../../../releases): Apple lets an iPhone
 run only apps that are signed for it, so everybody has to sign the app with an Apple ID of their own. That is free, needs no Mac, and is
 described below.
 

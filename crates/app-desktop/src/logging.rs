@@ -55,6 +55,8 @@ fn filter(rules: Option<&str>) -> Targets {
                 .with_target("OpenFlashback", LevelFilter::INFO)
                 .with_target("openflashback_ios", LevelFilter::INFO)
                 .with_target("flashback_", LevelFilter::INFO)
+                // It warns in every frame about what an iPhone does not have.
+                .with_target("winit::platform_impl::ios", LevelFilter::ERROR)
         })
 }
 
@@ -99,6 +101,10 @@ mod tests {
         assert!(normal.would_enable("OpenFlashback", &Level::INFO));
         assert!(!normal.would_enable("flashback_core::app", &Level::DEBUG));
         assert!(!normal.would_enable("ureq", &Level::INFO));
+        assert!(normal.would_enable("winit::window", &Level::WARN));
+        let iphone = "winit::platform_impl::ios::window";
+        assert!(!normal.would_enable(iphone, &Level::WARN));
+        assert!(normal.would_enable(iphone, &Level::ERROR));
         assert_eq!(filter(Some("a=b=c")), normal);
         assert!(filter(Some("debug")).would_enable("ureq", &Level::DEBUG));
     }

@@ -51,5 +51,6 @@ foreach ($text in $texts.Keys) {
     $parts += "$line`n$(($texts[$text] | Sort-Object -Unique) -join "`n")`n$line`n`n$text`n"
 }
 $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
+$null = New-Item -ItemType Directory -Force (Split-Path $path)
 [IO.File]::WriteAllText($path, ($parts -join "`n"), (New-Object Text.UTF8Encoding $false))
 Write-Host "$($used.Count) packages, $($texts.Count) different texts: $Output"

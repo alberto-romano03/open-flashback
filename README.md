@@ -15,7 +15,7 @@ owner and are used here only to say which cameras the app works with.
 
 ## Status
 
-The current version is 1.3.0.
+The current version is 1.4.0.
 
 | System | |
 |---|---|

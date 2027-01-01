@@ -1,6 +1,6 @@
 # Changes
 
-## 1.4.0 (not released yet)
+## 1.4.0 (2027-01-01)
 
 - A photo editor: **Edit** on an open photo changes its look, crops it freely or to a classic shape, puts a frame around it, and prints
   the date in the order, font, colour, size and corner you like. The original stays as it is, so everything can be undone later

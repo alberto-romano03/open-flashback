@@ -9,6 +9,7 @@ Part of the releases since 1.2.0, and tested on one phone so far.
 | Finding the camera, transfer over the own Wi-Fi, "Delete from camera after", self-timer | Work on Android 13 with a ONE35 V2 |
 | Joining the camera's own Wi-Fi | Works on Android 13. Not tested on Android 8 and 9, which do it in another way |
 | Choosing a folder, adding and exporting filters, Pick and Share | Work on Android 13 |
+| Photo editor | Written, not tested on a phone |
 | Save to gallery | Written, not tested on a phone |
 | Showing folders | Written, not tested on a phone |
 | Reminders | A test reminder works on Android 13. Not tested with a real roll or after the phone was switched off |

@@ -88,6 +88,8 @@ pub(crate) struct PhotoEditor {
     orders: LiveTiles,
     samples: LiveTiles,
     rest: Timer,
+    /// Until the page has its size.
+    settle: Timer,
 }
 
 impl PhotoEditor {
@@ -117,6 +119,7 @@ impl PhotoEditor {
             paste_side: Cell::new(0.0),
             fonts: RefCell::default(),
             rest: Timer::default(),
+            settle: Timer::default(),
         });
         let editor = window.global::<Editor>();
         editor.set_photo_rows(this.chooser.clone().into());
@@ -246,6 +249,7 @@ impl PhotoEditor {
     pub(crate) fn close(self: &Rc<Self>) {
         self.studio.take();
         self.rest.stop();
+        self.settle.stop();
         self.clear_stage();
         self.chooser.set(Vec::new());
         for tiles in [&self.strip, &self.paste, &self.orders, &self.samples] {

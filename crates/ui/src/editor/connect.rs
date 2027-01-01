@@ -1,12 +1,13 @@
 //! What happens when the user presses or moves something on the page.
 
 use std::rc::Rc;
+use std::time::Duration;
 
 use flashback_core::app::Command;
 use flashback_core::edit::crop::{self, Handle};
 use flashback_core::ports::edits::{Colour, DateFormat};
 use flashback_core::ports::filters::FilterDetails;
-use slint::{Color, ComponentHandle as _};
+use slint::{Color, ComponentHandle as _, TimerMode};
 
 use super::{CROP, FRAME, LOOK, PhotoEditor, controls};
 use crate::rows::as_int;
@@ -23,7 +24,14 @@ impl PhotoEditor {
             move |width, height| {
                 let area = (this.pixels(width), this.pixels(height));
                 if this.area.replace(area) != area {
-                    this.show();
+                    // A new page finds its size in a few steps.
+                    let weak = Rc::downgrade(&this);
+                    let once = TimerMode::SingleShot;
+                    this.settle.start(once, Duration::ZERO, move || {
+                        if let Some(this) = weak.upgrade() {
+                            this.show();
+                        }
+                    });
                 }
             }
         });

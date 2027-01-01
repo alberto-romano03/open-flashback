@@ -160,8 +160,13 @@ component Stage inherits Rectangle {
                 photo := Image {
                     accessible-role: image;
                     accessible-label: root.shows-original ? @tr("The photo as the camera took it") : @tr("The photo with your changes");
-                    width: root.picture.width * 1phx;
-                    height: root.picture.height * 1phx;
+                    // Smaller for a moment if the page has shrunk, and otherwise
+                    // pixel for pixel.
+                    property <float> fit: min(1, min(space.width / max(1phx, root.picture.width * 1phx), space.height / max(1phx, root.picture.height * 1phx)));
+                    x: (space.width - self.width) / 2;
+                    y: (space.height - self.height) / 2;
+                    width: root.picture.width * 1phx * self.fit;
+                    height: root.picture.height * 1phx * self.fit;
                     image-fit: fill;
                     source: root.picture;
                 }

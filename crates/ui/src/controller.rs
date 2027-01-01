@@ -2,6 +2,7 @@
 //! shows what comes back.
 
 use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
@@ -19,9 +20,9 @@ use flashback_core::ports::sharing::ShareSheet;
 use flashback_core::studio::{Preview, Studio, StudioError, Subject, Wish};
 use slint::{ComponentHandle, Model as _, ModelRc, SharedString, Timer, TimerMode, VecModel, Weak};
 
-use crate::album::Album;
+use crate::album::{Album, Marks};
 use crate::camera::CameraPages;
-use crate::editor::FilterEditor;
+use crate::editor::{Links, PhotoEditor};
 use crate::filter_form::Form;
 use crate::rows::{CardRows, PhotoRows, as_int, tiles};
 use crate::sharing::Sharing;
@@ -145,14 +146,13 @@ pub fn connect(window: &AppWindow, services: &Services) {
         let app = app.clone();
         move |command| app.send(command)
     });
-    let editor = FilterEditor::connect(
-        window,
-        album.clone(),
-        {
+    let viewer = PhotoViewer::new(window.as_weak(), pictures, version.clone());
+    let links = Links {
+        send: Box::new({
             let app = app.clone();
             move |command| app.send(command)
-        },
-        {
+        }),
+        start: Box::new({
             let services = services.clone();
             move |number| {
                 let send = send.clone();
@@ -160,8 +160,21 @@ pub fn connect(window: &AppWindow, services: &Services) {
                     send(News::Preview(number, Box::new(wish), preview));
                 })
             }
-        },
-    );
+        }),
+        left: Box::new({
+            let viewer = viewer.clone();
+            move |photo| viewer.follow(photo)
+        }),
+        notify: Box::new({
+            let window = window.as_weak();
+            move |text| {
+                if let Some(window) = window.upgrade() {
+                    notify(&window, text);
+                }
+            }
+        }),
+    };
+    let editor = PhotoEditor::connect(window, album.clone(), version.clone(), links);
     let controller = Rc::new(Controller {
         window: window.as_weak(),
         app,
@@ -171,7 +184,8 @@ pub fn connect(window: &AppWindow, services: &Services) {
         lab: CardRows::new(album.clone(), version.clone()),
         gallery: CardRows::new(album.clone(), version.clone()),
         photos: PhotoRows::new(album.clone(), version.clone()),
-        viewer: PhotoViewer::new(window.as_weak(), pictures, version.clone()),
+        viewer,
+        to_edit: RefCell::default(),
         album,
         version,
         open,
@@ -232,6 +246,8 @@ struct Controller {
     gallery: Rc<CardRows>,
     photos: Rc<PhotoRows>,
     viewer: Rc<PhotoViewer>,
+    /// The original of the photo that the user wants to edit.
+    to_edit: RefCell<Option<PathBuf>>,
     album: Rc<Album>,
     /// Goes up when photo files were replaced.
     version: Rc<Cell<u32>>,
@@ -241,7 +257,7 @@ struct Controller {
     /// Side of a film in the picker.
     card: Cell<f32>,
     form: Rc<Form>,
-    editor: Rc<FilterEditor>,
+    editor: Rc<PhotoEditor>,
     sharing: Rc<Sharing>,
     share_sheet: Arc<dyn ShareSheet>,
     resize: Timer,
@@ -385,13 +401,12 @@ impl Controller {
     fn connect_viewer(self: &Rc<Self>, window: &AppWindow) {
         let viewer = window.global::<Viewer>();
         viewer.on_close(self.call(|this| this.viewer.close()));
-        viewer.on_create_filter(self.call(|this| {
-            if let Some(original) = this.viewer.original() {
-                let open = this.open.borrow();
-                let film = open.as_ref().and_then(|roll| roll.film.clone());
-                let subject = Some(Subject::File(original));
-                this.editor
-                    .open(None, subject, film, FilterDetails::default());
+        viewer.on_edit(self.call(|this| {
+            if let (Some(original), Some(roll)) =
+                (this.viewer.original(), this.open.borrow().as_ref())
+            {
+                this.to_edit.replace(Some(original));
+                this.app.send(Command::Edit(roll.id.clone()));
             }
         }));
         viewer.on_zoom_ended(self.call(|this| this.viewer.zoom_ended()));
@@ -521,7 +536,7 @@ impl Controller {
             Event::Starts(films) => self.editor.set_starts(films),
             Event::FilterSaved(key) => {
                 self.form.close();
-                self.editor.close();
+                self.editor.filter_saved();
                 // Its colours may be new, although its name is not.
                 self.album.forget_films();
                 if self
@@ -533,20 +548,23 @@ impl Controller {
                 }
                 self.select_film(&key);
             }
-            Event::Editing(_)
-            | Event::EditsSaved { .. }
-            | Event::Fonts(_)
-            | Event::FontAdded(_) => {}
+            Event::Editing(roll) => {
+                // The user may have closed the photo meanwhile.
+                if let Some(original) = self.to_edit.take()
+                    && self.viewer.is_open()
+                {
+                    self.editor.open_roll(roll, &original);
+                }
+            }
+            Event::EditsSaved { id, outcome } => self.edits_saved(id, &outcome),
+            Event::Fonts(fonts) => self.editor.set_fonts(fonts),
+            Event::FontAdded(font) => self.editor.font_added(font),
             Event::Notice(notice) => self.notify(|texts| texts::notice(texts, &notice)),
         }
     }
 
     fn notify(&self, text: impl FnOnce(&Texts) -> SharedString) {
-        self.with(|window| {
-            let shell = window.global::<Shell>();
-            shell.set_message(text(&window.global()));
-            shell.set_message_number(shell.get_message_number().wrapping_add(1));
-        });
+        self.with(|window| notify(window, text(&window.global())));
     }
 
     fn show_library(&self, rolls: Vec<RollSummary>) {
@@ -600,6 +618,10 @@ impl Controller {
             roll.set_count(as_int(details.photos.len()));
             self.photos.set(details.photos.clone());
             self.sharing.set_photos(&details.photos);
+            if self.viewer.is_open() {
+                // Some of its photos were edited.
+                self.viewer.renew(shown(&details).collect());
+            }
             self.open.replace(Some(details));
             roll.set_open(true);
         });
@@ -669,14 +691,8 @@ impl Controller {
             .take(index)
             .filter(|photo| photo.path.is_some())
             .count();
-        let photos = roll.photos.iter().filter_map(|photo| {
-            Some(Shown {
-                path: photo.path.clone()?,
-                original: photo.original.clone(),
-            })
-        });
-        self.viewer
-            .open(roll.title.clone(), photos.collect(), before);
+        let photos = shown(roll).collect();
+        self.viewer.open(roll.title.clone(), photos, before);
     }
 
     /// Opens a filter that was made in the app, with a photo of the open roll.
@@ -690,7 +706,8 @@ impl Controller {
             let from = recipe.from.as_deref()?;
             films.iter().find(|film| film.key() == from).cloned()
         });
-        self.editor.open(Some(key), Some(subject), from, details);
+        self.editor
+            .open_filter(Some(key), Some(subject), from, details);
     }
 
     fn film(&self, index: i32) -> Option<Film> {
@@ -753,7 +770,7 @@ impl Controller {
             &self.album,
             all.iter().map(|film| {
                 let source = Source::Sample(film.clone());
-                (Some(Request { source, shape }), false)
+                (Some(Request { source, shape }), Marks::default())
             }),
         );
         let films = VecModel::default();
@@ -823,4 +840,45 @@ impl Controller {
             }),
         }
     }
+    fn edits_saved(self: &Rc<Self>, id: RollId, outcome: &Outcome) {
+        let mut count = 1;
+        self.with(|window| {
+            let developing = window.global::<Developing>();
+            developing.set_running(false);
+            developing.set_saving(false);
+            count = developing.get_total();
+        });
+        match outcome {
+            Outcome::Done(_) | Outcome::DoneWithSample(_) => {
+                self.version.set(self.version.get().wrapping_add(1));
+                self.album.clear();
+                self.gallery.reset();
+                self.editor.close();
+                self.app.send(Command::Open(id));
+                self.notify(|texts| texts.invoke_edits_saved(count));
+            }
+            Outcome::Cancelled => self.notify(|texts| texts.invoke_saving_cancelled()),
+            Outcome::Failed(reason) => self.notify(|texts| {
+                texts.invoke_because(texts.invoke_save_edits(), texts::problem(texts, reason))
+            }),
+        }
+    }
+}
+
+/// Shows a short message.
+fn notify(window: &AppWindow, text: SharedString) {
+    let shell = window.global::<Shell>();
+    shell.set_message(text);
+    shell.set_message_number(shell.get_message_number().wrapping_add(1));
+}
+
+/// The photos that the viewer can show. It leaves out those without a file.
+fn shown(roll: &RollDetails) -> impl Iterator<Item = Shown> {
+    roll.photos.iter().filter_map(|photo| {
+        Some(Shown {
+            path: photo.path.clone()?,
+            original: photo.original.clone(),
+            edited: photo.edited,
+        })
+    })
 }

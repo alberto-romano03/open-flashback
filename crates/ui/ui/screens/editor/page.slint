@@ -1,0 +1,491 @@
+import { Theme } from "../../theme.slint";
+import { Editor, Shell, TileState } from "../../state.slint";
+import { ButtonKind, IconButton, PillButton, Pressable } from "../../widgets/button.slint";
+import { Waiting } from "../../widgets/feedback.slint";
+import { SectionBar } from "../../widgets/nav_bar.slint";
+import { PhotoTile } from "../../widgets/photo_tile.slint";
+import { Sheet } from "../../widgets/sheet.slint";
+import { TopBar } from "../../widgets/top_bar.slint";
+import { PhotoChooser } from "chooser.slint";
+import { CropBox, CropPart } from "crop.slint";
+import { DatePart } from "date.slint";
+import { FramePart } from "frame.slint";
+import { LookPart } from "look.slint";
+import { Reach } from "parts.slint";
+import { PastePanel } from "paste.slint";
+
+// A word below the photo.
+component StageChip inherits Pressable {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> checked;
+    property <color> ink: root.checked ? Theme.background : Theme.text;
+
+    label: root.text;
+    height: 38px;
+    min-width: content.min-width;
+    border-radius: self.height / 2;
+    background: root.checked ? Theme.text : root.pressed ? Theme.surface-cream.darker(12%) : root.hovered ? Theme.surface-cream.darker(5%) : Theme.surface-cream;
+    border-width: root.has-focus ? Theme.focus-ring : 0px;
+    border-color: root.checked ? Theme.accent : Theme.text;
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: Theme.quick; }
+
+    content := HorizontalLayout {
+        padding-left: Theme.space-16;
+        padding-right: Theme.space-16;
+        spacing: Theme.space-8;
+        alignment: center;
+
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+
+            Image {
+                accessible-role: none;
+                source: root.icon;
+                width: 17px;
+                height: 17px;
+                colorize: root.ink;
+            }
+        }
+
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.size-body;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// All photos of the roll, below the one that is edited.
+component Strip inherits Rectangle {
+    property <length> pitch: 64px + Theme.space-8;
+    property <length> all: Editor.photos * self.pitch - Theme.space-8;
+    property <length> room: self.width - 2 * Theme.page-margin;
+    property <int> photo: Editor.photo;
+
+    // The current photo stays in sight.
+    function follow() {
+        let left = Theme.page-margin + root.photo * root.pitch;
+        if (root.all > root.room) {
+            list.content-x = max(root.width - list.content-width, min(0px, root.width / 2 - left - 32px));
+        }
+    }
+
+    height: 90px;
+    init => {
+        root.follow();
+    }
+    changed width => {
+        root.follow();
+    }
+    changed photo => {
+        root.follow();
+    }
+
+    list := Flickable {
+        content-width: max(root.width, root.all + 2 * Theme.page-margin);
+        content-height: root.height;
+
+        for tile[index] in Editor.strip: item := Pressable {
+            x: (root.all > root.room ? Theme.page-margin : (root.width - root.all) / 2) + index * root.pitch;
+            y: 6px;
+            width: 64px;
+            height: 64px;
+            label: @tr("Photo {}", index + 1);
+            accessible-role: AccessibleRole.radio-button;
+            accessible-checkable: true;
+            accessible-checked: index == root.photo;
+            clicked => {
+                Editor.show-photo(index);
+            }
+
+            PhotoTile {
+                tile: tile;
+                radius: 10px;
+            }
+
+            if index == root.photo || item.has-focus: Rectangle {
+                x: -4px;
+                y: -4px;
+                width: 72px;
+                height: 72px;
+                border-radius: 14px;
+                border-width: 2px;
+                border-color: item.has-focus ? Theme.text : Theme.accent;
+            }
+
+            // Not saved yet.
+            if Editor.unsaved[index]: Rectangle {
+                x: parent.width - self.width + 3px;
+                y: -3px;
+                width: 12px;
+                height: 12px;
+                border-radius: 6px;
+                background: Theme.accent;
+                border-width: 2px;
+                border-color: Theme.background;
+            }
+        }
+    }
+}
+
+// The photo as it will be, and what can be done with all of it.
+component Stage inherits Rectangle {
+    in property <bool> wide;
+    property <bool> shows-original: !Editor.whole && (Editor.comparing || hold.pressed);
+    property <image> picture: self.shows-original ? Editor.original : Editor.picture;
+
+    VerticalLayout {
+        HorizontalLayout {
+            vertical-stretch: 1;
+            padding-left: Theme.page-margin;
+            padding-right: Theme.page-margin;
+
+            space := Rectangle {
+                min-width: 1px;
+                min-height: 1px;
+                init => {
+                    Editor.resized(self.width, self.height);
+                }
+                changed width => {
+                    Editor.resized(self.width, self.height);
+                }
+                changed height => {
+                    Editor.resized(self.width, self.height);
+                }
+
+                photo := Image {
+                    accessible-role: image;
+                    accessible-label: root.shows-original ? @tr("The photo as the camera took it") : @tr("The photo with your changes");
+                    width: root.picture.width * 1phx;
+                    height: root.picture.height * 1phx;
+                    image-fit: fill;
+                    source: root.picture;
+                }
+
+                // A light frame must not fade into the page.
+                if !Editor.whole && !root.shows-original && Editor.frame-size > 0 && Editor.state == TileState.ready: Rectangle {
+                    x: photo.x - 1px;
+                    y: photo.y - 1px;
+                    width: photo.width + 2px;
+                    height: photo.height + 2px;
+                    border-width: 1px;
+                    border-color: Theme.outline;
+                }
+
+                hold := TouchArea {
+                    enabled: !Editor.whole;
+                }
+
+                if Editor.whole: CropBox {
+                    x: photo.x;
+                    y: photo.y;
+                    width: photo.width;
+                    height: photo.height;
+                }
+
+                if Editor.state == TileState.loading: Waiting { }
+
+                if Editor.state == TileState.missing: Text {
+                    text: @tr("This photo cannot be read.");
+                    color: Theme.text-secondary;
+                }
+            }
+        }
+
+        HorizontalLayout {
+            height: root.wide ? 60px : 52px;
+            padding-left: root.wide ? Theme.space-20 : Theme.space-12;
+            padding-right: self.padding-left;
+            padding-top: (self.height - 38px) / 2;
+            padding-bottom: self.padding-top;
+            spacing: root.wide ? Theme.space-8 : 6px;
+            alignment: center;
+
+            if Editor.in-roll && !root.wide: IconButton {
+                width: 38px;
+                height: 38px;
+                icon: @image-url("../../../assets/icons/chevron-left.svg");
+                label: @tr("Previous photo");
+                enabled: Editor.photo > 0;
+                clicked => {
+                    Editor.show-photo(Editor.photo - 1);
+                }
+            }
+
+            if !Editor.in-roll: StageChip {
+                text: @tr("Change photo");
+                icon: @image-url("../../../assets/icons/gallery.svg");
+                clicked => {
+                    Editor.choose-photo();
+                }
+            }
+
+            if !Editor.cropping: StageChip {
+                text: @tr("Original");
+                enabled: Editor.state == TileState.ready;
+                checked: Editor.comparing;
+                accessible-role: AccessibleRole.switch;
+                accessible-checkable: true;
+                accessible-checked: self.checked;
+                clicked => {
+                    Editor.comparing = !Editor.comparing;
+                }
+            }
+
+            if Editor.in-roll && !Editor.pasting && Editor.photos > 1: StageChip {
+                text: @tr("Copy edits");
+                icon: root.wide ? @image-url("../../../assets/icons/copy.svg") : @image-url("");
+                clicked => {
+                    Editor.copy-edits();
+                }
+            }
+
+            if Editor.can-paste && !Editor.pasting: StageChip {
+                text: @tr("Paste");
+                icon: root.wide ? @image-url("../../../assets/icons/clipboard-paste.svg") : @image-url("");
+                clicked => {
+                    Editor.paste-here();
+                }
+            }
+
+            if Editor.in-roll && !root.wide: IconButton {
+                width: 38px;
+                height: 38px;
+                icon: @image-url("../../../assets/icons/chevron-right.svg");
+                label: @tr("Next photo");
+                enabled: Editor.photo + 1 < Editor.photos;
+                clicked => {
+                    Editor.show-photo(Editor.photo + 1);
+                }
+            }
+        }
+
+        if root.wide && Editor.in-roll && Editor.photos > 1: Strip { }
+    }
+}
+
+component Tabs inherits SectionBar {
+    current: Editor.tab;
+    label: @tr("What to change");
+    destinations: [
+        { label: @tr("Look"), icon: @image-url("../../../assets/icons/film.svg") },
+        { label: @tr("Crop"), icon: @image-url("../../../assets/icons/crop.svg") },
+        { label: @tr("Frame"), icon: @image-url("../../../assets/icons/frame.svg") },
+        { label: @tr("Date"), icon: @image-url("../../../assets/icons/calendar.svg") },
+    ];
+    selected(index) => {
+        Editor.pick-tab(index);
+    }
+}
+
+component Panel inherits Rectangle {
+    in property <bool> wide;
+    property <int> tab: Editor.tab;
+    changed tab => {
+        sheet.position = 0px;
+    }
+
+    property <int> reached: Reach.number;
+    changed reached => {
+        let top = Reach.top - sheet.absolute-position.y;
+        let bottom = Reach.bottom - sheet.absolute-position.y;
+        if (top < Theme.space-12) {
+            sheet.position = min(0px, sheet.position - top + Theme.space-12);
+        } else if (bottom > sheet.height - Theme.space-12) {
+            sheet.position -= bottom - sheet.height + Theme.space-12;
+        }
+    }
+
+    if root.wide: Tabs {
+        x: Theme.page-margin;
+        y: 0;
+        width: parent.width - 2 * Theme.page-margin;
+        inline: true;
+    }
+
+    sheet := Sheet {
+        x: 0;
+        y: root.wide ? Theme.nav-height-inline + Theme.space-12 : 0px;
+        width: 100%;
+        height: parent.height - (root.wide ? self.y : Theme.nav-height + 2 * Theme.space-12);
+        content-height: form.preferred-height;
+        bar: true;
+
+        form := VerticalLayout {
+            y: 0;
+            width: sheet.width;
+            // Not as high as the panel, or the parts would spread.
+            height: self.preferred-height;
+            padding-left: Theme.page-margin;
+            padding-right: Theme.page-margin;
+            padding-top: Theme.space-4;
+            padding-bottom: Theme.space-24;
+            spacing: Theme.space-24;
+
+            if Editor.tab == 0: LookPart { }
+
+            if Editor.tab == 1: CropPart { }
+
+            if Editor.tab == 2: FramePart { }
+
+            if Editor.tab == 3: DatePart { }
+
+            // Not part of any box, because it takes back all of them.
+            PillButton {
+                text: [
+                    @tr("Reset look"),
+                    @tr("Reset crop"),
+                    @tr("Reset frame"),
+                    @tr("Reset date")
+                ][Editor.tab];
+                icon: @image-url("../../../assets/icons/undo.svg");
+                kind: ButtonKind.outline;
+                fill: Theme.surface;
+                ink: Theme.destructive;
+                enabled: Editor.can-reset;
+                clicked => {
+                    Editor.reset();
+                }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        Reach.to(self.absolute-position.y, self.height);
+                    }
+                }
+            }
+        }
+    }
+
+    // The content fades out before it gets below the tabs.
+    if !root.wide: Rectangle {
+        x: 0;
+        y: sheet.height - self.height;
+        width: parent.width;
+        height: Theme.space-16;
+        background: @linear-gradient(180deg, Theme.background.with-alpha(0) 0%, Theme.background 100%);
+    }
+
+    if !root.wide: Tabs {
+        x: Theme.space-16;
+        y: parent.height - self.height - Theme.space-12;
+        width: parent.width - 2 * Theme.space-16;
+    }
+
+    if Editor.pasting: PastePanel { }
+}
+
+// Changes the photos of a roll, or makes a filter.
+export component PhotoEditor inherits Rectangle {
+    property <bool> wide: self.width >= 820px;
+    property <length> below: self.height - Theme.top-bar-height;
+
+    background: Theme.background;
+    accessible-role: main;
+    accessible-label: Editor.title;
+    init => {
+        keys.focus();
+    }
+
+    // Something else had the keys.
+    property <bool> on-top: Editor.open && !Shell.modal && !Editor.choosing && !Editor.pasting;
+    changed on-top => {
+        if (root.on-top) {
+            keys.focus();
+        }
+    }
+
+    keys := FocusScope {
+        visible: !Editor.choosing;
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (Editor.in-roll && event.text == Key.PageUp && Editor.photo > 0) {
+                Editor.show-photo(Editor.photo - 1);
+                return accept;
+            }
+            if (Editor.in-roll && event.text == Key.PageDown && Editor.photo + 1 < Editor.photos) {
+                Editor.show-photo(Editor.photo + 1);
+                return accept;
+            }
+            reject
+        }
+
+        TopBar {
+            x: 0;
+            y: 0;
+            width: root.width;
+            title: !Editor.in-roll ? Editor.title : root.wide ? @tr("Edit photo") : @tr("Edit");
+            details: !Editor.in-roll ? "" : root.wide ? @tr("Photo {0} of {1}", Editor.photo + 1, Editor.photos) + " · " + Editor.title : @tr("{0} of {1}", Editor.photo + 1, Editor.photos);
+            back => {
+                Editor.leave();
+            }
+
+            HorizontalLayout {
+                spacing: root.wide ? Theme.space-8 : Theme.space-4;
+
+                if Editor.in-roll && root.wide: PillButton {
+                    text: @tr("Save as filter");
+                    icon: @image-url("../../../assets/icons/lab.svg");
+                    kind: ButtonKind.outline;
+                    clicked => {
+                        Editor.save-as-filter();
+                    }
+                }
+
+                if Editor.in-roll && !root.wide: IconButton {
+                    icon: @image-url("../../../assets/icons/lab.svg");
+                    label: @tr("Save as filter");
+                    clicked => {
+                        Editor.save-as-filter();
+                    }
+                }
+
+                if Editor.in-roll && !root.wide: IconButton {
+                    icon: @image-url("../../../assets/icons/image-down.svg");
+                    label: @tr("Export this photo");
+                    clicked => {
+                        Editor.export();
+                    }
+                }
+
+                if !Editor.in-roll || root.wide: PillButton {
+                    text: @tr("Export");
+                    icon: Editor.in-roll ? @image-url("../../../assets/icons/image-down.svg") : @image-url("");
+                    label: Editor.in-roll ? @tr("Export this photo") : @tr("Export as a PNG file");
+                    kind: ButtonKind.outline;
+                    clicked => {
+                        Editor.export();
+                    }
+                }
+
+                PillButton {
+                    text: Editor.unsaved-count < 2 ? @tr("Save") : root.wide ? @tr("Save {n} photo" | "Save {n} photos" % Editor.unsaved-count) : @tr("Save {}", Editor.unsaved-count);
+                    enabled: !Editor.in-roll || Editor.unsaved-count > 0;
+                    clicked => {
+                        Editor.save();
+                    }
+                }
+            }
+        }
+
+        stage := Stage {
+            x: 0;
+            y: Theme.top-bar-height;
+            width: root.wide ? root.width - 380px : root.width;
+            height: root.wide ? root.below : root.below * 0.43;
+            wide: root.wide;
+        }
+
+        Panel {
+            x: root.wide ? stage.width : 0px;
+            y: root.wide ? stage.y : stage.y + stage.height;
+            width: root.wide ? 380px : root.width;
+            height: root.wide ? root.below : root.below - stage.height;
+            wide: root.wide;
+        }
+    }
+
+    if Editor.choosing: PhotoChooser { }
+}

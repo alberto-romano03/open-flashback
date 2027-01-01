@@ -1,0 +1,412 @@
+import { Theme } from "../../theme.slint";
+import { Editor } from "../../state.slint";
+import { Pressable } from "../../widgets/button.slint";
+import { ValueSlider } from "../../widgets/field.slint";
+import { Grip } from "../../widgets/sheet.slint";
+
+// Where the keyboard went, so that the panel scrolls there.
+export global Reach {
+    in-out property <length> top;
+    in-out property <length> bottom;
+    in-out property <int> number;
+
+    public function to(top: length, height: length) {
+        self.top = top;
+        self.bottom = top + height;
+        self.number += 1;
+    }
+}
+
+export component Slider inherits ValueSlider {
+    reached => {
+        Reach.to(self.absolute-position.y, self.height);
+    }
+}
+
+// One of several things in the panel, which scrolls to it.
+export component Choice inherits Pressable {
+    in property <bool> checked;
+
+    accessible-role: AccessibleRole.radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    changed has-focus => {
+        if (self.has-focus) {
+            Reach.to(self.absolute-position.y, self.height);
+        }
+    }
+}
+
+// A ring, or a tick in its place.
+export component Mark inherits Rectangle {
+    in property <bool> checked;
+
+    width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    border-width: root.checked ? 0px : 1.5px;
+    border-color: Theme.outline;
+
+    if root.checked: Image {
+        accessible-role: none;
+        source: @image-url("../../../assets/icons/check.svg");
+        width: 16px;
+        height: 16px;
+        colorize: Theme.text;
+    }
+}
+
+// A word with a mark. The size does not depend on whether it is chosen.
+export component Chip inherits Choice {
+    in property <string> text;
+    in property <bool> marked: true;
+    // Drawn instead of the word.
+    in property <image> drawing;
+
+    label: root.text;
+    height: Theme.button-height;
+    border-radius: self.height / 2;
+    background: root.checked ? Theme.soft : root.pressed ? Theme.pressed : root.hovered ? Theme.hover : transparent;
+    border-width: root.has-focus ? Theme.focus-ring : 1px;
+    border-color: root.has-focus ? Theme.text : root.checked ? Theme.soft : Theme.outline;
+    opacity: root.enabled ? 1 : 0.4;
+    animate background { duration: Theme.quick; }
+
+    if root.drawing.width > 0: Image {
+        accessible-role: none;
+        source: root.drawing;
+        width: root.drawing.width * 1phx;
+        height: root.drawing.height * 1phx;
+        colorize: Theme.text;
+    }
+
+    if root.drawing.width == 0: HorizontalLayout {
+        padding-left: Theme.space-4;
+        padding-right: Theme.space-4;
+        spacing: Theme.space-4;
+        alignment: center;
+
+        if root.marked: VerticalLayout {
+            alignment: center;
+
+            Mark {
+                checked: root.checked;
+            }
+        }
+
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.size-body;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Things of the same width side by side, and below each other if need be.
+export component Shared {
+    in property <int> columns: 1;
+    in property <length> gap: Theme.space-8;
+    in property <length> line: Theme.button-height;
+    in property <int> count;
+    out property <length> share: (self.width - (self.columns - 1) * self.gap) / self.columns;
+
+    height: ceil(self.count / self.columns) * (self.line + self.gap) - self.gap;
+
+    public pure function left(index: int) -> length {
+        return mod(index, self.columns) * (self.share + self.gap);
+    }
+
+    public pure function top(index: int) -> length {
+        return floor(index / self.columns) * (self.line + self.gap);
+    }
+
+    @children
+}
+
+component Swatch inherits Choice {
+    in property <brush> fill;
+
+    height: self.width;
+    border-radius: self.width / 2;
+
+    // Around the colour, with a gap of the card's colour.
+    if root.checked || root.has-focus: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: root.width + 8px;
+        height: root.height + 8px;
+        border-radius: self.width / 2;
+        border-width: 2px;
+        border-color: root.has-focus ? Theme.text : Theme.accent;
+    }
+
+    Rectangle {
+        border-radius: root.width / 2;
+        background: root.fill;
+        border-width: 1px;
+        border-color: Theme.swatch-line;
+    }
+}
+
+// Any colour: how strong and how bright, which hue, and as a number.
+component Picker inherits VerticalLayout {
+    in property <color> colour;
+    callback picked(colour: color);
+    property <float> hue;
+    property <float> saturation;
+    property <float> brightness;
+
+    function adopt(new: color) {
+        let parts = new.to-hsv();
+        // Grey has no hue, and the slider must not jump.
+        if (parts.saturation > 0 && parts.value > 0) {
+            root.hue = parts.hue;
+        }
+        root.saturation = parts.saturation;
+        root.brightness = parts.value;
+    }
+
+    function pick() {
+        root.picked(hsv(root.hue, root.saturation, root.brightness));
+    }
+
+    spacing: Theme.space-12;
+    init => {
+        root.adopt(root.colour);
+        number.text = Editor.colour-text(root.colour);
+    }
+    changed colour => {
+        // Not while the user is the one who changes it.
+        if (root.colour != hsv(root.hue, root.saturation, root.brightness)) {
+            root.adopt(root.colour);
+        }
+        if (!number.has-focus) {
+            number.text = Editor.colour-text(root.colour);
+        }
+    }
+
+    field := Rectangle {
+        height: 130px;
+        border-radius: Theme.radius-tile;
+        background: hsv(root.hue, 1, 1);
+        clip: true;
+        accessible-role: groupbox;
+        accessible-label: @tr("Saturation and brightness");
+
+        Rectangle {
+            background: @linear-gradient(90deg, white 0%, white.with-alpha(0) 100%);
+        }
+
+        Rectangle {
+            background: @linear-gradient(0deg, black 0%, black.with-alpha(0) 100%);
+        }
+
+        Rectangle {
+            x: root.saturation * parent.width - self.width / 2;
+            y: (1 - root.brightness) * parent.height - self.height / 2;
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            border-width: 3px;
+            border-color: white;
+
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                border-radius: 11px;
+                border-width: 1px;
+                border-color: black.with-alpha(0.4);
+            }
+        }
+
+        TouchArea {
+            function follow() {
+                root.saturation = max(0, min(1, self.mouse-x / self.width));
+                root.brightness = 1 - max(0, min(1, self.mouse-y / self.height));
+                root.pick();
+            }
+
+            mouse-cursor: crosshair;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    Grip.held = true;
+                    self.follow();
+                } else if (event.kind != PointerEventKind.move) {
+                    Grip.held = false;
+                }
+            }
+            moved => {
+                self.follow();
+            }
+        }
+    }
+
+    Rectangle {
+        height: 28px;
+
+        Rectangle {
+            x: 11px - self.height / 2;
+            width: parent.width - 22px + self.height;
+            height: 12px;
+            border-radius: 6px;
+            background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.67%, #00ff00 33.33%, #00ffff 50%, #0000ff 66.67%, #ff00ff 83.33%, #ff0000 100%);
+        }
+
+        Slider {
+            y: parent.height - self.height;
+            label: @tr("Hue");
+            bare: true;
+            maximum: 359;
+            value: root.hue;
+            moved(value) => {
+                root.hue = value;
+                root.pick();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-12;
+        alignment: start;
+
+        Rectangle {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: root.colour;
+            border-width: 1px;
+            border-color: Theme.swatch-line;
+        }
+
+        Rectangle {
+            width: 120px;
+            height: 36px;
+            border-radius: Theme.radius-tile;
+            background: Theme.background;
+            border-width: number.has-focus ? Theme.focus-ring : 1px;
+            border-color: number.has-focus ? Theme.brand : Theme.outline;
+
+            number := TextInput {
+                x: Theme.space-12;
+                width: parent.width - 2 * Theme.space-12;
+                height: parent.height;
+                color: Theme.text;
+                font-size: Theme.size-body;
+                vertical-alignment: center;
+                single-line: true;
+                accessible-role: text-input;
+                accessible-label: @tr("Colour as a number");
+                edited => {
+                    // Nothing, as long as it is no colour.
+                    let typed = Editor.read-colour(self.text);
+                    if (typed.alpha > 0) {
+                        root.adopt(typed);
+                        root.picked(typed);
+                    }
+                }
+                changed has-focus => {
+                    if (self.has-focus) {
+                        Reach.to(self.absolute-position.y, self.height);
+                    } else {
+                        self.text = Editor.colour-text(root.colour);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Some colours, and one of the user's own.
+export component Colours inherits VerticalLayout {
+    in property <[color]> palette;
+    in property <color> colour;
+    // The app chooses, which is the first swatch.
+    in property <bool> can-be-automatic;
+    in property <bool> automatic;
+    callback picked(colour: color);
+    callback picked-automatic();
+    property <bool> picking;
+    property <int> offset: root.can-be-automatic ? 1 : 0;
+    property <bool> is-own: !root.automatic && !root.offers(root.colour);
+
+    pure function offers(colour: color) -> bool {
+        // The palettes have at most seven colours.
+        return root.palette[0] == colour || root.palette[1] == colour || root.palette[2] == colour || root.palette[3] == colour || root.palette[4] == colour || root.palette[5] == colour || root.palette[6] == colour;
+    }
+
+    spacing: Theme.space-16;
+    accessible-role: groupbox;
+    accessible-label: @tr("Colour");
+
+    row := Shared {
+        columns: 8;
+        count: 8;
+        line: self.share;
+
+        if root.can-be-automatic: Swatch {
+            x: 0;
+            y: 0;
+            width: row.share;
+            label: @tr("Automatic");
+            checked: root.automatic;
+            fill: @linear-gradient(135deg, Theme.date-orange 50%, Theme.date-grey 50%);
+            clicked => {
+                root.picking = false;
+                root.picked-automatic();
+            }
+        }
+
+        for colour[index] in root.palette: Swatch {
+            x: row.left(index + root.offset);
+            y: 0;
+            width: row.share;
+            label: Editor.colour-text(colour);
+            checked: !root.automatic && colour == root.colour;
+            fill: colour;
+            clicked => {
+                root.picking = false;
+                root.picked(colour);
+            }
+        }
+
+        Swatch {
+            x: row.left(root.palette.length + root.offset);
+            y: 0;
+            width: row.share;
+            label: @tr("Own colour");
+            checked: root.is-own;
+            fill: @conic-gradient(#ff3333 0deg, #ffdd33 60deg, #33cc55 120deg, #33ccff 180deg, #5533ff 240deg, #ff33bb 300deg, #ff3333 360deg);
+            clicked => {
+                if (!root.picking && root.automatic) {
+                    root.picked(Theme.date-orange);
+                }
+                root.picking = !root.picking;
+            }
+
+            Rectangle {
+                width: parent.width * 0.48;
+                height: self.width;
+                border-radius: self.width / 2;
+                background: root.is-own ? root.colour : Theme.surface;
+
+                if !root.is-own: Image {
+                    accessible-role: none;
+                    source: @image-url("../../../assets/icons/plus.svg");
+                    width: parent.width * 0.8;
+                    height: self.width;
+                    colorize: Theme.text;
+                }
+            }
+        }
+    }
+
+    if root.picking: Picker {
+        colour: root.colour;
+        picked(colour) => {
+            root.picked(colour);
+        }
+    }
+}

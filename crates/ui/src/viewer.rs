@@ -1,7 +1,7 @@
 //! The photo viewer: which photo is shown, and its neighbours.
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use flashback_core::pictures::{Pictures, Request, Shape, Source, Zoom};
@@ -9,7 +9,8 @@ use flashback_core::ports::image::Picture;
 use slint::{ComponentHandle, Image, Weak};
 
 use crate::album::{Album, to_image};
-use crate::{AppWindow, TileState, Viewer};
+use crate::rows::as_int;
+use crate::{AppWindow, Texts, TileState, Viewer};
 
 /// Three photos that fill a large window.
 const ALBUM_LIMIT: usize = 48 * 1024 * 1024;
@@ -19,6 +20,7 @@ pub(crate) struct Shown {
     pub(crate) path: PathBuf,
     /// The camera's own JPEG.
     pub(crate) original: Option<PathBuf>,
+    pub(crate) edited: bool,
 }
 
 pub(crate) struct PhotoViewer {
@@ -101,8 +103,7 @@ impl PhotoViewer {
         let count = self.photos.borrow().len();
         self.with(|viewer| {
             viewer.set_title(self.title.borrow().as_str().into());
-            viewer.set_details(format!("{} / {count}", index + 1).into());
-            viewer.set_can_create_filter(self.original().is_some());
+            viewer.set_can_edit(self.original().is_some());
             // The photo that leaves is seen until the other one has its place.
             let leaving = if viewer.get_open() {
                 viewer.get_picture()
@@ -125,6 +126,49 @@ impl PhotoViewer {
             viewer.set_state(TileState::Loading);
             viewer.set_photo_number(viewer.get_photo_number().wrapping_add(1));
         });
+        self.describe();
+        self.load();
+    }
+
+    /// Says which photo it is.
+    fn describe(&self) {
+        let Some(window) = self.window.upgrade() else {
+            return;
+        };
+        let (index, photos) = (self.index.get(), self.photos.borrow());
+        let edited = photos.get(index).is_some_and(|photo| photo.edited);
+        let (number, count) = (as_int(index + 1), as_int(photos.len()));
+        let details = window
+            .global::<Texts>()
+            .invoke_which_photo(number, count, edited);
+        window.global::<Viewer>().set_details(details);
+    }
+
+    pub(crate) fn is_open(&self) -> bool {
+        !self.photos.borrow().is_empty()
+    }
+
+    /// Goes to the photo that has this original.
+    pub(crate) fn follow(self: &Rc<Self>, original: &Path) {
+        let index = {
+            let photos = self.photos.borrow();
+            let same = |photo: &Shown| photo.original.as_deref() == Some(original);
+            photos.iter().position(same)
+        };
+        if let Some(index) = index.filter(|index| *index != self.index.get()) {
+            self.show(index);
+        }
+    }
+
+    /// The same roll, with other versions of its photos.
+    pub(crate) fn renew(self: &Rc<Self>, photos: Vec<Shown>) {
+        if photos.len() != self.photos.borrow().len() {
+            return;
+        }
+        self.photos.replace(photos);
+        self.zoom_ended();
+        self.album.clear();
+        self.describe();
         self.load();
     }
 

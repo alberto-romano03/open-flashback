@@ -145,6 +145,17 @@ export global Theme {
     out property <color> on-dark: #fcfaf6;
     out property <color> dark-hover: #ffffff2b;
     out property <color> badge: #2f2823cc;
+    // What shows the crop on a photo, and the part that goes.
+    out property <color> on-photo: #ffffff;
+    out property <color> cut-off: #1d1917a8;
+    // Colours that the editor offers for a frame and for the date.
+    out property <[color]> frame-colours: [#ffffff, #f3ead9, #c9c4bd, #1f1b19, #5b4033, #3b7b80, #e2702c];
+    out property <[color]> date-colours: [#ff4d1a, #ffb02e, #d9261c, #ffffff, #c9f2d8, #1f1b19];
+    // What the date has by itself, with and without colours.
+    out property <color> date-orange: #ff4d1a;
+    out property <color> date-grey: #cccccc;
+    // Around a colour that may be that of the card.
+    out property <color> swatch-line: #88888888;
     // A frame of a film on which nothing can be seen yet.
     out property <color> latent: #4a3a30;
 
@@ -168,6 +179,8 @@ export global Theme {
 
     // Type
     out property <string> font-display: "Bricolage Grotesque 96pt ExtraBold";
+    // For the contents of a file. Every system has it.
+    out property <string> font-code: self.mobile ? "monospace" : "Consolas";
     out property <string> font-body: "Inter";
     out property <length> size-splash: 144px;
     out property <length> size-countdown: 80px;

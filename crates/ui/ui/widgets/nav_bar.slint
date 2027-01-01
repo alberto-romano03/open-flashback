@@ -107,8 +107,10 @@ component NavItem inherits Rectangle {
     }
 }
 
-// The floating pill with the four sections.
-export component NavBar inherits Rectangle {
+// A floating pill with sections, one of which is shown.
+export component SectionBar inherits Rectangle {
+    in property <string> label;
+    in property <[Destination]> destinations;
     in property <int> current;
     in property <bool> inline;
     callback selected(index: int);
@@ -122,15 +124,9 @@ export component NavBar inherits Rectangle {
     drop-shadow-blur: 22px;
     drop-shadow-offset-y: 10px;
     accessible-role: tab-list;
-    accessible-label: @tr("Sections");
-    property <length> item-width: (self.width - 2 * Theme.space-4) / 4;
+    accessible-label: root.label;
+    property <length> item-width: (self.width - 2 * Theme.space-4) / max(1, root.destinations.length);
 
-    property <[Destination]> destinations: [
-        { label: @tr("Camera"), icon: @image-url("../../assets/icons/camera.svg") },
-        { label: @tr("Lab"), icon: @image-url("../../assets/icons/lab.svg") },
-        { label: @tr("Gallery"), icon: @image-url("../../assets/icons/gallery.svg") },
-        { label: @tr("Settings"), icon: @image-url("../../assets/icons/settings.svg") },
-    ];
     // Not the place in pixels: that would also slide when the window grows.
     property <float> place: root.current;
     animate place { duration: Theme.slide; easing: Curves.slide; }
@@ -179,4 +175,14 @@ export component NavBar inherits Rectangle {
             }
         }
     }
+}
+
+export component NavBar inherits SectionBar {
+    label: @tr("Sections");
+    destinations: [
+        { label: @tr("Camera"), icon: @image-url("../../assets/icons/camera.svg") },
+        { label: @tr("Lab"), icon: @image-url("../../assets/icons/lab.svg") },
+        { label: @tr("Gallery"), icon: @image-url("../../assets/icons/gallery.svg") },
+        { label: @tr("Settings"), icon: @image-url("../../assets/icons/settings.svg") },
+    ];
 }

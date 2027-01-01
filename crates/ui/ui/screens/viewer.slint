@@ -58,6 +58,15 @@ export component PhotoViewer inherits Rectangle {
                 HorizontalLayout {
                     spacing: Theme.space-4;
 
+                    if Viewer.can-edit: PillButton {
+                        text: @tr("Edit");
+                        icon: @image-url("../../assets/icons/sliders-horizontal.svg");
+                        kind: ButtonKind.accent;
+                        clicked => {
+                            Viewer.edit();
+                        }
+                    }
+
                     DarkButton {
                         icon: @image-url("../../assets/icons/zoom-out.svg");
                         label: @tr("Zoom out");
@@ -307,17 +316,6 @@ export component PhotoViewer inherits Rectangle {
                     label: @tr("Next photo");
                     clicked => {
                         Viewer.step(1);
-                    }
-                }
-
-                if Viewer.can-create-filter && area.zoom == 1: PillButton {
-                    y: parent.height - self.height - Theme.space-20;
-                    width: self.min-width;
-                    text: @tr("Create filter from this picture");
-                    icon: @image-url("../../assets/icons/lab.svg");
-                    kind: ButtonKind.accent;
-                    clicked => {
-                        Viewer.create-filter();
                     }
                 }
             }

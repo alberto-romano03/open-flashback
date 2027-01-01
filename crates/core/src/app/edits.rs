@@ -1,6 +1,6 @@
 //! Editing photos of a roll, and the fonts for the date on them.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::thread;
@@ -122,7 +122,7 @@ impl Engine {
     }
 
     /// Size and date of a photo; `None` if it cannot be read.
-    fn measure(&self, photo: &PathBuf) -> Option<((u32, u32), Option<LocalDateTime>)> {
+    fn measure(&self, photo: &Path) -> Option<((u32, u32), Option<LocalDateTime>)> {
         let Services { store, codec, .. } = &self.services;
         let start = store.read_start(photo, START).ok()?;
         if let Ok(size) = codec.size(&start) {

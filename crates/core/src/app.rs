@@ -334,7 +334,7 @@ fn shown_film(roll: &Roll) -> Option<String> {
 pub const PREVIEWS: usize = 3;
 
 enum Message {
-    Command(Command),
+    Command(Box<Command>),
     Progress(usize, usize),
     Staged(Result<Staged, DevelopError>),
     Camera(CameraMessage),
@@ -381,7 +381,7 @@ impl App {
 
     pub fn send(&self, command: Command) {
         // Fails only if the engine crashed, which the log already shows.
-        let _ = self.messages.send(Message::Command(command));
+        let _ = self.messages.send(Message::Command(Box::new(command)));
     }
 }
 
@@ -448,7 +448,7 @@ impl Engine {
             };
             let Some(message) = message else { break };
             match message {
-                Message::Command(command) => self.handle(command),
+                Message::Command(command) => self.handle(*command),
                 Message::Progress(done, total) => self.emit(Event::Developing { done, total }),
                 Message::Staged(result) => self.finish_developing(result),
                 Message::Camera(message) => self.handle_camera(message),

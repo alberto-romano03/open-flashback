@@ -78,8 +78,11 @@ impl Letters {
             below = below.max(-bounds.min.y / SIZE);
         }
         let fits = |length: f32| length.is_finite() && length < 4.0;
-        (above > 0.05 && fits(above) && fits(below))
-            .then(|| Self(Kind::Font(Font { file, above, below })))
+        (above > 0.05 && fits(above) && fits(below)).then_some(Self(Kind::Font(Font {
+            file,
+            above,
+            below,
+        })))
     }
 
     /// The font with this file name; without a name, or if it cannot be used,

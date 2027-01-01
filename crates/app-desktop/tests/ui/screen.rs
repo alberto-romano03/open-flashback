@@ -1445,7 +1445,8 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
     screen.0.global::<Roll>().invoke_show_photo(0);
     screen.until("the photo", |_| viewer.get_state() == TileState::Ready);
     assert!(viewer.get_can_edit());
-    viewer.invoke_edit();
+    // The button at the bottom of the photo.
+    screen.click(220.0, 678.0);
     screen.until("the editor", |_| editor.get_open());
     assert!(!editor.get_choosing() && editor.get_in_roll());
     let start = preview(&screen);

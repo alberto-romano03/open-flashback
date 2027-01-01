@@ -365,8 +365,6 @@ export global FilterForm {
     in-out property <bool> with-crop;
     in-out property <bool> with-frame;
     in-out property <bool> with-date;
-    // The file with the details, as it will be.
-    in property <string> written;
     // Films in the picker are meant with `index`.
     callback add();
     callback edit(index: int);
@@ -375,8 +373,6 @@ export global FilterForm {
     callback choose-file();
     // The preview has to change.
     callback adjusted();
-    // The words or the parts are others.
-    callback describe();
     callback save();
 }
 

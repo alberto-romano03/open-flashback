@@ -66,13 +66,6 @@ pub fn write_details(details: &FilterDetails, values: &mut Map<String, Value>) {
     put(values, "date", details.date.as_ref().map(date));
 }
 
-/// The details of a new filter as its file will have them.
-pub fn text(details: &FilterDetails) -> String {
-    let mut values = Map::new();
-    write_details(details, &mut values);
-    format!("{:#}", Value::Object(values))
-}
-
 fn write_look(details: &FilterDetails, values: &mut Map<String, Value>) {
     values.insert("strength".to_owned(), details.strength.into());
     values.insert("blackAndWhite".to_owned(), details.black_and_white.into());

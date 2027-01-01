@@ -1,6 +1,6 @@
 # Edit photos
 
-Open a photo of a developed roll and press **Edit**. This needs the camera's own JPEG of the photo, because every change starts from it.
+Open a photo of a developed roll and press **Edit** below it. This needs the camera's own JPEG of the photo, because every change starts from it.
 The original files are never altered, so you can come back later and change or undo everything.
 
 | Tab | What it does |

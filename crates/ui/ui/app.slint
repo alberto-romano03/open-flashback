@@ -424,7 +424,7 @@ export component AppWindow inherits Window {
 
             MessageBar {
                 parent-width: body.width;
-                y: parent.height - self.height - (!Editor.open && Roll.open && !Picker.open && !Viewer.open ? Theme.floating-clearance : root.wide || root.layers > 0 ? Theme.space-24 : Theme.nav-clearance);
+                y: parent.height - self.height - (!Editor.open && (Viewer.open ? Viewer.can-edit : Roll.open && !Picker.open) ? Theme.floating-clearance : root.wide || root.layers > 0 ? Theme.space-24 : Theme.nav-clearance);
             }
         }
 

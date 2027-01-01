@@ -1,7 +1,7 @@
 import { AboutSlint } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Camera, Developing, DialogKind, Editor, Exporting, FilterForm, Library, Owner, Roll, SelfTimer, Shell, Unload } from "../state.slint";
-import { ButtonKind, PillButton, Pressable } from "../widgets/button.slint";
+import { ButtonKind, PillButton } from "../widgets/button.slint";
 import { ProgressBar } from "../widgets/feedback.slint";
 import { PercentSlider, Switch, TextField } from "../widgets/field.slint";
 import { RollingFilm } from "../widgets/film.slint";
@@ -570,12 +570,9 @@ export component CameraInfoDialog inherits Dialog {
     }
 }
 
-// Takes the picture and the details of a filter. Taller than the other dialogs,
-// so its middle scrolls in a low window.
 // What a filter from the editor does besides the colours.
 component MadeParts inherits VerticalLayout {
     callback reached();
-    property <bool> explains;
 
     spacing: Theme.space-4;
 
@@ -596,7 +593,6 @@ component MadeParts inherits VerticalLayout {
         checked <=> FilterForm.with-crop;
         clicked => {
             FilterForm.with-crop = !FilterForm.with-crop;
-            FilterForm.describe();
         }
         changed has-focus => { if (self.has-focus) { root.reached(); } }
     }
@@ -610,7 +606,6 @@ component MadeParts inherits VerticalLayout {
         checked <=> FilterForm.with-frame;
         clicked => {
             FilterForm.with-frame = !FilterForm.with-frame;
-            FilterForm.describe();
         }
         changed has-focus => { if (self.has-focus) { root.reached(); } }
     }
@@ -624,66 +619,13 @@ component MadeParts inherits VerticalLayout {
         checked <=> FilterForm.with-date;
         clicked => {
             FilterForm.with-date = !FilterForm.with-date;
-            FilterForm.describe();
         }
         changed has-focus => { if (self.has-focus) { root.reached(); } }
-    }
-
-    Pressable {
-        label: @tr("What is written into the .json file");
-        in-dialog: true;
-        height: 36px;
-        clicked => {
-            root.explains = !root.explains;
-        }
-        changed has-focus => { if (self.has-focus) { root.reached(); } }
-
-        HorizontalLayout {
-            spacing: Theme.space-8;
-
-            VerticalLayout {
-                alignment: center;
-
-                Image {
-                    accessible-role: none;
-                    source: root.explains ? @image-url("../../assets/icons/chevron-down.svg") : @image-url("../../assets/icons/chevron-right.svg");
-                    width: 16px;
-                    height: 16px;
-                    colorize: Theme.text-secondary;
-                }
-            }
-
-            Text {
-                horizontal-stretch: 1;
-                text: @tr("What is written into the .json file");
-                color: Theme.text-secondary;
-                font-size: Theme.size-label;
-                font-weight: 600;
-                vertical-alignment: center;
-                overflow: elide;
-                accessible-role: none;
-            }
-        }
-    }
-
-    if root.explains: Rectangle {
-        height: json.preferred-height + 2 * Theme.space-12;
-        border-radius: Theme.radius-tile;
-        background: Theme.background;
-
-        json := Text {
-            x: Theme.space-12;
-            y: Theme.space-12;
-            width: parent.width - 2 * Theme.space-12;
-            text: FilterForm.written;
-            color: Theme.text-secondary;
-            font-family: Theme.font-code;
-            font-size: Theme.size-label;
-            wrap: word-wrap;
-        }
     }
 }
 
+// Takes the picture and the details of a filter. Taller than the other dialogs,
+// so its middle scrolls in a low window.
 export component FilterDialog inherits Rectangle {
     property <string> title: FilterForm.editing ? @tr("Edit filter") : FilterForm.made-here ? @tr("Save filter") : @tr("Add new filter");
     property <bool> ready: FilterForm.file != "" || FilterForm.made-here;
@@ -818,9 +760,6 @@ export component FilterDialog inherits Rectangle {
                         placeholder: FilterForm.made-here ? "" : @tr("As the file is called");
                         in-dialog: true;
                         text <=> FilterForm.filter-name;
-                        changed text => {
-                            FilterForm.describe();
-                        }
                         accepted => {
                             root.save();
                         }
@@ -831,9 +770,6 @@ export component FilterDialog inherits Rectangle {
                         placeholder: @tr("For example: warm evenings, soft shadows");
                         in-dialog: true;
                         text <=> FilterForm.description;
-                        changed text => {
-                            FilterForm.describe();
-                        }
                         accepted => {
                             root.save();
                         }
@@ -844,9 +780,6 @@ export component FilterDialog inherits Rectangle {
                         placeholder: @tr("Who made it");
                         in-dialog: true;
                         text <=> FilterForm.author;
-                        changed text => {
-                            FilterForm.describe();
-                        }
                         accepted => {
                             root.save();
                         }

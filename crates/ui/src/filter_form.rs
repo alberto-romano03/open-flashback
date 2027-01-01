@@ -7,7 +7,6 @@ use flashback_core::app::{Command, FilterDraft};
 use flashback_core::film::Trial;
 use flashback_core::pictures::{Request, Shape, Source};
 use flashback_core::ports::filters::FilterDetails;
-use flashback_core::ports::written;
 use slint::{ComponentHandle as _, SharedString, Weak};
 
 use crate::album::Album;
@@ -58,7 +57,6 @@ impl Form {
             });
         }));
         form.on_adjusted(this.call(Self::preview));
-        form.on_describe(this.call(Self::describe));
         form.on_save(this.call(|this| {
             if let Some(draft) = this.current() {
                 (this.send)(Command::SaveFilter(draft));
@@ -174,18 +172,7 @@ impl Form {
         });
         self.draft.replace(draft);
         self.busy.set(false);
-        self.describe();
         self.preview();
-    }
-
-    /// Shows the file with the details as it will be.
-    fn describe(self: &Rc<Self>) {
-        let details = self.current().filter(is_made_here);
-        let text = details.map(|draft| written::text(&draft.details));
-        self.with(|window| {
-            let text = text.unwrap_or_default().into();
-            window.global::<FilterForm>().set_written(text);
-        });
     }
 
     /// The draft with what the user typed.

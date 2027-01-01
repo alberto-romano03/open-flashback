@@ -6,7 +6,7 @@ use std::os::windows::ffi::OsStringExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command};
 
-use flashback_ports::sharing::{FolderPicker, ShareError};
+use flashback_ports::sharing::{FileKind, FolderPicker, ShareError};
 use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoCreateInstance, CoInitializeEx,
@@ -27,12 +27,17 @@ impl FolderPicker for WindowsFolderPicker {
         pick(title, Wanted::Folder)
     }
 
-    fn pick_filter(&self, title: &str) -> Result<Option<PathBuf>, ShareError> {
-        pick(title, Wanted::Filter)
+    fn pick_file(&self, title: &str, kind: FileKind) -> Result<Option<PathBuf>, ShareError> {
+        pick(title, Wanted::File(kind))
     }
 
-    fn save_filter(&self, title: &str, name: &str) -> Result<Option<PathBuf>, ShareError> {
-        pick(title, Wanted::NewFilter(name))
+    fn save_file(
+        &self,
+        title: &str,
+        kind: FileKind,
+        name: &str,
+    ) -> Result<Option<PathBuf>, ShareError> {
+        pick(title, Wanted::NewFile(kind, name))
     }
 
     fn show(&self, folder: &Path) -> Result<(), ShareError> {
@@ -51,11 +56,26 @@ impl FolderPicker for WindowsFolderPicker {
 #[derive(Clone, Copy)]
 enum Wanted<'a> {
     Folder,
-    /// A picture with colours.
-    Filter,
+    File(FileKind),
     /// A place for one, with this name as the suggestion. Windows asks before
     /// it replaces a file.
-    NewFilter(&'a str),
+    NewFile(FileKind, &'a str),
+}
+
+/// What the list in the dialog shows. An old file may have other endings than
+/// a new one.
+fn file_type(kind: FileKind, old: bool) -> COMDLG_FILTERSPEC {
+    let (name, endings) = match kind {
+        FileKind::Filter if old => (w!("PNG"), w!("*.png;*.lut")),
+        FileKind::Filter => (w!("PNG"), w!("*.png")),
+        FileKind::Font => (w!("TTF, OTF"), w!("*.ttf;*.otf")),
+        FileKind::Photo if old => (w!("JPEG"), w!("*.jpg;*.jpeg")),
+        FileKind::Photo => (w!("JPEG"), w!("*.jpg")),
+    };
+    COMDLG_FILTERSPEC {
+        pszName: name,
+        pszSpec: endings,
+    }
 }
 
 /// Must run on a thread of its own, because it starts COM there.
@@ -103,27 +123,25 @@ unsafe fn ask(title: &str, wanted: Wanted<'_>) -> windows::core::Result<PathBuf>
     // The path is copied before it is released, once.
     unsafe {
         let kind = match wanted {
-            Wanted::Folder | Wanted::Filter => &FileOpenDialog,
-            Wanted::NewFilter(_) => &FileSaveDialog,
+            Wanted::Folder | Wanted::File(_) => &FileOpenDialog,
+            Wanted::NewFile(..) => &FileSaveDialog,
         };
         let dialog: IFileDialog = CoCreateInstance(kind, None, CLSCTX_ALL)?;
         let options = dialog.GetOptions()? | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
         match wanted {
             Wanted::Folder => dialog.SetOptions(options | FOS_PICKFOLDERS)?,
-            Wanted::Filter => {
+            Wanted::File(kind) => {
                 dialog.SetOptions(options | FOS_FILEMUSTEXIST)?;
-                dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
-                    pszName: w!("PNG"),
-                    pszSpec: w!("*.png;*.lut"),
-                }])?;
+                dialog.SetFileTypes(&[file_type(kind, true)])?;
             }
-            Wanted::NewFilter(name) => {
+            Wanted::NewFile(kind, name) => {
                 dialog.SetOptions(options)?;
-                dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
-                    pszName: w!("PNG"),
-                    pszSpec: w!("*.png"),
-                }])?;
-                dialog.SetDefaultExtension(w!("png"))?;
+                dialog.SetFileTypes(&[file_type(kind, false)])?;
+                dialog.SetDefaultExtension(match kind {
+                    FileKind::Filter => w!("png"),
+                    FileKind::Font => w!("ttf"),
+                    FileKind::Photo => w!("jpg"),
+                })?;
                 dialog.SetFileName(&HSTRING::from(name))?;
             }
         }

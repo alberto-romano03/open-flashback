@@ -5,19 +5,19 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread;
 
 use flashback_ports::datetime::LocalDateTime;
-use flashback_ports::filters::FilterStore;
+use flashback_ports::edits::Edits;
+use flashback_ports::filters::{FilterDetails, FilterStore};
+use flashback_ports::fonts::FontStore;
 use flashback_ports::image::{ImageCodec, ImageError, Picture};
 use flashback_ports::library::{Roll, RollFolder, RollId, RollStore, StoreError};
 use indexmap::IndexMap;
 
-use crate::film::{
-    Digits, Film, Finish, Look, LookError, Stamp, StampError, needs_photo, needs_small,
-    small_copy_of_jpeg,
-};
+use crate::edit::{Draft, Drawing, develop_part};
+use crate::film::{Film, Letters, Look, LookError, StampError, View};
 use crate::protocol::media::{frame_key, local_name};
 
 /// More than this mostly makes the rest of the computer slower.
@@ -47,11 +47,18 @@ pub enum DevelopError {
 #[derive(Debug)]
 pub struct Staged {
     film: Film,
+    scope: Scope,
+    date_stamp: bool,
     /// Position in [`Roll::frames`] and the name of the new file.
     photos: Vec<(usize, String)>,
 }
 
 impl Staged {
+    /// Whether these are single photos with new edits.
+    pub fn is_edits(&self) -> bool {
+        self.scope != Scope::Roll
+    }
+
     /// The film that was used.
     pub fn film(&self) -> &Film {
         &self.film
@@ -59,10 +66,11 @@ impl Staged {
 }
 
 /// One photo to develop.
-struct Job {
+struct Job<'a> {
     frame: usize,
     source: PathBuf,
     output: String,
+    edits: &'a Edits,
 }
 
 /// Where photos and films come from.
@@ -71,16 +79,43 @@ pub struct Tools<'a> {
     pub store: &'a dyn RollStore,
     pub codec: &'a dyn ImageCodec,
     pub filters: &'a dyn FilterStore,
+    pub fonts: &'a dyn FontStore,
 }
 
 /// How a roll is developed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Style {
     pub film: Film,
-    /// Print year and month on every photo.
+    /// Print year and month on every photo, if neither the film nor the user
+    /// says something else about the date.
     pub date_stamp: bool,
     /// Use the look that comes with the app if this film has no filter.
     pub or_sample: bool,
+    pub scope: Scope,
+}
+
+/// Which photos of a roll to develop.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Scope {
+    /// All, with the edits that were saved before.
+    #[default]
+    Roll,
+    /// Only these, by their position in [`Roll::frames`], with new edits. They
+    /// are saved if all goes well.
+    Photos(Vec<(usize, Edits)>),
+}
+
+impl Scope {
+    /// The edits for a photo; `None` if it is not developed.
+    fn edits<'a>(&'a self, index: usize, saved: &'a Edits) -> Option<&'a Edits> {
+        match self {
+            Self::Roll => Some(saved),
+            Self::Photos(photos) => {
+                let photo = photos.iter().find(|(photo, _)| *photo == index);
+                photo.map(|(_, edits)| edits)
+            }
+        }
+    }
 }
 
 /// Develops all photos of a roll and stages them. `progress` gets the number
@@ -112,18 +147,18 @@ fn stage_all(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<Staged, DevelopError> {
-    let Tools {
-        store,
-        codec,
-        filters,
-    } = tools;
+    let Tools { store, filters, .. } = tools;
     let mut jobs = Vec::new();
     for (frame, photo) in roll.frames.iter().enumerate() {
         // An empty name means the camera had no JPG.
         let Some(name) = local_name(&photo.jpg_name) else {
             continue;
         };
+        let Some(edits) = style.scope.edits(frame, &photo.edits) else {
+            continue;
+        };
         jobs.push(Job {
+            edits,
             frame,
             source: store.file_path(id, RollFolder::Jpg, &name)?,
             output: developed_name(&name),
@@ -136,20 +171,31 @@ fn stage_all(
 
     // Without the filter, the look that comes with the app is better than
     // nothing: the roll can be developed again later.
-    let (film, look) = match Look::load(&style.film, filters) {
-        Err(LookError::Missing(film)) if style.or_sample => {
-            tracing::info!(?film, "no filter yet, using the sample");
-            (Film::Sample, Look::load(&Film::Sample, filters)?)
+    let strict = style.scope != Scope::Roll;
+    let (film, look) = if strict && jobs.iter().all(|job| job.edits.look.is_some()) {
+        // Nobody needs its filter, which may even be gone.
+        (style.film, None)
+    } else {
+        match Look::load(&style.film, filters) {
+            Err(LookError::Missing(film)) if style.or_sample => {
+                tracing::info!(?film, "no filter yet, using the sample");
+                let sample = Look::load(&Film::Sample, filters)?;
+                (Film::Sample, Some(Arc::new(sample)))
+            }
+            look => (style.film, Some(Arc::new(look?))),
         }
-        look => (style.film, look?),
     };
-    let digits = style.date_stamp.then(Digits::new).transpose()?;
-    let print = digits.as_ref().map(|digits| Print {
-        digits,
+    let room = Darkroom {
+        tools,
         film: &film,
+        look,
+        date_stamp: style.date_stamp,
+        strict,
         // For photos that do not tell when they were taken.
         date: &roll.created_at,
-    });
+        looks: Mutex::default(),
+        letters: Mutex::default(),
+    };
     let workers = thread::available_parallelism()
         .map_or(1, |cores| cores.get() / 2)
         .clamp(1, MOST_WORKERS)
@@ -164,7 +210,7 @@ fn stage_all(
             let result = if cancel.load(Ordering::Relaxed) {
                 Err(DevelopError::Cancelled)
             } else {
-                develop_one(store, codec, id, job, &look, print.as_ref())
+                develop_one(&room, id, job)
             };
             match result {
                 Ok(true) => lock(&staged).push((job.frame, job.output.clone())),
@@ -205,90 +251,153 @@ fn stage_all(
         return Err(DevelopError::PhotosMissing);
     }
     photos.sort_unstable();
-    Ok(Staged { film, photos })
+    Ok(Staged {
+        film,
+        scope: style.scope,
+        date_stamp: style.date_stamp,
+        photos,
+    })
 }
 
-/// What the date on the photos needs.
-struct Print<'a> {
-    digits: &'a Digits,
+/// Looks of single photos that stay ready. Each takes 3 MB.
+const MOST_LOOKS: usize = 4;
+
+/// What all workers share.
+struct Darkroom<'a> {
+    tools: Tools<'a>,
     film: &'a Film,
+    /// That of the film; `None` if no photo needs it.
+    look: Option<Arc<Look>>,
+    date_stamp: bool,
+    /// Whether the photos must look exactly as the user wants. Otherwise a
+    /// photo whose own film is gone gets that of the roll.
+    strict: bool,
     date: &'a LocalDateTime,
+    looks: Mutex<Vec<(FilterDetails, Arc<Look>)>>,
+    letters: Mutex<Vec<(String, Arc<Letters>)>>,
+}
+
+impl Darkroom<'_> {
+    fn finish(&self, jpeg: &[u8], name: &str, edits: &Edits) -> Result<Vec<u8>, DevelopError> {
+        let codec = self.tools.codec;
+        let failed = |source| DevelopError::Image {
+            name: name.to_owned(),
+            source,
+        };
+        let size = codec.size(jpeg).map_err(failed)?;
+        let draft = Draft::of_film(Some(self.film), size, self.date_stamp).with(edits);
+        let look = match (&edits.look, &self.look) {
+            (None, Some(look)) => look.clone(),
+            (edited, _) => self.look(edited.as_ref().unwrap_or(&draft.look))?,
+        };
+        let letters = self.letters(&draft)?;
+        let drawing = Drawing {
+            codec,
+            draft: &draft,
+            look: &look,
+            letters: &letters,
+        };
+        drawing.finish(jpeg, self.date).map_err(failed)
+    }
+
+    fn look(&self, details: &FilterDetails) -> Result<Arc<Look>, DevelopError> {
+        let known = |looks: &[(FilterDetails, Arc<Look>)]| {
+            let look = looks.iter().find(|(known, _)| known == details);
+            look.map(|(_, look)| look.clone())
+        };
+        if let Some(look) = known(&lock(&self.looks)) {
+            return Ok(look);
+        }
+        // Two workers may do this at once, which only costs time.
+        let look = match Look::made(details, self.tools.filters) {
+            Ok(look) => Arc::new(look),
+            Err(error) => match &self.look {
+                Some(look) if !self.strict => {
+                    tracing::warn!(%error, "a photo gets the film of its roll");
+                    look.clone()
+                }
+                _ => return Err(error.into()),
+            },
+        };
+        let mut looks = lock(&self.looks);
+        if looks.len() >= MOST_LOOKS {
+            looks.remove(0);
+        }
+        looks.push((details.clone(), look.clone()));
+        Ok(look)
+    }
+
+    fn letters(&self, draft: &Draft) -> Result<Arc<Letters>, DevelopError> {
+        let name = draft.date.font();
+        let mut letters = lock(&self.letters);
+        if let Some((_, letters)) = letters.iter().find(|(known, _)| known == name) {
+            return Ok(letters.clone());
+        }
+        let loaded = Arc::new(Letters::load(name, self.tools.fonts)?);
+        letters.push((name.to_owned(), loaded.clone()));
+        Ok(loaded)
+    }
 }
 
 /// `false` if the photo is not on disk, which is not an error.
-fn develop_one(
-    store: &dyn RollStore,
-    codec: &dyn ImageCodec,
-    id: &RollId,
-    job: &Job,
-    look: &Look,
-    print: Option<&Print<'_>>,
-) -> Result<bool, DevelopError> {
+fn develop_one(room: &Darkroom<'_>, id: &RollId, job: &Job<'_>) -> Result<bool, DevelopError> {
+    let store = room.tools.store;
     let jpeg = match store.read(&job.source) {
         Ok(jpeg) => jpeg,
         Err(error) if error.is_missing() => return Ok(false),
         Err(error) => return Err(error.into()),
     };
-    let failed = |source| DevelopError::Image {
-        name: job.output.clone(),
-        source,
-    };
-    let size = codec.size(&jpeg).map_err(failed)?;
-    let stamp = print.map(|print| {
-        let taken = codec.taken(&jpeg);
-        let date = taken.as_ref().unwrap_or(print.date);
-        Stamp::new(print.digits, print.film, date, size)
-    });
-    let whole = needs_photo(look.effects()).then(|| codec.decode(&jpeg, None));
-    let whole = whole.transpose().map_err(failed)?;
-    let small = needs_small(look.effects()).then(|| small_copy_of_jpeg(codec, &jpeg));
-    let small = small.transpose().map_err(failed)?;
-    let finish = Finish::new(look, size, whole.as_ref(), small.as_ref(), jpeg.len());
-    let mut edit = |first_row: usize, rgb: &mut [u8]| {
-        finish.develop(look, first_row, rgb);
-        if let Some(stamp) = &stamp {
-            stamp.apply(first_row, rgb);
-        }
-    };
-    let developed = codec.edit(&jpeg, &mut edit).map_err(failed)?;
+    let developed = room.finish(&jpeg, &job.output, job.edits)?;
     store.stage_developed(id, &job.output, &developed)?;
     Ok(true)
 }
 
+/// Develops a single photo without saving it. The style has its edits. `date`
+/// is for a photo that does not tell when it was taken.
+pub fn develop_photo(
+    tools: Tools<'_>,
+    style: &Style,
+    photo: &Path,
+    date: &LocalDateTime,
+) -> Result<Vec<u8>, DevelopError> {
+    let nothing = Edits::default();
+    let edits = match &style.scope {
+        Scope::Photos(photos) => photos.first().map(|(_, edits)| edits),
+        Scope::Roll => None,
+    };
+    let edits = edits.unwrap_or(&nothing);
+    let look = match edits.look {
+        Some(_) => None,
+        None => Some(Arc::new(Look::load(&style.film, tools.filters)?)),
+    };
+    let room = Darkroom {
+        tools,
+        film: &style.film,
+        look,
+        date_stamp: style.date_stamp,
+        strict: true,
+        date,
+        looks: Mutex::default(),
+        letters: Mutex::default(),
+    };
+    let name = photo.file_name().unwrap_or_default().to_string_lossy();
+    room.finish(&tools.store.read(photo)?, &name, edits)
+}
+
 /// Develops a photo in memory. `small` is needed for some effects, see
-/// [`needs_small`].
+/// [`crate::film::needs_small`].
 pub fn develop_picture(
     look: &Look,
     photo: &Picture,
     small: Option<&Picture>,
     seed: usize,
 ) -> Picture {
-    /// Less than this is done before a thread has started.
-    const FEWEST_ROWS: usize = 64;
-    let mut developed = photo.clone();
-    let row = photo.width as usize * 3;
-    if row == 0 {
-        return developed;
+    let view = View::whole((photo.width, photo.height));
+    Picture {
+        width: photo.width,
+        height: photo.height,
+        rgb: develop_part(look, view, photo, small, seed),
     }
-    let size = (photo.width, photo.height);
-    let finish = Finish::new(look, size, Some(photo), small, seed);
-    let workers = thread::available_parallelism().map_or(1, |cores| cores.get() / 2);
-    let rows = (photo.height as usize)
-        .div_ceil(workers.max(1))
-        .max(FEWEST_ROWS);
-    thread::scope(|scope| {
-        let mut groups = developed.rgb.chunks_mut(rows * row).enumerate();
-        // This thread takes the first one.
-        let first = groups.next();
-        for (group, rgb) in groups {
-            let finish = &finish;
-            scope.spawn(move || finish.develop(look, group * rows, rgb));
-        }
-        if let Some((_, rgb)) = first {
-            finish.develop(look, 0, rgb);
-        }
-    });
-    developed
 }
 
 /// Puts the new photos in place and notes them in `roll`, which must be saved
@@ -309,6 +418,9 @@ pub fn commit(
         let Some(frame) = roll.frames.get_mut(index) else {
             continue;
         };
+        if let Some(edits) = staged.scope.edits(index, &frame.edits).cloned() {
+            frame.edits = edits;
+        }
         let path = store.file_path(id, RollFolder::Dev, &name)?;
         let new = IndexMap::from([(staged.film.key().to_owned(), path_text(&path))]);
         for old in std::mem::replace(&mut frame.developed, new).into_values() {
@@ -320,7 +432,11 @@ pub fn commit(
             }
         }
     }
+    if staged.scope != Scope::Roll {
+        return Ok(());
+    }
     roll.developed = true;
+    roll.developed_date_stamp = Some(staged.date_stamp);
     roll.ready_at = None;
     roll.developed_film = Some(staged.film.name().to_owned());
     roll.developed_film_label = match &staged.film {

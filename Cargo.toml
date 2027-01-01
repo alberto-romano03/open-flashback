@@ -71,7 +71,8 @@ fast_image_resize = "6.2.0"
 # "simd" uses AVX2 where the processor has it.
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 png = "0.18.1"
-# The version that Slint uses, so that it is compiled only once.
+# The versions that Slint uses, so that they are compiled only once.
+swash = { version = "0.2.11", default-features = false, features = ["std", "scale", "render"] }
 tiny-skia = "0.12.0"
 proptest = "1.12.0"
 tempfile = "3.27.0"

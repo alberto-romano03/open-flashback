@@ -9,14 +9,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 
+use flashback_ports::datetime::LocalDateTime;
 use flashback_ports::filters::FilterStore;
+use flashback_ports::fonts::FontStore;
 use flashback_ports::image::{Area, ImageCodec, ImageError, Picture};
 use flashback_ports::library::{RollStore, StoreError};
 use flashback_ports::thumbnails::ThumbnailCache;
 
 use crate::app::Services;
 use crate::develop::develop_picture;
-use crate::film::{Film, Look, LookError, Trial, needs_small, small_copy};
+use crate::edit::{self, Draft, Drawing};
+use crate::film::{
+    Film, Letters, Look, LookError, Place, StampError, Trial, needs_small, small_copy,
+};
 
 const WORKERS: usize = 3;
 /// More than fits on a screen. Older requests have scrolled out of view.
@@ -46,12 +51,35 @@ pub enum Source {
     Sample(Film),
     /// The scene with a filter that is not saved yet.
     Trial(Trial),
+    /// A photo as it will look after its edits are saved.
+    Edited(Arc<Edited>),
+    /// Some digits in one of the user's fonts, white on black.
+    Font(FontSample),
+}
+
+/// A camera JPEG with a draft.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Edited {
+    pub original: PathBuf,
+    /// Full size of the photo.
+    pub size: (u32, u32),
+    pub taken: LocalDateTime,
+    pub draft: Draft,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct FontSample {
+    /// The name of the file; empty for the digits of the app.
+    pub font: String,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Shape {
     /// The centre of the photo as a square with this side.
     Square(u32),
+    /// The whole photo, as large as it can be in a square with this side.
+    Whole(u32),
     /// The whole photo, as large as it can be within this width and height.
     Fit(u32, u32),
 }
@@ -113,6 +141,8 @@ enum PictureError {
     Image(#[from] ImageError),
     #[error(transparent)]
     Look(#[from] LookError),
+    #[error(transparent)]
+    Digits(#[from] StampError),
     #[error("this picture is not a filter")]
     NoFilter,
 }
@@ -129,6 +159,7 @@ impl Pictures {
             store: services.store.clone(),
             codec: services.codec.clone(),
             filters: services.filters.clone(),
+            fonts: services.fonts.clone(),
             thumbnails: services.thumbnails.clone(),
             emit: Arc::new(emit),
         };
@@ -202,6 +233,7 @@ struct Worker {
     store: Arc<dyn RollStore>,
     codec: Arc<dyn ImageCodec>,
     filters: Arc<dyn FilterStore>,
+    fonts: Arc<dyn FontStore>,
     thumbnails: Arc<dyn ThumbnailCache>,
     emit: Emit,
 }
@@ -209,11 +241,16 @@ struct Worker {
 impl Worker {
     fn prepare_pictures(&self) {
         while let Some(request) = self.shared.wait(|todo| todo.requests.pop_back()) {
-            let result = match request.shape {
-                Shape::Square(side) => self.square(&request.source, side.max(1)),
-                Shape::Fit(width, height) => {
-                    self.fit(&request.source, (width.max(1), height.max(1)))
-                }
+            let space = match request.shape {
+                Shape::Square(side) | Shape::Whole(side) => (side.max(1), side.max(1)),
+                Shape::Fit(width, height) => (width.max(1), height.max(1)),
+            };
+            let result = match (&request.source, request.shape) {
+                (Source::Edited(edited), shape) => self.edited(edited, shape, space),
+                (Source::Font(sample), _) => self.font(sample, space),
+                (source, Shape::Square(side)) => self.square(source, side.max(1)),
+                (Source::Photo { path, .. }, Shape::Whole(side)) => self.whole(path, side.max(1)),
+                (source, _) => self.fit(source, space),
             };
             let picture = result
                 .inspect_err(|error| tracing::warn!(%error, "a picture cannot be shown"))
@@ -225,7 +262,7 @@ impl Worker {
     fn read(&self, source: &Source) -> Result<Cow<'static, [u8]>, PictureError> {
         Ok(match source {
             Source::Photo { path, .. } => self.store.read(path)?.into(),
-            Source::Scene | Source::Sample(_) | Source::Trial(_) => SCENE.into(),
+            _ => SCENE.into(),
         })
     }
 
@@ -238,9 +275,9 @@ impl Worker {
     ) -> Result<Picture, PictureError> {
         let picture = self.codec.decode(jpeg, Some(at_least))?;
         let look = match source {
-            Source::Photo { .. } | Source::Scene => return Ok(picture),
             Source::Sample(film) => Look::load(film, &*self.filters)?,
             Source::Trial(trial) => Look::of_trial(trial).ok_or(PictureError::NoFilter)?,
+            _ => return Ok(picture),
         };
         let small = needs_small(look.effects()).then(|| small_copy(&*self.codec, &picture));
         let small = small.transpose()?;
@@ -250,10 +287,12 @@ impl Worker {
     fn square(&self, source: &Source, side: u32) -> Result<Picture, PictureError> {
         let picture = match source {
             Source::Photo { path, .. } => self.thumbnail(path, side)?,
-            Source::Scene | Source::Sample(_) | Source::Trial(_) => {
-                self.decode(source, SCENE, (side, side))?
-            }
+            _ => self.decode(source, SCENE, (side, side))?,
         };
+        self.centre(&picture, side)
+    }
+
+    fn centre(&self, picture: &Picture, side: u32) -> Result<Picture, PictureError> {
         let edge = f64::from(picture.width.min(picture.height));
         let centre = Area {
             left: (f64::from(picture.width) - edge) / 2.0,
@@ -261,7 +300,77 @@ impl Worker {
             width: edge,
             height: edge,
         };
-        Ok(self.codec.resize(&picture, centre, (side, side))?)
+        Ok(self.codec.resize(picture, centre, (side, side))?)
+    }
+
+    /// A small photo, in full.
+    fn whole(&self, path: &Path, side: u32) -> Result<Picture, PictureError> {
+        let picture = self.thumbnail(path, side)?;
+        let size = fitting((picture.width, picture.height), (side, side));
+        Ok(fit(&*self.codec, picture, size)?)
+    }
+
+    /// A small photo with its edits.
+    fn edited(
+        &self,
+        edited: &Edited,
+        shape: Shape,
+        space: (u32, u32),
+    ) -> Result<Picture, PictureError> {
+        let codec = &*self.codec;
+        let draft = &edited.draft;
+        let look = Look::made(&draft.look, &*self.filters)?;
+        let letters = Letters::load(draft.date.font(), &*self.fonts)?;
+        let drawing = Drawing {
+            codec,
+            draft,
+            look: &look,
+            letters: &letters,
+        };
+        // Good enough for a small part too.
+        let picture = self.thumbnail(&edited.original, THUMBNAIL_SIDE)?;
+        let small = needs_small(look.effects()).then(|| small_copy(codec, &picture));
+        let small = small.transpose()?;
+        let photo = edit::Photo {
+            picture: &picture,
+            size: edited.size,
+            small: small.as_ref(),
+            seed: 0,
+            taken: &edited.taken,
+        };
+        let Shape::Square(side) = shape else {
+            return Ok(drawing.preview(&photo, space)?);
+        };
+        let (width, height) = drawing.layout(edited.size).sheet.size;
+        let (short, long) = (width.min(height).max(1), width.max(height));
+        // So that its short side fills the square.
+        let edge = (side.max(1) * long).div_ceil(short);
+        self.centre(&drawing.preview(&photo, (edge, edge))?, side.max(1))
+    }
+
+    /// Fills the whole space.
+    fn font(
+        &self,
+        sample: &FontSample,
+        (width, height): (u32, u32),
+    ) -> Result<Picture, PictureError> {
+        let letters = Letters::load(&sample.font, &*self.fonts)?;
+        let words: Vec<_> = sample.text.split(' ').map(str::to_owned).collect();
+        let usual = letters.line(&words, 1.0);
+        let scale =
+            (height as f32 * 0.72 / usual.height()).min(width as f32 * 0.96 / usual.width.max(1.0));
+        let line = letters.line(&words, scale);
+        let place = Place {
+            picture: (width as usize, height as usize),
+            x: 0.0,
+            starts: true,
+            y: (height as f32 + line.height()) / 2.0,
+            soft: false,
+            colour: [255.0; 3],
+        };
+        let mut rgb = vec![0; 3 * width as usize * height as usize];
+        line.print(&place).apply(0, &mut rgb);
+        Ok(Picture { width, height, rgb })
     }
 
     /// A version of the photo whose short side is at least `side`, if the

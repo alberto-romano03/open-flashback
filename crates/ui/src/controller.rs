@@ -440,9 +440,9 @@ impl Controller {
                     self.viewer.deliver_zoom(&zoom, &picture);
                 }
                 News::Picture(Ready::Picture(request, picture)) => {
-                    let album = match request.shape {
-                        Shape::Square(_) => &self.album,
-                        Shape::Fit(..) => self.viewer.album(),
+                    let album = match (&request.source, request.shape) {
+                        (Source::Photo { .. }, Shape::Fit(..)) => self.viewer.album(),
+                        _ => &self.album,
                     };
                     album.deliver(request, picture.as_ref());
                 }
@@ -533,6 +533,10 @@ impl Controller {
                 }
                 self.select_film(&key);
             }
+            Event::Editing(_)
+            | Event::EditsSaved { .. }
+            | Event::Fonts(_)
+            | Event::FontAdded(_) => {}
             Event::Notice(notice) => self.notify(|texts| texts::notice(texts, &notice)),
         }
     }

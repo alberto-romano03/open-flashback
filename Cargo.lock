@@ -1368,6 +1368,7 @@ dependencies = [
  "png",
  "proptest",
  "serde_json",
+ "swash",
  "thiserror 2.0.24",
  "tracing",
 ]

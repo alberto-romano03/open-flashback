@@ -17,6 +17,7 @@ use flashback_adapters::camera_http::HttpCamera;
 use flashback_adapters::export_fs::FsExporter;
 use flashback_adapters::filters_fs::FsFilters;
 use flashback_adapters::folder_bin::FolderBin;
+use flashback_adapters::fonts_fs::FsFonts;
 use flashback_adapters::jpeg::JpegCodec;
 use flashback_adapters::library_fs::FsRollStore;
 use flashback_adapters::random_tokens::RandomTokens;
@@ -200,6 +201,7 @@ fn services(app: &AndroidApp, activity: &Arc<Activity>) -> Result<Services, Star
     Ok(Services {
         store: Arc::new(store),
         codec: Arc::new(JpegCodec),
+        fonts: Arc::new(FsFonts::new(filters.with_file_name("fonts"))),
         filters: Arc::new(FsFilters::new(filters)),
         thumbnails: Arc::new(FsThumbnailCache::new(data.join("thumbnails"))),
         trash: bin,

@@ -16,6 +16,7 @@ use std::time::Duration;
 use flashback_adapters::fake::FakeFilters;
 use flashback_adapters::filters_fs::FsFilters;
 use flashback_core::app::{App, Command, Event, FilterDraft, Outcome, RollDetails};
+use flashback_core::edit::Draft;
 use flashback_core::film::{Film, Look, Table};
 use flashback_core::messages::{Notice, Problem, Task};
 use flashback_core::studio::{Studio, Subject, Wish};
@@ -399,7 +400,7 @@ fn an_exported_filter_needs_no_details() {
     let file = exports.join("Mine.png");
     let exported = Notice::FilterExported {
         file: file.clone(),
-        without_effects: true,
+        colours_only: true,
     };
     assert_eq!(run.notice(), exported);
     let table = Table::decode(&fs::read(file).unwrap()).unwrap();
@@ -469,7 +470,10 @@ fn the_preview_looks_like_the_developed_photo() {
         subject: Subject::File(run.setup.jpg(&id, 1)),
         space: (developed.width, developed.height),
         film: Some(Film::Gold),
-        details,
+        draft: Draft::of_filter(&details, (1, 1)),
+        whole: false,
+        close_up: None,
+        otherwise: None,
     };
     studio.show(wish.clone());
     let wait = || previews.recv_timeout(Duration::from_secs(20)).unwrap();
@@ -489,7 +493,7 @@ fn the_preview_looks_like_the_developed_photo() {
     assert!(untouched > 3.0 * difference, "{untouched} {difference}");
 
     // Only the colours are new.
-    wish.details.strength = 0;
+    wish.draft.look.strength = 0;
     studio.show(wish.clone());
     assert!(wait().unwrap().photo.is_none());
     wish.subject = Subject::Scene;

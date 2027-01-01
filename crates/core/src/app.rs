@@ -5,6 +5,7 @@
 //! each other. When there is nothing to do it sleeps.
 
 mod camera;
+mod edits;
 mod export;
 mod films;
 mod folder;
@@ -17,7 +18,9 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 
+use flashback_ports::edits::Edits;
 use flashback_ports::filters::{FilterDetails, FilterStore};
+use flashback_ports::fonts::FontStore;
 use flashback_ports::image::ImageCodec;
 use flashback_ports::library::{Frame, Roll, RollFolder, RollId, RollStore, StoreError};
 use flashback_ports::notifier::Notifier;
@@ -26,7 +29,7 @@ use flashback_ports::sharing::{Exporter, FolderPicker, PhotoGallery, ShareSheet}
 use flashback_ports::thumbnails::ThumbnailCache;
 use flashback_ports::trash::{Trash, TrashError};
 
-use crate::develop::{self, DevelopError, Staged, Style, Tools, developed_name};
+use crate::develop::{self, DevelopError, Scope, Staged, Style, developed_name};
 use crate::film::Film;
 use crate::library::{Day, default_title, rename, sort_newest_first, title};
 use crate::messages::{Notice, Problem, Task};
@@ -37,6 +40,7 @@ use crate::transfer::{Order, Update};
 
 use camera::{CameraMessage, CameraState};
 pub use camera::{CameraServices, Nearby, TransferOutcome};
+pub use edits::{Editable, Workspace};
 use export::{ExportJob, ExportMessage};
 pub use films::{FilterDraft, Originals};
 use waiting::Waiting;
@@ -47,6 +51,7 @@ pub struct Services {
     pub store: Arc<dyn RollStore>,
     pub codec: Arc<dyn ImageCodec>,
     pub filters: Arc<dyn FilterStore>,
+    pub fonts: Arc<dyn FontStore>,
     pub thumbnails: Arc<dyn ThumbnailCache>,
     pub trash: Arc<dyn Trash>,
     pub folders: Arc<dyn FolderPicker>,
@@ -72,7 +77,31 @@ pub enum Command {
     Delete(RollId),
     /// Develops a roll; without a film, with the one that was in the camera.
     Develop(RollId, Option<Film>),
+    /// Also stops [`Command::SaveEdits`].
     CancelDeveloping,
+    /// Gets the photos of a roll ready for the editor. Answered with
+    /// [`Event::Editing`].
+    Edit(RollId),
+    /// Develops some photos again with new edits. They are given by their
+    /// places in [`RollDetails::photos`]. Ends with [`Event::EditsSaved`].
+    SaveEdits {
+        id: RollId,
+        photos: Vec<(usize, Edits)>,
+    },
+    /// Writes one photo with edits that do not have to be saved: to a file that
+    /// the user chooses, or to the pictures of the phone.
+    ExportPhoto {
+        id: RollId,
+        photo: usize,
+        edits: Edits,
+        /// The title of the window that asks for the file.
+        title: String,
+    },
+    /// Answered with [`Event::Fonts`].
+    ListFonts,
+    /// Asks for the file of a new font; the text is the title of the question.
+    /// Answered with [`Event::Fonts`] and [`Event::FontAdded`].
+    ChooseFont(String),
     /// Ends the wait of every roll that still has to wait. They stay in the
     /// Lab until the user develops them.
     ReleaseRolls,
@@ -179,6 +208,16 @@ pub enum Event {
         id: RollId,
         outcome: Outcome,
     },
+    Editing(Workspace),
+    /// The edits were saved and the photos developed, or nothing was changed.
+    EditsSaved {
+        id: RollId,
+        outcome: Outcome,
+    },
+    /// The file names of all fonts that the user added.
+    Fonts(Vec<String>),
+    /// The file name of a new one.
+    FontAdded(String),
     /// Files are being copied.
     Exporting {
         done: usize,
@@ -278,6 +317,10 @@ pub struct Photo {
     pub original: Option<PathBuf>,
     /// The raw negative was downloaded too.
     pub raw: bool,
+    /// The user changed more than the film.
+    pub edited: bool,
+    /// There is a frame around it.
+    pub framed: bool,
 }
 
 /// The key of the film whose photos are shown: the one that the roll was
@@ -299,6 +342,7 @@ enum Message {
     PhotoFolder(folder::Answer),
     FilterFolder(folder::Answer),
     Filter(folder::Answer),
+    Font(folder::Answer),
     FilterFile(folder::Answer, films::Finished),
     Quit,
 }
@@ -373,6 +417,8 @@ struct Engine {
 struct DevelopJob {
     id: RollId,
     film: Film,
+    /// These are single photos with new edits.
+    edits: bool,
     cancel: Arc<AtomicBool>,
     thread: JoinHandle<()>,
 }
@@ -410,6 +456,7 @@ impl Engine {
                 Message::PhotoFolder(chosen) => self.take_photo_folder(chosen),
                 Message::FilterFolder(chosen) => self.take_filter_folder(chosen),
                 Message::Filter(chosen) => self.take_filter(chosen),
+                Message::Font(chosen) => self.take_font(chosen),
                 Message::FilterFile(chosen, filter) => self.write_filter(chosen, &filter),
                 Message::Quit => break,
             }
@@ -443,6 +490,16 @@ impl Engine {
                     job.cancel.store(true, Ordering::Relaxed);
                 }
             }
+            Command::Edit(id) => self.start_editing(&id),
+            Command::SaveEdits { id, photos } => self.save_edits(id, photos),
+            Command::ExportPhoto {
+                id,
+                photo,
+                edits,
+                title,
+            } => self.export_photo(&id, photo, edits, title),
+            Command::ListFonts => self.list_fonts(),
+            Command::ChooseFont(title) => self.choose_font(title),
             Command::ReleaseRolls => self.release_rolls(),
             Command::Export {
                 id,
@@ -574,10 +631,20 @@ impl Engine {
     /// The photos of a roll as the user sees them.
     fn photos(&self, id: &RollId, roll: &Roll) -> Vec<Photo> {
         let film = shown_film(roll);
+        let border = self
+            .film_of(roll)
+            .filter(|_| roll.developed_film.is_some())
+            .and_then(|film| film.details()?.border);
         let photo = |frame: &Frame| Photo {
             path: self.best_file(id, frame, film.as_deref()),
             original: self.original(id, frame),
             raw: frame.dng_downloaded,
+            edited: !frame.edits.is_empty(),
+            framed: frame
+                .edits
+                .border
+                .or(border)
+                .is_some_and(|border| border.is_there()),
         };
         roll.frames.iter().map(photo).collect()
     }
@@ -677,20 +744,23 @@ impl Engine {
             .or_else(|| roll.film_type_name.as_deref().and_then(Film::by_name))
             .unwrap_or(Film::Classic);
         let style = Style {
-            film: film.clone(),
+            film,
             date_stamp: self.settings.date_stamp,
             or_sample,
+            scope: Scope::Roll,
         };
+        self.start_developing(id, roll, style);
+    }
+
+    /// Ends with a [`Message::Staged`].
+    fn start_developing(&mut self, id: RollId, roll: Roll, style: Style) {
+        let (film, edits) = (style.film.clone(), style.scope != Scope::Roll);
         let cancel = Arc::new(AtomicBool::new(false));
         let thread = thread::spawn({
             let (services, messages) = (self.services.clone(), self.messages.clone());
             let (id, cancel) = (id.clone(), cancel.clone());
             move || {
-                let tools = Tools {
-                    store: &*services.store,
-                    codec: &*services.codec,
-                    filters: &*services.filters,
-                };
+                let tools = edits::tools(&services);
                 // The engine outlives this thread, so sending cannot fail.
                 let mut progress = |done, total| {
                     let _ = messages.send(Message::Progress(done, total));
@@ -702,6 +772,7 @@ impl Engine {
         self.job = Some(DevelopJob {
             id,
             film,
+            edits,
             cancel,
             thread,
         });
@@ -726,7 +797,11 @@ impl Engine {
         if outcome != Outcome::Cancelled {
             self.refresh();
         }
-        self.emit(Event::Developed { id, outcome });
+        self.emit(if job.edits {
+            Event::EditsSaved { id, outcome }
+        } else {
+            Event::Developed { id, outcome }
+        });
     }
 
     fn use_developed(&self, id: &RollId, staged: Staged) -> Result<(), DevelopError> {

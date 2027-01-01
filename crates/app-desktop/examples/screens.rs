@@ -19,6 +19,7 @@ use flashback_adapters::fake::{
     MemoryTokens,
 };
 use flashback_adapters::filters_fs::FsFilters;
+use flashback_adapters::fonts_fs::FsFonts;
 use flashback_adapters::jpeg::JpegCodec;
 use flashback_adapters::library_fs::FsRollStore;
 use flashback_adapters::settings_fs::FsSettings;
@@ -615,6 +616,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         store: store.clone(),
         codec: Arc::new(JpegCodec),
         filters,
+        fonts: Arc::new(FsFonts::new(folder.join("fonts"))),
         thumbnails: Arc::new(FsThumbnailCache::new(folder.join("cache"))),
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),

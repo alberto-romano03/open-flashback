@@ -214,6 +214,14 @@ impl RollStore for FsRollStore {
         fs::read(path).map_err(|source| io_error(path, source))
     }
 
+    fn read_start(&self, path: &Path, most: u64) -> Result<Vec<u8>, StoreError> {
+        let mut start = Vec::new();
+        File::open(path)
+            .and_then(|file| file.take(most).read_to_end(&mut start))
+            .map_err(|source| io_error(path, source))?;
+        Ok(start)
+    }
+
     fn ends(&self, path: &Path) -> Result<Option<FileEnds>, StoreError> {
         let read = || -> io::Result<FileEnds> {
             let mut file = File::open(path)?;

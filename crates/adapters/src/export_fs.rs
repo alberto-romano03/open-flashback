@@ -42,6 +42,23 @@ impl Exporter for FsExporter {
         }
         Ok(())
     }
+
+    fn write(&self, file: &Path, content: &[u8]) -> Result<(), ShareError> {
+        if let Some(folder) = file.parent() {
+            fs::create_dir_all(folder).map_err(|error| failed(folder, error))?;
+        }
+        let mut work = Work {
+            cancel: &AtomicBool::new(false),
+            progress: &mut |_| {},
+            done: 0,
+            buffer: Vec::new(),
+        };
+        work.write(file, |_, target| {
+            target
+                .write_all(content)
+                .map_err(|error| failed(file, error))
+        })
+    }
 }
 
 fn failed(path: &Path, error: impl std::fmt::Display) -> ShareError {

@@ -116,7 +116,12 @@ export global Texts {
     public pure function export-filter() -> string { @tr("The filter could not be exported") }
     public pure function filter-exported(file: string) -> string { @tr("Saved as {}.", file) }
     // Lens and film effects depend on where a pixel is.
-    public pure function filter-exported-without-effects(file: string) -> string { @tr("Saved as {}. A PNG filter only holds colours, so the effects are not in it.", file) }
+    public pure function filter-exported-colours-only(file: string) -> string { @tr("Saved as {}. A PNG filter only holds colours, so effects, crop, frame and date are not in it.", file) }
+    public pure function photo-exported(file: string) -> string { @tr("Saved as {}.", file) }
+    public pure function export-photo() -> string { @tr("The photo could not be exported") }
+    public pure function add-font() -> string { @tr("The font could not be added") }
+    public pure function not-a-font() -> string { @tr("a font is a TTF or OTF file with the digits 0 to 9") }
+    public pure function film-gone() -> string { @tr("the filter it starts from is no longer in the folder") }
     public pure function save-filter-as() -> string { @tr("Export filter") }
     // The name of a new filter until the user gives it a better one.
     public pure function new-filter() -> string { @tr("New filter") }

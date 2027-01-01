@@ -6,6 +6,7 @@ pub mod export_fs;
 pub mod fake;
 pub mod filters_fs;
 pub mod folder_bin;
+pub mod fonts_fs;
 pub mod jpeg;
 pub mod library_fs;
 pub mod random_tokens;

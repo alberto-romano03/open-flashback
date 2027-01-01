@@ -290,7 +290,10 @@ impl FilterEditor {
                 subject: subject.clone(),
                 space: (width, height),
                 film: self.from.borrow().clone(),
-                details,
+                draft: flashback_core::edit::Draft::of_filter(&details, (3, 2)),
+                whole: false,
+                close_up: None,
+                otherwise: None,
             });
         }
     }

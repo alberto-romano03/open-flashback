@@ -13,6 +13,7 @@ use flashback_adapters::fake::{
     Behaviour, FakeCamera, FakeFile, FakeFilters, FakeNotifier, FakeTokens, FastClock,
     MemoryNetworks, MemoryTokens,
 };
+use flashback_adapters::fonts_fs::FsFonts;
 use flashback_adapters::jpeg::JpegCodec;
 use flashback_adapters::library_fs::FsRollStore;
 use flashback_adapters::settings_fs::FsSettings;
@@ -23,7 +24,7 @@ use flashback_core::protocol::http::{CameraInfo, RollParams};
 use flashback_core::protocol::media::{MediaKind, RemoteFile};
 use flashback_ports::datetime::LocalDateTime;
 use flashback_ports::library::{Roll, RollFolder, RollId, RollStore as _};
-use flashback_ports::sharing::{FolderPicker, PhotoGallery, ShareError, ShareSheet};
+use flashback_ports::sharing::{FileKind, FolderPicker, PhotoGallery, ShareError, ShareSheet};
 use flashback_ports::trash::{Trash, TrashError};
 
 /// Always chooses the same folder, or none if it does not exist.
@@ -34,12 +35,17 @@ impl FolderPicker for TestFolders {
         Ok(self.0.is_dir().then(|| self.0.clone()))
     }
 
-    fn pick_filter(&self, _title: &str) -> Result<Option<PathBuf>, ShareError> {
+    fn pick_file(&self, _title: &str, _kind: FileKind) -> Result<Option<PathBuf>, ShareError> {
         let note = self.0.with_file_name("picked.txt");
         Ok(fs::read_to_string(note).ok().map(PathBuf::from))
     }
 
-    fn save_filter(&self, _title: &str, name: &str) -> Result<Option<PathBuf>, ShareError> {
+    fn save_file(
+        &self,
+        _title: &str,
+        _kind: FileKind,
+        name: &str,
+    ) -> Result<Option<PathBuf>, ShareError> {
         Ok(self.0.is_dir().then(|| self.0.join(name)))
     }
 
@@ -137,6 +143,7 @@ pub fn setup() -> Setup {
         store: store.clone(),
         codec: Arc::new(JpegCodec),
         filters: Arc::new(FakeFilters),
+        fonts: Arc::new(FsFonts::new(folder.path().join("fonts"))),
         thumbnails: Arc::new(FsThumbnailCache::new(folder.path().join("cache"))),
         trash: Arc::new(TestTrash),
         folders: Arc::new(TestFolders(folder.path().join("exports"))),

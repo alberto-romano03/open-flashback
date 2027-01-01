@@ -9,6 +9,10 @@ const DETAILS: u16 = 0x8769;
 const TAKEN: u16 = 0x9003;
 /// The same format, in the main directory.
 const CHANGED: u16 = 0x0132;
+/// Width and height, in the second directory.
+const SIDES: [u16; 2] = [0xa002, 0xa003];
+/// The type of a number with 32 bits.
+const LONG: u16 = 4;
 
 /// A block of metadata, without the leading `Exif\0\0`.
 pub struct Exif {
@@ -49,16 +53,23 @@ impl Exif {
             .unwrap_or(1)
     }
 
-    /// Marks the photo as upright and removes the link to the small preview,
-    /// which would still show the undeveloped colours.
-    pub fn describe_new_photo(&mut self) {
+    /// Marks the photo as upright, notes its new size and removes the link to
+    /// the small preview, which would still show the undeveloped colours.
+    pub fn describe_new_photo(&mut self, size: (u32, u32)) {
         if let Some(entry) = self.orientation_entry() {
-            let upright = if self.big_endian {
-                1u16.to_be_bytes()
-            } else {
-                1u16.to_le_bytes()
-            };
-            self.data[entry + 8..entry + 10].copy_from_slice(&upright);
+            self.write_u16(entry + 8, 1);
+        }
+        if let Some((directory, count)) = self.details() {
+            for (tag, side) in SIDES.into_iter().zip([size.0, size.1]) {
+                let Some(entry) = self.entry(directory, count, tag) else {
+                    continue;
+                };
+                if self.u16_at(entry + 2) == Some(LONG) {
+                    self.write_u32(entry + 8, side);
+                } else if let Ok(side) = u16::try_from(side) {
+                    self.write_u16(entry + 8, side);
+                }
+            }
         }
         let link = self.entries + self.count * 12;
         self.data[link..link + 4].fill(0);
@@ -71,12 +82,17 @@ impl Exif {
     /// When the photo was taken, or else when the file was written.
     pub fn taken(&self) -> Option<LocalDateTime> {
         let details = || {
-            let link = self.entry(self.entries, self.count, DETAILS)?;
-            let directory = usize::try_from(self.u32_at(link + 8)?).ok()?;
-            let count = usize::from(self.u16_at(directory)?);
-            self.date(self.entry(directory + 2, count, TAKEN)?)
+            let (directory, count) = self.details()?;
+            self.date(self.entry(directory, count, TAKEN)?)
         };
         details().or_else(|| self.date(self.entry(self.entries, self.count, CHANGED)?))
+    }
+
+    /// The first entry of the second directory, and how many it has.
+    fn details(&self) -> Option<(usize, usize)> {
+        let link = self.entry(self.entries, self.count, DETAILS)?;
+        let directory = usize::try_from(self.u32_at(link + 8)?).ok()?;
+        Some((directory + 2, usize::from(self.u16_at(directory)?)))
     }
 
     fn date(&self, entry: usize) -> Option<LocalDateTime> {
@@ -97,6 +113,28 @@ impl Exif {
         (0..count)
             .map(|index| first + index * 12)
             .find(|entry| self.u16_at(*entry) == Some(tag))
+    }
+
+    fn write_u16(&mut self, at: usize, value: u16) {
+        let bytes = if self.big_endian {
+            value.to_be_bytes()
+        } else {
+            value.to_le_bytes()
+        };
+        if let Some(place) = self.data.get_mut(at..at + 2) {
+            place.copy_from_slice(&bytes);
+        }
+    }
+
+    fn write_u32(&mut self, at: usize, value: u32) {
+        let bytes = if self.big_endian {
+            value.to_be_bytes()
+        } else {
+            value.to_le_bytes()
+        };
+        if let Some(place) = self.data.get_mut(at..at + 4) {
+            place.copy_from_slice(&bytes);
+        }
     }
 
     fn u16_at(&self, at: usize) -> Option<u16> {
@@ -157,7 +195,7 @@ mod tests {
         for big_endian in [false, true] {
             let mut exif = Exif::parse(sample(big_endian, 6)).unwrap();
             assert_eq!(exif.orientation(), 6);
-            exif.describe_new_photo();
+            exif.describe_new_photo((3, 2));
             assert_eq!(exif.orientation(), 1);
             assert!(
                 exif.as_bytes().ends_with(&[0; 4]),
@@ -207,6 +245,27 @@ mod tests {
             assert_eq!(taken(dated(bad, bad)), None);
         }
         assert_eq!(taken(Exif::parse(sample(true, 1)).unwrap()), None);
+    }
+
+    #[test]
+    fn notes_the_new_size() {
+        let entry = |tag: u16, kind: u16, value: [u8; 4]| {
+            let head = [tag.to_be_bytes(), kind.to_be_bytes()].concat();
+            [head, 1u32.to_be_bytes().to_vec(), value.to_vec()].concat()
+        };
+        let data = [
+            b"MM\0*\0\0\0\x08\0\x01".to_vec(),
+            entry(DETAILS, LONG, 26u32.to_be_bytes()),
+            vec![0; 4],
+            vec![0, 2],
+            entry(SIDES[0], LONG, 4144u32.to_be_bytes()),
+            entry(SIDES[1], 3, [0x0c, 0x10, 0, 0]),
+            vec![0; 4],
+        ];
+        let mut exif = Exif::parse(data.concat()).unwrap();
+        exif.describe_new_photo((70_000, 1000));
+        assert_eq!(exif.u32_at(28 + 8), Some(70_000));
+        assert_eq!(exif.u16_at(28 + 12 + 8), Some(1000));
     }
 
     #[test]

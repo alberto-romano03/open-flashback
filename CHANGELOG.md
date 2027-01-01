@@ -1,5 +1,16 @@
 # Changes
 
+## 1.4.0 (not released yet)
+
+- A photo editor: **Edit** on an open photo changes its look, crops it freely or to a classic shape, puts a frame around it, and prints
+  the date in the order, font, colour, size and corner you like. The original stays as it is, so everything can be undone later
+- The editor turns a photo by 90 degrees, and levels it by any angle up to 45 degrees without changing the shape of the crop
+- **Copy edits** pastes the look, crop, frame or date of a photo onto others of the roll
+- **Save** puts all edited photos into the roll, where they have a small mark. **Export** saves only the open one
+- **Save as filter** makes a film from the edits of a photo, including its crop, frame and date. It replaces
+  **Create filter from this picture**. The `.json` file of a filter has new fields for this; filters from before work as they did
+- Your own fonts for the date, next to the one that comes with the app
+
 ## 1.3.0 (2026-12-31)
 
 - The Flashback ONE75 as a beta: the app knows its name, both colours and how long its roll is, and transfers and uses the self-timer

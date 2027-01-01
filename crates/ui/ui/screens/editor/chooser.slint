@@ -1,0 +1,92 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../../theme.slint";
+import { Editor } from "../../state.slint";
+import { Pressable } from "../../widgets/button.slint";
+import { Waiting } from "../../widgets/feedback.slint";
+import { KeyScroller } from "../../widgets/list.slint";
+import { PhotoTile } from "../../widgets/photo_tile.slint";
+import { TopBar } from "../../widgets/top_bar.slint";
+
+// Chooses the photo to look at while making a filter.
+export component PhotoChooser inherits Rectangle {
+    background: Theme.background;
+    accessible-role: main;
+    accessible-label: @tr("Choose a photo");
+    init => {
+        Editor.chooser-resized(rows.width);
+        rows.focus();
+    }
+
+    VerticalLayout {
+        TopBar {
+            title: @tr("Choose a photo");
+            back => {
+                Editor.leave();
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+
+            if Editor.photos-loading: Waiting { }
+
+            rows := KeyScroller {
+                x: Theme.page-margin;
+                width: parent.width - 2 * Theme.page-margin + Theme.scroll-bar;
+                page: list.visible-height;
+                content: list.content-height;
+                position <=> list.content-y;
+                changed width => {
+                    Editor.chooser-resized(self.width);
+                }
+
+                list := ListView {
+                    for row in Editor.photo-rows: Rectangle {
+                        height: row.heading != "" ? words.preferred-height : Editor.tile-size + Theme.space-8;
+
+                        words := VerticalLayout {
+                            x: 0;
+                            y: 0;
+                            width: rows.width - Theme.scroll-bar;
+                            padding-top: Theme.space-12;
+                            padding-bottom: Theme.space-8;
+                            spacing: Theme.space-4;
+                            visible: row.heading != "";
+
+                            Text {
+                                text: row.heading;
+                                color: Theme.text;
+                                font-size: Theme.size-body;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+
+                            if row.note != "": Text {
+                                text: row.note;
+                                color: Theme.text-secondary;
+                                font-size: Theme.size-label;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        for tile[index] in row.tiles: Pressable {
+                            x: index * (Editor.tile-size + Theme.space-8);
+                            y: 0;
+                            width: Editor.tile-size;
+                            height: Editor.tile-size;
+                            label: row.roll < 0 ? @tr("Sample photo") : @tr("Photo {}", row.first + index + 1);
+                            clicked => {
+                                Editor.pick-photo(row.roll, row.first + index);
+                            }
+
+                            PhotoTile {
+                                tile: tile;
+                                highlighted: parent.has-focus || parent.hovered;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

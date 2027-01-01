@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use flashback_ports::filters::OwnFilter;
+use flashback_ports::filters::{FilterDetails, FilterStore, OwnFilter};
 use flashback_ports::library::is_plain_file_name;
 
 /// A film look.
@@ -136,6 +136,40 @@ impl Film {
         Self::RetroHaze,
         Self::Sample,
     ];
+
+    /// The films that every app has, then those of the user.
+    pub fn list(filters: &dyn FilterStore) -> Vec<Self> {
+        let words: Vec<_> = Self::ALL
+            .iter()
+            .flat_map(|film| film.filters())
+            .copied()
+            .collect();
+        let own = filters.own(&words).unwrap_or_else(|error| {
+            tracing::warn!(%error, "the filter folder cannot be read");
+            Vec::new()
+        });
+        Self::ALL
+            .into_iter()
+            .chain(own.into_iter().map(Self::own))
+            .collect()
+    }
+
+    /// Finds a film by what is written in a roll or in a recipe.
+    pub fn find(name: &str, filters: &dyn FilterStore) -> Option<Self> {
+        let listed = || {
+            let mut films = Self::list(filters).into_iter();
+            films.find(|film| film.key() == name)
+        };
+        Self::by_name(name).or_else(listed)
+    }
+
+    /// What the user wrote about a film of their own.
+    pub fn details(&self) -> Option<&FilterDetails> {
+        match self {
+            Self::Own(own) => Some(&own.filter().details),
+            _ => None,
+        }
+    }
 
     /// As stored in `roll.json` and sent by the camera.
     pub fn name(&self) -> &str {

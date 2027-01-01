@@ -19,6 +19,7 @@ use flashback_adapters::fake::{
     MemoryTokens,
 };
 use flashback_adapters::filters_fs::FsFilters;
+use flashback_adapters::fonts_fs::FsFonts;
 use flashback_adapters::jpeg::JpegCodec;
 use flashback_adapters::library_fs::FsRollStore;
 use flashback_adapters::settings_fs::FsSettings;
@@ -527,13 +528,142 @@ fn filter_editor(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
         app.global::<Roll>().invoke_show_photo(1);
         wait(screen, 1.0);
         save(&format!("{size}-viewer"))?;
-        app.global::<Viewer>().invoke_create_filter();
-        ready();
-        save(&format!("{size}-from-viewer"))?;
-        editor.invoke_close();
         app.global::<Viewer>().invoke_close();
     }
     Ok(())
+}
+
+/// Edits the photos of a roll in all four parts of the editor.
+fn photo_editor(screen: &Screen, only: Option<&str>, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let (editor, viewer) = (app.global::<Editor>(), app.global::<Viewer>());
+    app.set_current_section(2);
+    screen.settle();
+    let rows = app.global::<Library>().get_gallery();
+    let card = rows.row_data(0).and_then(|row| row.cards.row_data(0));
+    let card = card.ok_or("the library needs a developed roll")?;
+    app.global::<Library>().invoke_open(card.id);
+    screen.until("the roll", |app| app.global::<Roll>().get_open());
+    for (size, width, height) in [
+        ("phone", 360, 640),
+        ("narrow", 440, 720),
+        ("medium", 900, 720),
+        ("wide", 1280, 720),
+    ] {
+        if only.is_some_and(|only| only != size) {
+            continue;
+        }
+        screen.resize(width, height);
+        for (night, light) in [(false, "light"), (true, "dark")] {
+            app.global::<Theme>().set_night(night);
+            let shot = |name: &str| {
+                wait(screen, 0.9);
+                save(&format!("{size}-{light}-{name}"))
+            };
+            app.global::<Roll>().invoke_show_photo(1);
+            shot("viewer")?;
+            viewer.invoke_edit();
+            screen.until("the editor", |_| editor.get_open());
+            screen.until("the preview", |_| editor.get_state() == TileState::Ready);
+            shot("look")?;
+            editor.invoke_pick_tab(1);
+            shot("crop-none")?;
+            editor.invoke_pick_shape(4);
+            shot("crop")?;
+            editor.invoke_tilt_photo(-74);
+            for _ in 0..8 {
+                screen.scroll(width as f32 - 60.0, height as f32 - 130.0, -120.0);
+            }
+            shot("tilted")?;
+            editor.invoke_turn_photo();
+            shot("turned")?;
+            editor.invoke_reset();
+            editor.invoke_pick_shape(4);
+            editor.invoke_pick_tab(2);
+            editor.set_frame_size(6);
+            editor.set_frame_bottom(16);
+            editor.invoke_adjusted();
+            shot("frame")?;
+            editor.invoke_pick_tab(3);
+            editor.set_date_on(true);
+            editor.set_date_on_frame(true);
+            editor.invoke_adjusted();
+            shot("date")?;
+            for _ in 0..20 {
+                screen.scroll(width as f32 - 60.0, height as f32 - 130.0, -120.0);
+            }
+            shot("date-end")?;
+            editor.invoke_copy_edits();
+            editor.invoke_paste_pick(0);
+            editor.invoke_paste_pick(2);
+            shot("paste")?;
+            editor.invoke_paste();
+            shot("pasted")?;
+            editor.invoke_leave();
+            shot("leave")?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            editor.invoke_save_as_filter();
+            screen.until("the dialog", |app| {
+                app.global::<Shell>().get_dialog() == DialogKind::EditFilter
+            });
+            shot("filter")?;
+            app.global::<Shell>().set_dialog(DialogKind::None);
+            if size == "wide" && night {
+                editor.invoke_save();
+                screen.until("the end", |_| !editor.get_open());
+                shot("saved")?;
+                viewer.invoke_close();
+                shot("roll")?;
+            } else {
+                editor.invoke_close();
+                viewer.invoke_close();
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The picture for the README.
+fn editor_cover(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
+    let app = &screen.0;
+    let editor = app.global::<Editor>();
+    screen.resize(1280, 810);
+    app.set_current_section(2);
+    screen.settle();
+    let rows = app.global::<Library>().get_gallery();
+    let card = rows.row_data(0).and_then(|row| row.cards.row_data(0));
+    let card = card.ok_or("the library needs a developed roll")?;
+    app.global::<Library>().invoke_open(card.id);
+    screen.until("the roll", |app| app.global::<Roll>().get_open());
+    app.global::<Roll>().invoke_show_photo(1);
+    screen.until("the photo", |app| app.global::<Viewer>().get_can_edit());
+    app.global::<Viewer>().invoke_edit();
+    screen.until("the editor", |_| editor.get_open());
+    editor.invoke_pick_tab(1);
+    editor.invoke_pick_shape(2);
+    wait(screen, 3.0);
+    save("editor-crop")?;
+    editor.invoke_pick_shape(4);
+    editor.set_date_on(true);
+    editor.set_date_on_frame(true);
+    editor.set_date_size(220);
+    editor.set_frame_size(6);
+    editor.set_frame_bottom(16);
+    editor.set_frame_colour(slint::Color::from_rgb_u8(0xf3, 0xea, 0xd9));
+    editor.invoke_adjusted();
+    editor.invoke_copy_edits();
+    editor.invoke_paste_pick(3);
+    editor.invoke_paste();
+    app.global::<Shell>().set_message("".into());
+    editor.invoke_pick_tab(3);
+    wait(screen, 5.0);
+    save("editor-date")?;
+    editor.invoke_pick_tab(2);
+    wait(screen, 2.0);
+    save("editor")?;
+    editor.invoke_copy_edits();
+    wait(screen, 2.0);
+    save("editor-paste")
 }
 
 /// Before the user adds the filters.
@@ -577,12 +707,13 @@ fn without_filters(screen: &Screen, save: Saver) -> Result<(), Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
-    let usage = "usage: screens <library copy> <folder> [scale] [camera|one75|chip|motion|themes|settings|pages|no-filters|own-filters|editor]";
+    let usage = "usage: screens <library copy> <folder> [scale] [camera|one75|chip|motion|themes|settings|pages|no-filters|own-filters|editor|editor-cover|photo-editor [size]]";
     let library = PathBuf::from(arguments.next().ok_or(usage)?);
     let folder = PathBuf::from(arguments.next().ok_or(usage)?);
     let scale: f32 = arguments.next().map_or(Ok(1.0), |scale| scale.parse())?;
     // Parts can run at the same time, each with its own copy of the library.
     let part = arguments.next();
+    let size = arguments.next();
     let wanted = |name: &str| part.as_deref().is_none_or(|part| part == name);
     fs::create_dir_all(&folder)?;
     let filters: Arc<dyn FilterStore> = if part.as_deref() == Some("no-filters") {
@@ -615,6 +746,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         store: store.clone(),
         codec: Arc::new(JpegCodec),
         filters,
+        fonts: Arc::new(FsFonts::new(folder.join("fonts"))),
         thumbnails: Arc::new(FsThumbnailCache::new(folder.join("cache"))),
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),
@@ -669,6 +801,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if part.as_deref() == Some("editor") {
         return filter_editor(&screen, &save);
+    }
+    if part.as_deref() == Some("editor-cover") {
+        return editor_cover(&screen, &save);
+    }
+    if part.as_deref() == Some("photo-editor") {
+        return photo_editor(&screen, size.as_deref(), &save);
     }
     if !wanted("pages") {
         return Ok(());

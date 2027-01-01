@@ -20,13 +20,40 @@ const GRAINS: f32 = 900.0;
 /// Side of the pattern of grain, which repeats.
 const PATTERN: usize = 512;
 
+/// What is developed: a photo of any size, or a part of it. All numbers are
+/// pixels of that size.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct View {
+    /// Size of the whole photo.
+    pub photo: (f32, f32),
+    /// Left and upper edge of what is developed.
+    pub from: (f32, f32),
+    /// Its width.
+    pub width: usize,
+    /// The part of the photo that stays: left, top, width and height. Its
+    /// corners get darker, and not those of the whole photo.
+    pub kept: [f32; 4],
+}
+
+impl View {
+    /// A photo in this size.
+    pub fn whole((width, height): (u32, u32)) -> Self {
+        let size = (width as f32, height as f32);
+        Self {
+            photo: size,
+            from: (0.0, 0.0),
+            width: width as usize,
+            kept: [0.0, 0.0, size.0, size.1],
+        }
+    }
+}
+
 /// The effects for one photo.
 pub struct Finish<'a> {
     effects: Effects,
-    width: usize,
-    height: usize,
-    /// The whole photo before it is developed, for the fringes.
-    photo: Option<&'a Picture>,
+    view: View,
+    /// The photo before it is developed, for the fringes, and where it starts.
+    photo: Option<(&'a Picture, (f32, f32))>,
     glow: Option<Glow>,
     grain: Option<Grain>,
 }
@@ -66,24 +93,22 @@ pub fn small_copy_of_jpeg(codec: &dyn ImageCodec, jpeg: &[u8]) -> Result<Picture
 }
 
 impl<'a> Finish<'a> {
-    /// `size` is that of the photo to develop, and `small` a copy of it for
-    /// which [`needs_small`] asks. `photo` has the full size. `seed` is any
-    /// number that belongs to the photo, so that its grain is its own.
+    /// `small` is a copy of the whole photo for which [`needs_small`] asks.
+    /// `photo` has the size of the view, and may also be only a part of it that
+    /// starts at a certain place. `seed` is any number that belongs to the
+    /// photo, so that its grain is its own.
     pub fn new(
         look: &Look,
-        (width, height): (u32, u32),
-        photo: Option<&'a Picture>,
+        view: View,
+        photo: Option<(&'a Picture, (f32, f32))>,
         small: Option<&Picture>,
         seed: usize,
     ) -> Self {
         let effects = look.effects();
         Self {
             effects,
-            width: width as usize,
-            height: height as usize,
-            photo: photo.filter(|photo| {
-                effects.aberration && (photo.width, photo.height) == (width, height)
-            }),
+            view,
+            photo: photo.filter(|_| effects.aberration),
             glow: small
                 .filter(|_| needs_small(effects))
                 .map(|small| Glow::new(look, small)),
@@ -101,45 +126,45 @@ impl<'a> Finish<'a> {
     /// The glass bends every colour in another way. That happens before the
     /// light gets to the film.
     fn split(&self, first_row: usize, rgb: &mut [u8]) {
-        let Some(photo) = self.photo else { return };
-        let (middle_x, middle_y) = self.middle();
-        for (row, pixels) in rgb.chunks_exact_mut(self.width * 3).enumerate() {
-            let down = (first_row + row) as f32 - middle_y;
+        let Some((photo, start)) = self.photo else {
+            return;
+        };
+        let (left, top) = self.view.from;
+        let (width, height) = self.view.photo;
+        let (middle_x, middle_y) = middle([0.0, 0.0, width, height]);
+        for (row, pixels) in rgb.chunks_exact_mut(self.view.width * 3).enumerate() {
+            let down = (first_row + row) as f32 + top - middle_y;
             for (x, pixel) in pixels.as_chunks_mut::<3>().0.iter_mut().enumerate() {
-                let right = x as f32 - middle_x;
+                let right = x as f32 + left - middle_x;
                 for (channel, size) in [(0, 1.0 - FRINGE), (2, 1.0 + FRINGE)] {
-                    let place = (middle_x + right * size, middle_y + down * size);
+                    let place = (
+                        middle_x + right * size - start.0,
+                        middle_y + down * size - start.1,
+                    );
                     pixel[channel] = sample(photo, place, channel);
                 }
             }
         }
     }
 
-    fn middle(&self) -> (f32, f32) {
-        (
-            (self.width as f32 - 1.0) / 2.0,
-            (self.height as f32 - 1.0) / 2.0,
-        )
-    }
-
     fn finish(&self, first_row: usize, rgb: &mut [u8]) {
         if self.glow.is_none() && self.grain.is_none() && !self.effects.vignette {
             return;
         }
-        let (middle_x, middle_y) = self.middle();
-        let corner = middle_x * middle_x + middle_y * middle_y;
-        let grains = GRAINS / self.width.min(self.height).max(1) as f32;
-        for (row, pixels) in rgb.chunks_exact_mut(self.width * 3).enumerate() {
-            let y = (first_row + row) as f32;
-            let glow = self
-                .glow
-                .as_ref()
-                .map(|glow| glow.row(y / self.height as f32));
+        let (width, height) = self.view.photo;
+        let (left, top) = self.view.from;
+        let (middle_x, middle_y) = middle(self.view.kept);
+        let (to_x, to_y) = (middle_x - self.view.kept[0], middle_y - self.view.kept[1]);
+        let corner = to_x * to_x + to_y * to_y;
+        let grains = GRAINS / width.min(height).max(1.0);
+        for (row, pixels) in rgb.chunks_exact_mut(self.view.width * 3).enumerate() {
+            let y = (first_row + row) as f32 + top;
+            let glow = self.glow.as_ref().map(|glow| glow.row(y / height));
             for (x, pixel) in pixels.as_chunks_mut::<3>().0.iter_mut().enumerate() {
-                let x = x as f32;
+                let x = x as f32 + left;
                 let mut colour = pixel.map(|value| f32::from(value) / 255.0);
                 if let Some(glow) = &glow {
-                    let light = glow.at(x / self.width as f32);
+                    let light = glow.at(x / width);
                     // Like a second photo on the same film: never above white.
                     for (value, light) in colour.iter_mut().zip(light) {
                         *value += (1.0 - *value) * light;
@@ -147,7 +172,8 @@ impl<'a> Finish<'a> {
                 }
                 if self.effects.vignette {
                     let (right, down) = (x - middle_x, y - middle_y);
-                    let far = (right * right + down * down) / corner.max(1.0);
+                    // What is further away will be cut off.
+                    let far = ((right * right + down * down) / corner.max(1.0)).min(1.0);
                     colour = colour.map(|value| value * (1.0 - 0.5 * far * far));
                 }
                 if let Some(grain) = &self.grain {
@@ -162,6 +188,11 @@ impl<'a> Finish<'a> {
             }
         }
     }
+}
+
+/// The pixel in the middle of a part.
+fn middle([left, top, width, height]: [f32; 4]) -> (f32, f32) {
+    (left + (width - 1.0) / 2.0, top + (height - 1.0) / 2.0)
 }
 
 /// One colour between four pixels.
@@ -222,7 +253,7 @@ impl Glow {
         if effects.halation {
             // The film sends the light back once more, and red gets furthest. It
             // shows around a lamp, and not in the middle of a white cloud.
-            let tint = if look.is_grey() {
+            let tint = if look.is_colourless() {
                 [0.4; 3]
             } else {
                 [0.95, 0.24, 0.05]
@@ -255,7 +286,7 @@ struct GlowRow(Vec<[f32; 3]>);
 
 impl GlowRow {
     fn at(&self, x: f32) -> [f32; 3] {
-        let x = x * (self.0.len() - 1) as f32;
+        let x = x.clamp(0.0, 1.0) * (self.0.len() - 1) as f32;
         let left = self.0[x as usize];
         let right = self.0.get(x as usize + 1).copied().unwrap_or(left);
         mix(left, right, x.fract())
@@ -376,7 +407,13 @@ mod tests {
 
     fn finish<'a>(look: &Look, photo: &'a Picture) -> Finish<'a> {
         let size = (photo.width, photo.height);
-        Finish::new(look, size, Some(photo), Some(photo), 7)
+        Finish::new(
+            look,
+            View::whole(size),
+            Some((photo, (0.0, 0.0))),
+            Some(photo),
+            7,
+        )
     }
 
     fn developed(look: &Look) -> Vec<[u8; 3]> {

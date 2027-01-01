@@ -1,0 +1,91 @@
+import { Theme } from "../../theme.slint";
+import { Editor } from "../../state.slint";
+import { Section } from "../../widgets/page.slint";
+import { Chip, Colours, Shared, Slider } from "parts.slint";
+
+struct FrameStyle {
+    name: string,
+    size: int,
+    bottom: int,
+}
+
+export component FramePart inherits VerticalLayout {
+    property <[FrameStyle]> styles: [
+        { name: @tr("None"), size: 0, bottom: 0 },
+        { name: @tr("Thin"), size: 3, bottom: 0 },
+        { name: @tr("Wide"), size: 10, bottom: 0 },
+        { name: @tr("Instant"), size: 6, bottom: 16 },
+    ];
+
+    spacing: Theme.space-24;
+
+    VerticalLayout {
+        spacing: Theme.space-8;
+
+        Text {
+            text: @tr("STYLE");
+            color: Theme.text-muted;
+            font-size: Theme.size-label;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+        }
+
+        row := Shared {
+            columns: root.styles.length;
+            count: root.styles.length;
+
+            for style[index] in root.styles: Chip {
+                x: row.left(index);
+                width: row.share;
+                text: style.name;
+                marked: false;
+                checked: Editor.frame-size == style.size && Editor.frame-bottom == style.bottom;
+                clicked => {
+                    Editor.frame-size = style.size;
+                    Editor.frame-bottom = style.bottom;
+                    Editor.adjusted();
+                }
+            }
+        }
+    }
+
+    Section {
+        title: @tr("SIZE");
+
+        Slider {
+            label: @tr("All sides");
+            maximum: 30;
+            unit: "%";
+            value: Editor.frame-size;
+            moved(value) => {
+                Editor.frame-size = value;
+                Editor.adjusted();
+            }
+        }
+
+        Slider {
+            label: @tr("More at the bottom");
+            maximum: 40;
+            unit: "%";
+            enabled: Editor.frame-size > 0;
+            value: Editor.frame-bottom;
+            moved(value) => {
+                Editor.frame-bottom = value;
+                Editor.adjusted();
+            }
+        }
+    }
+
+    Section {
+        title: @tr("COLOUR");
+
+        Colours {
+            palette: Theme.frame-colours;
+            colour: Editor.frame-colour;
+            picked(colour) => {
+                Editor.frame-colour = colour;
+                Editor.adjusted();
+            }
+        }
+    }
+}

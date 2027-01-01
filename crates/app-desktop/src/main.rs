@@ -13,6 +13,7 @@ use std::sync::Arc;
 use flashback_adapters::camera_http::HttpCamera;
 use flashback_adapters::export_fs::FsExporter;
 use flashback_adapters::filters_fs::FsFilters;
+use flashback_adapters::fonts_fs::FsFonts;
 use flashback_adapters::jpeg::JpegCodec;
 use flashback_adapters::library_fs::FsRollStore;
 use flashback_adapters::random_tokens::RandomTokens;
@@ -93,6 +94,11 @@ fn services(data: PathBuf) -> Result<Services, StartError> {
         store: Arc::new(library),
         codec: Arc::new(JpegCodec),
         filters: filters()?,
+        fonts: Arc::new(FsFonts::new(
+            known_folders::documents()?
+                .join("OpenFlashback")
+                .join("fonts"),
+        )),
         thumbnails: Arc::new(FsThumbnailCache::new(data.join("cache"))),
         trash: Arc::new(RecycleBin),
         folders: Arc::new(WindowsFolderPicker),

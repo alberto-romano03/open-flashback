@@ -1412,7 +1412,7 @@ fn make_a_filter_from_the_lab() {
     screen.until("the brighter preview", |_| {
         picture(&editor.get_picture()) != before
     });
-    assert!(editor.get_adjustable());
+    assert!(editor.get_can_reset());
     screen.press(Key::Escape);
     assert_eq!(dialog(&screen), DialogKind::DiscardFilter);
     screen.press(Key::Escape);
@@ -1444,10 +1444,11 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
     open_roll(&screen);
     screen.0.global::<Roll>().invoke_show_photo(0);
     screen.until("the photo", |_| viewer.get_state() == TileState::Ready);
-    assert!(viewer.get_can_create_filter());
-    // The button below the photo.
+    assert!(viewer.get_can_edit());
+    // The button at the bottom of the photo.
     screen.click(220.0, 678.0);
-    assert!(editor.get_open() && !editor.get_choosing());
+    screen.until("the editor", |_| editor.get_open());
+    assert!(!editor.get_choosing() && editor.get_in_roll());
     let start = preview(&screen);
     let size = editor.get_picture().size();
     assert_eq!(size, editor.get_original().size());
@@ -1457,15 +1458,17 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
     assert!(!editor.get_open() && viewer.get_open());
     screen.press(Key::RightArrow);
     assert_eq!(viewer.get_details(), "2 / 2");
-    viewer.invoke_create_filter();
+    viewer.invoke_edit();
+    screen.until("the editor", |_| editor.get_open());
+    assert_eq!(editor.get_photo(), 1, "the one that was open");
     preview(&screen);
 
-    // With the keyboard: from the back button to Export, Save, the two buttons
-    // on the photo, the three films, and the first slider.
-    for _ in 0..9 {
+    // With the keyboard to the first slider.
+    editor.invoke_pick_tab(0);
+    while editor.get_light().row_data(0).unwrap() == 0 {
         screen.press(Key::Tab);
+        screen.press(Key::LeftArrow);
     }
-    screen.press(Key::LeftArrow);
     assert_eq!(editor.get_light().row_data(0).unwrap(), -5);
     screen.press(Key::Home);
     assert_eq!(editor.get_light().row_data(0).unwrap(), -100);
@@ -1477,12 +1480,15 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
     screen.until("the new preview", |_| {
         picture(&editor.get_picture()) != start
     });
-    editor.invoke_save();
+    editor.invoke_save_as_filter();
     screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
     screen.press(Key::Return);
-    screen.until("the end", |_| !editor.get_open());
-    screen.press(Key::Escape);
-    assert!(!viewer.get_open());
+    screen.until("the message", |_| {
+        message(&screen) == "My filter is among your films now."
+    });
+    assert!(editor.get_open(), "the photos are still to be saved");
+    editor.invoke_close();
+    viewer.invoke_close();
 
     // It develops the roll, and its pencil leads back to the sliders.
     screen.0.global::<Roll>().invoke_choose_film();
@@ -1501,6 +1507,7 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
     screen.until("the sample", |_| sample().state == TileState::Ready);
     let old = picture(&sample().picture);
     editor.get_light().set_row_data(0, 80);
+    editor.invoke_adjusted();
     editor.invoke_save();
     screen.until("the dialog", |_| dialog(&screen) == DialogKind::EditFilter);
     let form = screen.0.global::<FilterForm>();
@@ -1519,6 +1526,156 @@ fn make_a_filter_from_an_open_photo_and_change_it() {
         setup.roll(&id).developed_film.as_deref(),
         Some("own:My filter")
     );
+}
+
+/// Opens the first photo of the only roll in the editor.
+fn edit_first_photo(screen: &Screen) {
+    let editor = screen.0.global::<Editor>();
+    let viewer = screen.0.global::<Viewer>();
+    open_roll(screen);
+    screen.0.global::<Roll>().invoke_show_photo(0);
+    screen.until("the photo", |_| viewer.get_can_edit());
+    viewer.invoke_edit();
+    screen.until("the editor", |_| editor.get_open());
+    preview(screen);
+}
+
+#[test]
+fn crop_a_photo_and_paste_it_onto_another() {
+    let setup = setup();
+    let id = developed(&setup, 1, 3);
+    let screen = open(&setup);
+    let editor = screen.0.global::<Editor>();
+    edit_first_photo(&screen);
+    let crop = || {
+        let (left, top) = (editor.get_crop_left(), editor.get_crop_top());
+        [left, top, editor.get_crop_width(), editor.get_crop_height()]
+    };
+    let has = |shape: [f32; 4]| {
+        let mut sides = crop().into_iter().zip(shape);
+        sides.all(|(is, wanted)| (is - wanted).abs() < 0.02)
+    };
+
+    // The second tab, at the bottom of a small window.
+    screen.click(165.0, 675.0);
+    assert_eq!(editor.get_tab(), 1);
+    screen.until("the whole photo", |_| editor.get_whole());
+    assert!(has([0.0, 0.0, 1.0, 1.0]) && !editor.get_can_reset());
+    editor.invoke_pick_shape(1);
+    assert!(editor.get_crop_is_free());
+    // From the left edge to the right.
+    editor.invoke_hold_crop();
+    editor.invoke_pull_crop(-1, 0, 0.1, 0.0);
+    editor.invoke_pull_crop(-1, 0, 0.5, 0.0);
+    assert!(has([0.5, 0.0, 0.5, 1.0]), "{:?}", crop());
+    // It cannot leave the photo.
+    editor.invoke_hold_crop();
+    editor.invoke_pull_crop(0, 0, 0.4, 0.4);
+    assert!(has([0.5, 0.0, 0.5, 1.0]), "{:?}", crop());
+    editor.invoke_nudge_crop(-0.1, 0.0);
+    assert!(has([0.4, 0.0, 0.5, 1.0]), "{:?}", crop());
+    assert!(editor.get_can_reset());
+    editor.invoke_reset();
+    assert!(has([0.0, 0.0, 1.0, 1.0]));
+    assert_eq!(editor.get_unsaved_count(), 0, "as it was");
+
+    // Upright, and a little to the left.
+    assert!(editor.get_photo_width() > editor.get_photo_height());
+    editor.invoke_turn_photo();
+    assert!(!editor.get_whole(), "the picture is still the old one");
+    screen.until("the turned photo", |_| editor.get_whole());
+    assert!(editor.get_photo_width() < editor.get_photo_height());
+    let picture = editor.get_picture().size();
+    assert!(picture.width < picture.height);
+    editor.invoke_pick_shape(2);
+    let square = crop();
+    for tenths in [-10, -200, -450, -33] {
+        editor.invoke_tilt_photo(tenths);
+        assert_eq!(editor.get_tilt(), tenths);
+        let [_, _, width, height] = crop();
+        let (wide, high) = (editor.get_photo_width(), editor.get_photo_height());
+        assert!((width * wide / (height * high) - 1.0).abs() < 0.01);
+        assert!(width < square[2]);
+    }
+    editor.invoke_tilt_photo(0);
+    assert!(has(square), "{:?}", crop());
+    editor.invoke_reset();
+    assert!(editor.get_photo_width() > editor.get_photo_height());
+    assert_eq!(editor.get_unsaved_count(), 0);
+
+    // A frame, and the same for the last photo.
+    editor.invoke_pick_tab(2);
+    editor.set_frame_size(10);
+    editor.invoke_adjusted();
+    assert_eq!(editor.get_unsaved_count(), 1);
+    editor.invoke_copy_edits();
+    assert!(editor.get_pasting());
+    let parts: Vec<_> = editor.get_paste_parts().iter().collect();
+    assert_eq!(parts, [false, false, true, false], "only what was changed");
+    let numbers: Vec<_> = editor.get_paste_numbers().iter().collect();
+    assert_eq!(numbers, [2, 3]);
+    editor.invoke_paste_pick(1);
+    assert_eq!(editor.get_paste_count(), 1);
+    screen.settle();
+    editor.invoke_paste();
+    assert!(!editor.get_pasting());
+    assert_eq!(editor.get_unsaved_count(), 2);
+    let unsaved: Vec<_> = editor.get_unsaved().iter().collect();
+    assert_eq!(unsaved, [true, false, true]);
+
+    // Going back asks first.
+    screen.press(Key::Escape);
+    assert_eq!(dialog(&screen), DialogKind::SaveEdits);
+    screen.press(Key::Escape);
+    assert!(editor.get_open(), "nothing is lost");
+    screen.press(Key::Escape);
+    screen.press(Key::Return);
+    screen.until("the end", |_| !editor.get_open());
+    assert_eq!(message(&screen), "2 photos saved in the roll.");
+    let roll = screen.0.global::<Roll>();
+    let edited = |index: usize| {
+        let row = roll.get_rows().row_data(0).unwrap();
+        row.tiles.row_data(index).unwrap().edited
+    };
+    screen.until("the marks", |_| edited(0) && edited(2));
+    assert!(!edited(1));
+    let viewer = screen.0.global::<Viewer>();
+    assert!(viewer.get_open());
+    assert_eq!(viewer.get_details(), "1 / 3 · edited");
+    let frames = setup.roll(&id).frames;
+    assert!(frames[0].edits.border.is_some() && frames[0].edits.crop.is_none());
+    assert_eq!(frames[2].edits, frames[0].edits);
+}
+
+#[test]
+fn the_date_is_shown_in_all_orders() {
+    let setup = setup();
+    developed(&setup, 1, 1);
+    let screen = open(&setup);
+    let editor = screen.0.global::<Editor>();
+    edit_first_photo(&screen);
+    editor.invoke_pick_tab(3);
+    screen.until("the fonts", |_| editor.get_font_names().row_count() == 1);
+    assert!(!editor.get_date_on());
+    editor.set_date_on(true);
+    editor.invoke_adjusted();
+    screen.until("the close-up", |_| editor.get_close_up().size().width > 0);
+    let samples = editor.get_date_samples();
+    assert_eq!(samples.row_count(), 4);
+    screen.until("the digits", |_| {
+        samples.iter().all(|tile| tile.state == TileState::Ready)
+    });
+    let texts: Vec<_> = editor.get_date_texts().iter().collect();
+    assert!(texts[1].len() > texts[0].len(), "{texts:?}");
+    editor.invoke_pick_date_order(1);
+    assert_eq!(editor.get_date_order(), 1);
+    assert!(editor.get_date_on(), "the rest stays");
+    // Colours as people write them.
+    assert_eq!(
+        editor.invoke_colour_text(editor.invoke_read_colour("3b7B80".into())),
+        "#3B7B80"
+    );
+    assert_eq!(editor.invoke_read_colour("blue".into()).alpha(), 0);
 }
 
 #[test]

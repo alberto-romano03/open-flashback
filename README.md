@@ -40,9 +40,10 @@ arrived. With "Only JPEG", the DNGs on the camera are deleted too, without being
 - Can delete the photos from the camera afterwards. If one photo did not arrive, none are deleted.
 - Develops rolls with one built-in look, and with six more films if you [add their filters](#film-filters).
 - Takes your own filters too: put a PNG into the filter folder, or use **Add new filter** in the app.
+- Edits single photos or several at once: look, crop, frame, and a date in the font and colour you like. See [EDITOR.md](docs/EDITOR.md).
 - Makes new filters from your photos, with sliders for light and colour and effects such as grain, and exports them as PNG.
 - Changes the film of a roll at any time. The original files are never altered.
-- Can print the month and year on photos, and can make new rolls wait 24 hours before they can be developed.
+- Can print the date on photos, and can make new rolls wait 24 hours before they can be developed.
 - Shows photos full screen with zoom, and exports a roll to a folder, with the originals in a zip file if you want them.
 - Saves a roll to the gallery of the phone (Android).
 - Sends all photos of a roll, or the ones you pick, to other apps through the share window of Windows or Android, as single photos or
@@ -51,7 +52,7 @@ arrived. With "Only JPEG", the DNGs on the camera are deleted too, without being
 
 ![Choosing a film](docs/images/films.png)
 
-![Making a filter from a photo](docs/images/editor.png)
+![Editing a photo](docs/images/editor.png)
 
 ![Setting up a transfer, during the transfer, and after it](docs/images/transfer.png)
 
@@ -130,8 +131,9 @@ film and in the settings, copies a PNG into the folder and asks for a name, a de
 photos should be black and white. The app keeps these details in a small `.json` file next to the picture, which you can also write
 yourself. [FILTERS.md](docs/FILTERS.md) describes both files.
 
-To make a filter yourself, choose **Create filter** in the Lab or **Create filter from this picture** below an open photo. Start
-from a film, move the sliders until you like the photo, then save the filter under a name of your own or export it as a PNG file.
+To make a filter yourself, choose **Create filter** in the Lab, or **Edit** on an open photo and then **Save as filter**.
+Start from a film, move the sliders until you like the photo, then save the filter under a name of your own or export it as a PNG file.
+A filter can also crop the photos, give them a frame and print the date on them.
 
 ## Files and privacy
 
@@ -141,6 +143,7 @@ from a film, move the sliders until you like the photo, then save the filter und
 | Settings, camera key, saved networks, thumbnails | `%LOCALAPPDATA%\OpenFlashback` | Inside the app, where other apps cannot read them |
 | Logs | `%LOCALAPPDATA%\OpenFlashback` | The log of the system |
 | Filters | `Documents\OpenFlashback\filters`, or the folder chosen in Settings | `Documents/OpenFlashback/Filters`, or the folder chosen in Settings |
+| Fonts for the date | `Documents\OpenFlashback\fonts` | `Documents/OpenFlashback/Fonts` |
 
 Every roll has a folder of its own, named after the day of the transfer and the serial number of the camera, for example
 `roll-2026-08-12-123456789`. These three are inside:

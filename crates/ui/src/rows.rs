@@ -6,11 +6,14 @@ use std::rc::Rc;
 
 use flashback_core::app::{Photo, RollSummary};
 use flashback_core::pictures::{Request, Shape, Source};
-use slint::{Image, Model, ModelNotify, ModelRc, ModelTracker, VecModel};
+use slint::{Model, ModelNotify, ModelRc, ModelTracker, VecModel};
 
-use crate::album::Album;
+use crate::album::{Album, Marks};
 use crate::texts;
-use crate::{CardRow, RollCard, Tile, TileRow, TileState};
+use crate::{CardRow, RollCard, Tile, TileRow};
+
+/// How much of a tile a photo with a frame gets, as in `photo_tile.slint`.
+pub(crate) const FRAMED: f32 = 0.86;
 
 /// How a list of things is split into rows.
 pub(crate) struct Grid {
@@ -88,7 +91,7 @@ impl CardRows {
                     version,
                 };
                 let shape = Shape::Square(self.grid.picture_side.get());
-                (Some(Request { source, shape }), false)
+                (Some(Request { source, shape }), Marks::default())
             }),
         );
         RollCard {
@@ -182,15 +185,25 @@ impl Model for PhotoRows {
         }
         let (first, photos) = self.grid.row(&self.photos.borrow(), row);
         let version = self.version.get();
-        let shape = Shape::Square(self.grid.picture_side.get());
+        let side = self.grid.picture_side.get();
         let tiles = tiles(
             &self.album,
             photos.iter().map(|photo| {
+                let marks = Marks {
+                    raw: photo.raw,
+                    edited: photo.edited,
+                    framed: photo.framed,
+                };
+                let shape = if photo.framed {
+                    Shape::Whole((side as f32 * FRAMED) as u32)
+                } else {
+                    Shape::Square(side)
+                };
                 let source = photo
                     .path
                     .clone()
                     .map(|path| Source::Photo { path, version });
-                (source.map(|source| Request { source, shape }), photo.raw)
+                (source.map(|source| Request { source, shape }), marks)
             }),
         );
         Some(TileRow {
@@ -212,17 +225,12 @@ impl Model for PhotoRows {
 /// Tiles for some pictures, filled in as the pictures arrive.
 pub(crate) fn tiles(
     album: &Album,
-    wanted: impl Iterator<Item = (Option<Request>, bool)>,
+    wanted: impl Iterator<Item = (Option<Request>, Marks)>,
 ) -> ModelRc<Tile> {
     let wanted: Vec<_> = wanted.collect();
-    let empty = Tile {
-        state: TileState::Loading,
-        picture: Image::default(),
-        raw: false,
-    };
-    let model = Rc::new(VecModel::from(vec![empty; wanted.len()]));
-    for (index, (request, raw)) in wanted.into_iter().enumerate() {
-        let tile = album.tile(&model, index, request, raw);
+    let model = Rc::new(VecModel::from(vec![Tile::default(); wanted.len()]));
+    for (index, (request, marks)) in wanted.into_iter().enumerate() {
+        let tile = album.tile(&model, index, request, marks);
         model.set_row_data(index, tile);
     }
     model.into()

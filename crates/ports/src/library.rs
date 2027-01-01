@@ -12,6 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
 use crate::datetime::LocalDateTime;
+use crate::edits::Edits;
 
 /// A downloaded roll of film.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -38,6 +39,14 @@ pub struct Roll {
     /// may be gone later.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub developed_film_label: Option<String>,
+    /// Whether the setting for the date was on at that time. The Flutter app
+    /// does not know this and ignores it.
+    #[serde(
+        default,
+        deserialize_with = "yes_or_no",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub developed_date_stamp: Option<bool>,
     /// Since when a roll of the film mode can be developed, in seconds since
     /// 1970. The Flutter app does not know this and ignores it.
     #[serde(
@@ -69,6 +78,14 @@ pub struct Frame {
     /// Film key to the full path of the developed photo.
     #[serde(default, deserialize_with = "null_as_default")]
     pub developed: IndexMap<String, String>,
+    /// What the user changed about this photo. The Flutter app does not know
+    /// this and ignores it.
+    #[serde(
+        default,
+        deserialize_with = "null_as_default",
+        skip_serializing_if = "Edits::is_empty"
+    )]
+    pub edits: Edits,
     #[serde(flatten)]
     pub extra: Map<String, Value>,
 }
@@ -85,6 +102,10 @@ where
 /// Something else than a time must not make the roll unreadable.
 fn number_or_none<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
     Ok(Value::deserialize(deserializer)?.as_u64())
+}
+
+fn yes_or_no<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<bool>, D::Error> {
+    Ok(Value::deserialize(deserializer)?.as_bool())
 }
 
 /// Folder name of a roll, which identifies it. Always a single, safe path
@@ -211,6 +232,9 @@ pub trait RollStore: Send + Sync {
 
     /// Reads a photo.
     fn read(&self, path: &Path) -> Result<Vec<u8>, StoreError>;
+
+    /// Reads only the start of a file, at most this many bytes.
+    fn read_start(&self, path: &Path, most: u64) -> Result<Vec<u8>, StoreError>;
 
     /// Length, first and last bytes of a file; `None` if there is no file.
     fn ends(&self, path: &Path) -> Result<Option<FileEnds>, StoreError>;

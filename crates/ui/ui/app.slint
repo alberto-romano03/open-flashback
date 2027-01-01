@@ -8,10 +8,10 @@ import { Splash } from "widgets/splash.slint";
 import { MessageBar } from "widgets/feedback.slint";
 import { CameraPage } from "screens/camera.slint";
 import {
-    AboutDialog, CameraInfoDialog, DeleteDialog, DevelopingDialog, DiscardFilterDialog, ExportDialog, ExportingDialog, FilterDialog, NewKeyDialog, NotOwnerDialog, RemoveFilterDialog, RenameDialog,
+    AboutDialog, CameraInfoDialog, DeleteDialog, DevelopingDialog, DiscardFilterDialog, ExportDialog, ExportingDialog, FilterDialog, NewKeyDialog, NotOwnerDialog, RemoveFilterDialog, RenameDialog, SaveEditsDialog, SavingDialog,
     ShareKeyDialog
 } from "screens/dialogs.slint";
-import { FilterEditor } from "screens/editor.slint";
+import { PhotoEditor } from "screens/editor/page.slint";
 import { GalleryPage, LabPage } from "screens/library.slint";
 import { FilmPicker } from "screens/picker.slint";
 import { RollPage } from "screens/roll.slint";
@@ -390,7 +390,7 @@ export component AppWindow inherits Window {
                 visible: !Editor.open;
             }
 
-            if Editor.open: FilterEditor { }
+            if Editor.open: PhotoEditor { }
 
             if Shell.dialog == DialogKind.delete-roll || Shell.dialog == DialogKind.discard-roll: DeleteDialog { }
 
@@ -414,13 +414,17 @@ export component AppWindow inherits Window {
 
             if Shell.dialog == DialogKind.discard-filter: DiscardFilterDialog { }
 
-            if Developing.running || Developing.ending: DevelopingDialog { }
+            if Shell.dialog == DialogKind.save-edits: SaveEditsDialog { }
+
+            if (Developing.running || Developing.ending) && !Developing.saving: DevelopingDialog { }
+
+            if Developing.saving: SavingDialog { }
 
             if Exporting.running: ExportingDialog { }
 
             MessageBar {
                 parent-width: body.width;
-                y: parent.height - self.height - (!Editor.open && (Viewer.open ? Viewer.can-create-filter : Roll.open && !Picker.open) ? Theme.floating-clearance : root.wide || root.layers > 0 ? Theme.space-24 : Theme.nav-clearance);
+                y: parent.height - self.height - (!Editor.open && (Viewer.open ? Viewer.can-edit : Roll.open && !Picker.open) ? Theme.floating-clearance : root.wide || root.layers > 0 ? Theme.space-24 : Theme.nav-clearance);
             }
         }
 

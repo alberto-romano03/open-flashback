@@ -46,17 +46,15 @@ pub(crate) fn notice(t: &Texts, notice: &Notice) -> SharedString {
         Notice::FilterFolder(folder) => t.invoke_filter_folder_changed(place(folder)),
         Notice::FilterAdded(name) => t.invoke_filter_added(name.into()),
         Notice::FilterGone => t.invoke_filter_gone(),
-        Notice::FilterExported {
-            file,
-            without_effects,
-        } => {
+        Notice::FilterExported { file, colours_only } => {
             let file = place(file);
-            if *without_effects {
-                t.invoke_filter_exported_without_effects(file)
+            if *colours_only {
+                t.invoke_filter_exported_colours_only(file)
             } else {
                 t.invoke_filter_exported(file)
             }
         }
+        Notice::PhotoExported(file) => t.invoke_photo_exported(place(file)),
         Notice::Failed(failed, reason) => t.invoke_because(task(t, *failed), problem(t, reason)),
     }
 }
@@ -86,6 +84,8 @@ fn task(t: &Texts, task: Task) -> SharedString {
         Task::SaveFilter => t.invoke_save_filter(),
         Task::RemoveFilter => t.invoke_remove_filter(),
         Task::ExportFilter => t.invoke_export_filter(),
+        Task::AddFont => t.invoke_add_font(),
+        Task::ExportPhoto => t.invoke_export_photo(),
         Task::Export => t.invoke_export(),
         Task::SaveToGallery => t.invoke_save_to_gallery(),
         Task::Share => t.invoke_share(),
@@ -145,6 +145,8 @@ pub(crate) fn problem(t: &Texts, problem: &Problem) -> SharedString {
             t.invoke_filter_missing(film.label().into(), filter_file(film))
         }
         Problem::FilterUnusable(film) => t.invoke_filter_unusable(film.label().into()),
+        Problem::FilmGone => t.invoke_film_gone(),
+        Problem::NotAFont => t.invoke_not_a_font(),
         Problem::NotAFilter => t.invoke_not_a_filter(),
         Problem::NotificationsOff => t.invoke_notifications_off(),
         Problem::Stopped

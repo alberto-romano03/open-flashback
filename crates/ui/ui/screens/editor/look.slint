@@ -1,0 +1,184 @@
+import { Theme } from "../../theme.slint";
+import { Editor } from "../../state.slint";
+import { Switch } from "../../widgets/field.slint";
+import { Section } from "../../widgets/page.slint";
+import { PhotoTile } from "../../widgets/photo_tile.slint";
+import { Chip, Choice, Reach, Shared, Slider } from "parts.slint";
+
+// From -100 to 100, and 0 changes nothing.
+component Adjustment inherits Slider {
+    minimum: -100;
+    maximum: 100;
+}
+
+// Effects side by side, all of the same width.
+component Effects inherits Shared {
+    in property <[string]> names;
+    in property <[bool]> states;
+
+    columns: max(1, root.names.length);
+    count: root.names.length;
+
+    for on[index] in root.states: Chip {
+        x: root.left(index);
+        y: 0;
+        width: root.share;
+        text: root.names[index];
+        accessible-role: AccessibleRole.switch;
+        checked: on;
+        clicked => {
+            on = !on;
+            Editor.adjusted();
+        }
+    }
+}
+
+// A film to start from.
+component StartTile inherits Choice {
+    in property <string> text;
+    in property <int> index;
+
+    checked: Editor.start == root.index;
+    label: root.text;
+    clicked => {
+        Editor.pick-start(root.index);
+    }
+
+    PhotoTile {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: parent.width;
+        tile: Editor.start-samples[root.index];
+        highlighted: root.checked;
+
+        if root.has-focus: Rectangle {
+            border-radius: Theme.radius-tile;
+            border-width: 5px;
+            border-color: Theme.text;
+        }
+    }
+
+    Text {
+        x: 0;
+        y: parent.height - self.height;
+        width: parent.width;
+        text: root.text;
+        color: root.checked ? Theme.text : Theme.text-secondary;
+        font-size: Theme.size-label;
+        font-weight: root.checked ? 600 : 400;
+        horizontal-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+// Colours, light and effects.
+export component LookPart inherits VerticalLayout {
+    spacing: Theme.space-24;
+
+    Section {
+        title: @tr("START FROM");
+
+        films := Shared {
+            columns: max(1, floor((self.width + self.gap) / (60px + self.gap)));
+            count: Editor.start-names.length;
+            line: self.share + 24px;
+            accessible-role: groupbox;
+            accessible-label: @tr("The film to start from");
+
+            for name[index] in Editor.start-names: StartTile {
+                x: films.left(index);
+                y: films.top(index);
+                width: films.share;
+                height: films.share + 20px;
+                text: name;
+                index: index;
+            }
+        }
+    }
+
+    Section {
+        title: @tr("LIGHT");
+
+        for amount[index] in Editor.light: Adjustment {
+            label: [
+                @tr("Exposure"),
+                @tr("Contrast"),
+                @tr("Highlights"),
+                @tr("Shadows"),
+                @tr("Black point")
+            ][index];
+            value: amount;
+            moved(value) => {
+                amount = value;
+                Editor.adjusted();
+            }
+        }
+    }
+
+    Section {
+        title: @tr("COLOUR");
+
+        for amount[index] in Editor.colour: Adjustment {
+            label: [
+                @tr("Saturation"),
+                @tr("Temperature"),
+                @tr("Tint")
+            ][index];
+            value: amount;
+            moved(value) => {
+                amount = value;
+                Editor.adjusted();
+            }
+        }
+
+        Switch {
+            text: @tr("Black and white");
+            note: Editor.in-roll ? @tr("Takes all colour out of the photo.") : @tr("Takes all colour out of the photos.");
+            checked <=> Editor.black-and-white;
+            clicked => {
+                self.checked = !self.checked;
+                Editor.adjusted();
+            }
+            changed has-focus => {
+                if (self.has-focus) {
+                    Reach.to(self.absolute-position.y, self.height);
+                }
+            }
+        }
+    }
+
+    Section {
+        title: @tr("LENS");
+
+        Effects {
+            names: [@tr("Bloom"), @tr("Fringes"), @tr("Vignette")];
+            states: Editor.lens;
+        }
+    }
+
+    Section {
+        title: @tr("FILM");
+
+        Effects {
+            names: [@tr("Halation"), @tr("Grain")];
+            states: Editor.film;
+        }
+    }
+
+    Section {
+        title: @tr("WHOLE LOOK");
+
+        Slider {
+            label: @tr("Strength");
+            usual: 100;
+            unit: "%";
+            value: Editor.strength;
+            moved(value) => {
+                Editor.strength = value;
+                Editor.adjusted();
+            }
+        }
+    }
+}

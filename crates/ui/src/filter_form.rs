@@ -10,6 +10,7 @@ use flashback_core::ports::filters::FilterDetails;
 use slint::{ComponentHandle as _, SharedString, Weak};
 
 use crate::album::Album;
+use crate::editor::font_name;
 use crate::{AppWindow, DialogKind, Editor, FilterForm, Shell, Texts, Tile, TileState};
 
 /// Side of the preview, as in `dialogs.slint`.
@@ -165,6 +166,10 @@ impl Form {
             form.set_file(file.into());
             self.suggested.replace(details.name.into());
         });
+        self.with(|window| {
+            let details = draft.as_ref().map(|draft| &draft.details);
+            show_parts(window, details.unwrap_or(&FilterDetails::default()));
+        });
         self.draft.replace(draft);
         self.busy.set(false);
         self.preview();
@@ -182,6 +187,9 @@ impl Form {
                 author: form.get_author().into(),
                 strength: percent(form.get_strength()),
                 black_and_white: form.get_black_and_white(),
+                crop: draft.details.crop.filter(|_| form.get_with_crop()),
+                border: draft.details.border.filter(|_| form.get_with_frame()),
+                date: draft.details.date.filter(|_| form.get_with_date()),
                 ..draft.details
             },
             ..draft
@@ -236,10 +244,34 @@ impl Form {
                     TileState::Missing
                 },
                 picture: picture.unwrap_or_default(),
-                raw: false,
+                ..Tile::default()
             });
         });
     }
+}
+
+/// What the filter brings besides its look.
+fn show_parts(window: &AppWindow, details: &FilterDetails) {
+    let (form, texts) = (window.global::<FilterForm>(), window.global::<Texts>());
+    let (crop, border, date) = (details.crop, details.border, details.date.as_ref());
+    form.set_has_crop(crop.is_some());
+    form.set_with_crop(crop.is_some());
+    form.set_has_frame(border.is_some());
+    form.set_with_frame(border.is_some());
+    form.set_has_date(date.is_some());
+    form.set_with_date(date.is_some());
+
+    let ratio = crop.map(|ratio| ratio.to_string()).unwrap_or_default();
+    let is_free = window.global::<Editor>().get_crop_is_cut();
+    form.set_crop_note(texts.invoke_crop_note(ratio.into(), is_free));
+    let (size, bottom) = border.map_or((0, 0), |border| (border.size, border.bottom));
+    form.set_frame_note(texts.invoke_frame_note(size.into(), bottom.into()));
+    let font = match date {
+        Some(date) if !date.font.is_empty() => font_name(&date.font).into(),
+        _ => texts.invoke_own_digits(),
+    };
+    let size = date.map_or(0, |date| i32::from(date.size));
+    form.set_date_note(texts.invoke_date_note(font, size));
 }
 
 /// Whether it comes from the editor and not from a file.

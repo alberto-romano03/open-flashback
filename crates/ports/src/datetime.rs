@@ -2,6 +2,7 @@
 
 use std::cmp::Ordering;
 use std::fmt;
+use std::hash::{Hash, Hasher};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 
@@ -18,7 +19,7 @@ pub struct LocalDateTime {
 /// From March of the year 0 to January 1970.
 const DAYS_BEFORE_1970: i64 = 719_468;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Parts {
     year: u16,
     month: u8,
@@ -129,6 +130,12 @@ impl LocalDateTime {
     /// Exactly what is stored in the file.
     pub fn as_str(&self) -> &str {
         &self.text
+    }
+}
+
+impl Hash for LocalDateTime {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.parts.hash(state);
     }
 }
 

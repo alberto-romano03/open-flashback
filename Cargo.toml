@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "1.3.0"
+version = "1.4.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -71,7 +71,8 @@ fast_image_resize = "6.2.0"
 # "simd" uses AVX2 where the processor has it.
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 png = "0.18.1"
-# The version that Slint uses, so that it is compiled only once.
+# The versions that Slint uses, so that they are compiled only once.
+swash = { version = "0.2.11", default-features = false, features = ["std", "scale", "render"] }
 tiny-skia = "0.12.0"
 proptest = "1.12.0"
 tempfile = "3.27.0"
@@ -124,6 +125,9 @@ opt-level = "s"
 [profile.release.package.arboard]
 opt-level = "s"
 
+[profile.release.package.chrono]
+opt-level = "s"
+
 [profile.release.package.flashback-platform-windows]
 opt-level = "s"
 
@@ -134,6 +138,9 @@ opt-level = "s"
 opt-level = "s"
 
 [profile.release.package.gif]
+opt-level = "s"
+
+[profile.release.package.harfrust]
 opt-level = "s"
 
 [profile.release.package.httparse]
@@ -151,10 +158,28 @@ opt-level = "s"
 [profile.release.package.kurbo]
 opt-level = "s"
 
+[profile.release.package.moxcms]
+opt-level = "s"
+
 [profile.release.package.muda]
 opt-level = "s"
 
+[profile.release.package.parley]
+opt-level = "s"
+
+[profile.release.package.parley_engine]
+opt-level = "s"
+
+[profile.release.package.png]
+opt-level = "s"
+
 [profile.release.package.pulldown-cmark]
+opt-level = "s"
+
+[profile.release.package.pxfm]
+opt-level = "s"
+
+[profile.release.package.read-fonts]
 opt-level = "s"
 
 [profile.release.package.regex-automata]
@@ -175,7 +200,16 @@ opt-level = "s"
 [profile.release.package.simplecss]
 opt-level = "s"
 
+[profile.release.package.skrifa]
+opt-level = "s"
+
 [profile.release.package.svgtypes]
+opt-level = "s"
+
+[profile.release.package.swash]
+opt-level = "s"
+
+[profile.release.package.taffy]
 opt-level = "s"
 
 [profile.release.package.tracing-subscriber]
@@ -197,6 +231,12 @@ opt-level = "s"
 opt-level = "s"
 
 [profile.release.package.winit]
+opt-level = "s"
+
+[profile.release.package.yazi]
+opt-level = "s"
+
+[profile.release.package.zeno]
 opt-level = "s"
 
 [profile.release.package.zip]

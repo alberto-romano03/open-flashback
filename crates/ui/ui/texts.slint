@@ -116,7 +116,17 @@ export global Texts {
     public pure function export-filter() -> string { @tr("The filter could not be exported") }
     public pure function filter-exported(file: string) -> string { @tr("Saved as {}.", file) }
     // Lens and film effects depend on where a pixel is.
-    public pure function filter-exported-without-effects(file: string) -> string { @tr("Saved as {}. A PNG filter only holds colours, so the effects are not in it.", file) }
+    public pure function filter-exported-colours-only(file: string) -> string { @tr("Saved as {}. A PNG filter only holds colours, so effects, crop, frame and date are not in it.", file) }
+    public pure function photo-exported(file: string) -> string { @tr("Saved as {}.", file) }
+    public pure function export-photo() -> string { @tr("The photo could not be exported") }
+    public pure function add-font() -> string { @tr("The font could not be added") }
+    public pure function not-a-font() -> string { @tr("a font is a TTF or OTF file with the digits 0 to 9") }
+    public pure function choose-font() -> string { @tr("Choose a font") }
+    public pure function font-added(name: string) -> string { @tr("{} is among your fonts now.", name) }
+    // The font for the date that comes with the app.
+    public pure function own-digits() -> string { @tr("Digital") }
+    public pure function save-photo-as() -> string { @tr("Export photo") }
+    public pure function film-gone() -> string { @tr("the filter it starts from is no longer in the folder") }
     public pure function save-filter-as() -> string { @tr("Export filter") }
     // The name of a new filter until the user gives it a better one.
     public pure function new-filter() -> string { @tr("New filter") }
@@ -124,6 +134,26 @@ export global Texts {
     public pure function no-film() -> string { @tr("No film") }
     public pure function sample-photo() -> string { @tr("Sample photo") }
     public pure function no-photos-yet() -> string { @tr("The photos of your developed rolls appear here. Until there are some, try this one.") }
+    // A film is more than colours: it changes what was chosen before.
+    public pure function film-brings(film: string, crop: bool, frame: bool, date: bool) -> string {
+        crop && frame && date ? @tr("{} brings its own crop, frame and date.", film)
+        : crop && frame ? @tr("{} brings its own crop and frame.", film)
+        : crop && date ? @tr("{} brings its own crop and date.", film)
+        : frame && date ? @tr("{} brings its own frame and date.", film)
+        : crop ? @tr("{} brings its own crop.", film)
+        : frame ? @tr("{} brings its own frame.", film)
+        : @tr("{} brings its own date.", film)
+    }
+    public pure function pasted(photos: int) -> string { @tr("Pasted onto {n} photo. Press Save to keep it." | "Pasted onto {n} photos. Press Save to keep it." % photos) }
+    public pure function edits-pasted() -> string { @tr("Edits pasted.") }
+    public pure function edits-saved(photos: int) -> string { @tr("Saved in the roll." | "{n} photos saved in the roll." % photos) }
+    public pure function save-edits() -> string { @tr("The photos could not be saved") }
+    public pure function saving-cancelled() -> string { @tr("Cancelled. Nothing was changed.") }
+    public pure function which-photo(number: int, photos: int, edited: bool) -> string { edited ? @tr("{0} / {1} · edited", number, photos) : @tr("{0} / {1}", number, photos) }
+    // What a filter brings, or why it does not.
+    public pure function crop-note(ratio: string, free: bool) -> string { ratio != "" ? @tr("{}, in the middle of each photo", ratio) : free ? @tr("A free crop only fits this photo") : @tr("The photo is not cropped") }
+    public pure function frame-note(size: int, bottom: int) -> string { size == 0 ? @tr("The photo has no frame") : bottom == 0 ? @tr("{}% on all sides", size) : @tr("{0}% on all sides, {1}% more at the bottom", size, bottom) }
+    public pure function date-note(font: string, size: int) -> string { size == 0 ? @tr("The date is off") : @tr("{0}, {1}%", font, size) }
     public pure function my-filter() -> string { @tr("My filter") }
     public pure function filter-missing(film: string, file: string) -> string { (Theme.mobile ? @tr("There is no usable filter for {0}. Add {1} in Settings.", film, file) : @tr("There is no usable filter for {0}. Put {1} into the filter folder, which you can open in Settings.", film, file)) }
     public pure function filter-unusable(film: string) -> string { @tr("The filter for {} is not a PNG picture of 512 × 512 pixels.", film) }

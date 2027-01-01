@@ -1,6 +1,7 @@
 //! Rules of the roll library.
 
 use flashback_ports::datetime::LocalDateTime;
+use flashback_ports::edits::Edits;
 use flashback_ports::library::{Frame, Roll, RollId};
 use indexmap::IndexMap;
 use serde_json::Map;
@@ -38,6 +39,7 @@ pub fn new_roll(info: &CameraInfo, params: &RollParams, created_at: LocalDateTim
         developed: false,
         developed_film: None,
         developed_film_label: None,
+        developed_date_stamp: None,
         ready_at: None,
         frames: Vec::new(),
         extra: Map::new(),
@@ -125,6 +127,7 @@ fn empty_frame(index: i64) -> Frame {
         jpg_name: String::new(),
         jpg_downloaded: false,
         developed: IndexMap::new(),
+        edits: Edits::default(),
         extra: Map::new(),
     }
 }

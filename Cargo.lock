@@ -244,7 +244,7 @@ checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "app-android"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "flashback-adapters",
  "flashback-core",
@@ -259,7 +259,7 @@ dependencies = [
 
 [[package]]
 name = "app-desktop"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "embed-manifest",
  "flashback-adapters",
@@ -1343,7 +1343,7 @@ dependencies = [
 
 [[package]]
 name = "flashback-adapters"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "fast_image_resize",
  "flashback-ports",
@@ -1361,7 +1361,7 @@ dependencies = [
 
 [[package]]
 name = "flashback-core"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "flashback-ports",
  "indexmap",
@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "flashback-platform-android"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "flashback-ports",
  "jni 0.22.5",
@@ -1387,7 +1387,7 @@ dependencies = [
 
 [[package]]
 name = "flashback-platform-windows"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "flashback-ports",
  "serde_json",
@@ -1402,7 +1402,7 @@ dependencies = [
 
 [[package]]
 name = "flashback-ports"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "indexmap",
  "serde",
@@ -1412,7 +1412,7 @@ dependencies = [
 
 [[package]]
 name = "flashback-ui"
-version = "1.3.0"
+version = "1.4.0"
 dependencies = [
  "flashback-core",
  "png",
